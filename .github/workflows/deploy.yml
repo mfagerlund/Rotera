@@ -20,6 +20,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # src/docstore is the private mfagerlund/docstore repo; DOCSTORE_DEPLOY_KEY is a read-only deploy key on it.
+      - name: Check out the docstore submodule
+        env:
+          DOCSTORE_DEPLOY_KEY: ${{ secrets.DOCSTORE_DEPLOY_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DOCSTORE_DEPLOY_KEY" > ~/.ssh/docstore_key
+          chmod 600 ~/.ssh/docstore_key
+          ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts
+          GIT_SSH_COMMAND="ssh -i ~/.ssh/docstore_key -o IdentitiesOnly=yes" \
+            git -c url."git@github.com:".insteadOf=https://github.com/ submodule update --init
+          rm ~/.ssh/docstore_key
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
