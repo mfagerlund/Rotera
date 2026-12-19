@@ -1,6 +1,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { loadProjectFromJson } from '../../store/project-serialization'
+import type { Project } from '../../entities/project'
 import { optimizeProject, OptimizeProjectOptions, OPTIMIZE_PROJECT_DEFAULTS } from '../optimize-project'
 import { fineTuneProject } from '../fine-tune'
 import { detectOutliers } from '../outlier-detection'
@@ -12,6 +13,17 @@ const FIXTURES_DIR = path.join(__dirname, 'fixtures', 'Calibration')
 const PRODUCTION_OPTIONS: OptimizeProjectOptions = {
   ...OPTIMIZE_PROJECT_DEFAULTS,
   verbose: false
+}
+
+// Every lock must hold with its sign (the solver also throws on this; the test states it).
+function expectLocksHeld(project: Project) {
+  for (const wp of project.worldPoints) {
+    wp.lockedXyz.forEach((locked, axis) => {
+      if (locked === null) return
+      expect(wp.optimizedXyz).toBeDefined()
+      expect(Math.abs(wp.optimizedXyz![axis] - locked)).toBeLessThan(1e-6 * Math.max(1, Math.abs(locked)))
+    })
+  }
 }
 
 // Core test function - no shared state, safe for concurrent execution
@@ -26,6 +38,8 @@ async function runTest(filename: string, maxMedianError: number, options: Optimi
   const project = loadProjectFromJson(jsonData)
 
   const result = await optimizeProject(project, options)
+
+  expectLocksHeld(project)
 
   expect(result.medianReprojectionError).toBeDefined()
   expect(result.medianReprojectionError!).toBeLessThan(maxMedianError)
@@ -136,6 +150,8 @@ describe('Regression - Calibration', () => {
 
     const result = await optimizeProject(project, PRODUCTION_OPTIONS)
 
+    expectLocksHeld(project)
+
     // Single camera should be initialized
     expect(result.camerasInitialized).toBeDefined()
     expect(result.camerasInitialized!.length).toBe(1)
@@ -161,6 +177,8 @@ describe('Regression - Calibration', () => {
 
     const result = await optimizeProject(project, PRODUCTION_OPTIONS)
 
+    expectLocksHeld(project)
+
     // Single camera should be initialized
     expect(result.camerasInitialized).toBeDefined()
     expect(result.camerasInitialized!.length).toBe(1)
@@ -176,6 +194,8 @@ describe('Regression - Calibration', () => {
     const project = loadProjectFromJson(jsonData)
 
     const result = await optimizeProject(project, PRODUCTION_OPTIONS)
+
+    expectLocksHeld(project)
 
     // All cameras should be initialized
     expect(result.camerasInitialized).toBeDefined()
@@ -206,6 +226,8 @@ describe('Regression - Calibration', () => {
 
     const result = await optimizeProject(project, PRODUCTION_OPTIONS)
 
+    expectLocksHeld(project)
+
     expect(result.medianReprojectionError).toBeDefined()
     expect(result.medianReprojectionError!).toBeLessThan(3)
   })
@@ -225,6 +247,7 @@ describe('Regression - Calibration', () => {
       const jsonData = fs.readFileSync(jsonPath, 'utf8')
       const project = loadProjectFromJson(jsonData)
       const result = await optimizeProject(project, PRODUCTION_OPTIONS)
+      expectLocksHeld(project)
       expect(result.medianReprojectionError).toBeDefined()
       results.push(result.medianReprojectionError!)
     }

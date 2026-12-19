@@ -27,12 +27,12 @@ export function collinear_z_grad(p0: Point3D, p1: Point3D, p2: Point3D) {
   // Gradient for p1
   const dp1 = {
     x: p2.y - p0.y,
-    y: -p2.x - p0.x,
+    y: -(p2.x - p0.x),
     z: 0,
   };
   // Gradient for p2
   const dp2 = {
-    x: -p1.y - p0.y,
+    x: -(p1.y - p0.y),
     y: p1.x - p0.x,
     z: 0,
   };

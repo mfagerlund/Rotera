@@ -48,7 +48,7 @@ export function angle_residual_grad(pointA: Point3D, vertex: Point3D, pointC: Po
   const _tmp11 = (pointA.z - vertex.z) * (pointC.x - vertex.x) - (pointA.x - vertex.x) * (pointC.z - vertex.z);
   const _tmp12 = (pointA.z - vertex.z) * (pointC.x - vertex.x);
   const _tmp13 = (pointA.x - vertex.x) * (pointC.z - vertex.z);
-  const _tmp14 = -pointA.y - vertex.y;
+  const _tmp14 = -(pointA.y - vertex.y);
   const _tmp15 = (pointA.x - vertex.x) * (pointC.y - vertex.y) - (pointA.y - vertex.y) * (pointC.x - vertex.x);
   const _tmp16 = (pointA.x - vertex.x) * (pointC.y - vertex.y);
   const _tmp17 = (pointA.y - vertex.y) * (pointC.x - vertex.x);
@@ -65,8 +65,8 @@ export function angle_residual_grad(pointA: Point3D, vertex: Point3D, pointC: Po
   const _tmp28 = Math.pow(((pointA.x - vertex.x) * (pointC.x - vertex.x) + (pointA.y - vertex.y) * (pointC.y - vertex.y) + (pointA.z - vertex.z) * (pointC.z - vertex.z)), 2) + Math.pow(Math.sqrt(((pointA.y - vertex.y) * (pointC.z - vertex.z) - (pointA.z - vertex.z) * (pointC.y - vertex.y)) * ((pointA.y - vertex.y) * (pointC.z - vertex.z) - (pointA.z - vertex.z) * (pointC.y - vertex.y)) + ((pointA.z - vertex.z) * (pointC.x - vertex.x) - (pointA.x - vertex.x) * (pointC.z - vertex.z)) * ((pointA.z - vertex.z) * (pointC.x - vertex.x) - (pointA.x - vertex.x) * (pointC.z - vertex.z)) + ((pointA.x - vertex.x) * (pointC.y - vertex.y) - (pointA.y - vertex.y) * (pointC.x - vertex.x)) * ((pointA.x - vertex.x) * (pointC.y - vertex.y) - (pointA.y - vertex.y) * (pointC.x - vertex.x))), 2);
   const _tmp29 = Math.pow(((pointA.x - vertex.x) * (pointC.x - vertex.x) + (pointA.y - vertex.y) * (pointC.y - vertex.y) + (pointA.z - vertex.z) * (pointC.z - vertex.z)), 2);
   const _tmp30 = Math.pow(Math.sqrt(((pointA.y - vertex.y) * (pointC.z - vertex.z) - (pointA.z - vertex.z) * (pointC.y - vertex.y)) * ((pointA.y - vertex.y) * (pointC.z - vertex.z) - (pointA.z - vertex.z) * (pointC.y - vertex.y)) + ((pointA.z - vertex.z) * (pointC.x - vertex.x) - (pointA.x - vertex.x) * (pointC.z - vertex.z)) * ((pointA.z - vertex.z) * (pointC.x - vertex.x) - (pointA.x - vertex.x) * (pointC.z - vertex.z)) + ((pointA.x - vertex.x) * (pointC.y - vertex.y) - (pointA.y - vertex.y) * (pointC.x - vertex.x)) * ((pointA.x - vertex.x) * (pointC.y - vertex.y) - (pointA.y - vertex.y) * (pointC.x - vertex.x))), 2);
-  const _tmp31 = -pointA.z - vertex.z;
-  const _tmp32 = -pointA.x - vertex.x;
+  const _tmp31 = -(pointA.z - vertex.z);
+  const _tmp32 = -(pointA.x - vertex.x);
   const _tmp33 = -1 * (pointC.x - vertex.x);
   const _tmp34 = (pointA.x - vertex.x) * -1;
   const _tmp35 = Math.pow(((pointA.x - vertex.x) * (pointC.x - vertex.x) + (pointA.y - vertex.y) * (pointC.y - vertex.y) + (pointA.z - vertex.z) * (pointC.z - vertex.z)), 2) + Math.pow(Math.sqrt(((pointA.y - vertex.y) * (pointC.z - vertex.z) - (pointA.z - vertex.z) * (pointC.y - vertex.y)) * ((pointA.y - vertex.y) * (pointC.z - vertex.z) - (pointA.z - vertex.z) * (pointC.y - vertex.y)) + ((pointA.z - vertex.z) * (pointC.x - vertex.x) - (pointA.x - vertex.x) * (pointC.z - vertex.z)) * ((pointA.z - vertex.z) * (pointC.x - vertex.x) - (pointA.x - vertex.x) * (pointC.z - vertex.z)) + ((pointA.x - vertex.x) * (pointC.y - vertex.y) - (pointA.y - vertex.y) * (pointC.x - vertex.x)) * ((pointA.x - vertex.x) * (pointC.y - vertex.y) - (pointA.y - vertex.y) * (pointC.x - vertex.x))), 2);

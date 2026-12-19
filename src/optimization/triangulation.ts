@@ -1,7 +1,7 @@
 import type { IViewpoint, IImagePoint, IWorldPoint } from '../entities/interfaces';
 import type { Viewpoint } from '../entities/viewpoint';
 import type { WorldPoint } from '../entities/world-point';
-import { quaternionRotateVector, quaternionInverse } from '../utils/quaternion';
+import { pixelToWorldRay } from '../utils/projection';
 import { log } from './optimization-logger';
 
 export interface TriangulationResult {
@@ -21,29 +21,8 @@ export function triangulateRayRay(
   const vp1Concrete = vp1 as Viewpoint;
   const vp2Concrete = vp2 as Viewpoint;
 
-  const ray1_cam_x = (ip1.u - vp1Concrete.principalPointX) / vp1Concrete.focalLength;
-  const ray1_cam_y = (vp1Concrete.principalPointY - ip1.v) / vp1Concrete.focalLength;
-  const ray1_cam_z = 1.0;
-  const ray1_cam_norm = Math.sqrt(ray1_cam_x * ray1_cam_x + ray1_cam_y * ray1_cam_y + ray1_cam_z * ray1_cam_z);
-  const ray1_cam = [ray1_cam_x / ray1_cam_norm, ray1_cam_y / ray1_cam_norm, ray1_cam_z / ray1_cam_norm];
-
-  const q1_inv = quaternionInverse(vp1Concrete.rotation);
-  const ray1_world = quaternionRotateVector(q1_inv, ray1_cam);
-  const d1_x = ray1_world[0];
-  const d1_y = ray1_world[1];
-  const d1_z = ray1_world[2];
-
-  const ray2_cam_x = (ip2.u - vp2Concrete.principalPointX) / vp2Concrete.focalLength;
-  const ray2_cam_y = (vp2Concrete.principalPointY - ip2.v) / vp2Concrete.focalLength;
-  const ray2_cam_z = 1.0;
-  const ray2_cam_norm = Math.sqrt(ray2_cam_x * ray2_cam_x + ray2_cam_y * ray2_cam_y + ray2_cam_z * ray2_cam_z);
-  const ray2_cam = [ray2_cam_x / ray2_cam_norm, ray2_cam_y / ray2_cam_norm, ray2_cam_z / ray2_cam_norm];
-
-  const q2_inv = quaternionInverse(vp2Concrete.rotation);
-  const ray2_world = quaternionRotateVector(q2_inv, ray2_cam);
-  const d2_x = ray2_world[0];
-  const d2_y = ray2_world[1];
-  const d2_z = ray2_world[2];
+  const [d1_x, d1_y, d1_z] = pixelToWorldRay(ip1.u, ip1.v, vp1Concrete);
+  const [d2_x, d2_y, d2_z] = pixelToWorldRay(ip2.u, ip2.v, vp2Concrete);
 
   const o1_x = vp1Concrete.position[0];
   const o1_y = vp1Concrete.position[1];

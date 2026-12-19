@@ -22,13 +22,6 @@ export class Viewpoint implements ISelectable, IOptimizableCamera, IViewpoint, I
      */
     enabledInSolve = true
     lastResiduals: number[] = []
-    /**
-     * When true, this viewpoint has been Z-reflected + Rz_180 transformed for right-handed output.
-     * After this transformation, cam' = -cam, so points in front have camZ < 0 (not > 0).
-     * The rendering code must use camZ < -0.01 as the "in front" check.
-     */
-    isZReflected = false
-
     name: string
     filename: string
     url: string
@@ -535,7 +528,6 @@ export class Viewpoint implements ISelectable, IOptimizableCamera, IViewpoint, I
             opacity: this.opacity,
             color: this.color,
             isPoseLocked: this.isPoseLocked,
-            isZReflected: this.isZReflected || undefined,  // Only serialize if true
             enabledInSolve: this.enabledInSolve === false ? false : undefined,  // Only serialize if false
             vanishingLineIds: vanishingLineIds.length > 0 ? vanishingLineIds : undefined,
             lastResiduals: this.lastResiduals.length > 0 ? [...this.lastResiduals] : undefined
@@ -579,10 +571,6 @@ export class Viewpoint implements ISelectable, IOptimizableCamera, IViewpoint, I
 
         if (dto.lastResiduals) {
             viewpoint.lastResiduals = [...dto.lastResiduals]
-        }
-
-        if (dto.isZReflected) {
-            viewpoint.isZReflected = dto.isZReflected
         }
 
         if (dto.enabledInSolve === false) {

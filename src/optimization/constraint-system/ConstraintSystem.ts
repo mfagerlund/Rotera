@@ -44,8 +44,8 @@ import {
   createEqualAnglesProviders,
   type CameraIntrinsics,
   type CameraIntrinsicsIndices,
-  type ReprojectionFlags,
 } from '../analytical/providers';
+import { pixelToCameraRay } from '../analytical/project-point-plain';
 
 // Constraint types for type checking
 import { DistanceConstraint } from '../../entities/constraints/distance-constraint';
@@ -63,7 +63,6 @@ export class ConstraintSystem {
   private verbose: boolean;
   private optimizeCameraIntrinsics: boolean | ((camera: IOptimizableCamera) => boolean);
   private regularizationWeight: number;
-  private useIsZReflected: boolean;
 
   // Entities in the system
   private points: Set<WorldPoint> = new Set();
@@ -82,7 +81,6 @@ export class ConstraintSystem {
     this.verbose = options.verbose ?? false;
     this.optimizeCameraIntrinsics = options.optimizeCameraIntrinsics ?? false;
     this.regularizationWeight = options.regularizationWeight ?? 0;
-    this.useIsZReflected = options.useIsZReflected ?? false;
   }
 
   /**
@@ -308,7 +306,7 @@ export class ConstraintSystem {
 
       // Update image points with reprojected positions (using entity properties, no autodiff)
       for (const imagePoint of this.imagePoints) {
-        imagePoint.computeReprojectedPositionFromEntities(this.useIsZReflected);
+        imagePoint.computeReprojectedPositionFromEntities();
       }
 
       // Distribute residuals from analytical providers to entities
@@ -538,12 +536,6 @@ export class ConstraintSystem {
       // Quaternion locked values
       const quatLocked: [number, number, number, number] = [...camera.rotation];
 
-      // Build reprojection flags
-      // When useIsZReflected is true and camera.isZReflected is true, negate camera coordinates
-      const reprojectionFlags: ReprojectionFlags = {
-        isZReflected: this.useIsZReflected && camera.isZReflected,
-      };
-
       // createReprojectionProviders takes observation as an object
       // Returns 2 providers: [u residual, v residual]
       const reprojectionProviders = createReprojectionProviders(
@@ -555,8 +547,7 @@ export class ConstraintSystem {
         createPointGetter(worldPointInfo.indices, worldPointInfo.locked),
         createPointGetter(posIndices, posLocked),
         createQuaternionGetter(quatIndices, quatLocked),
-        intrinsicsIndices,
-        reprojectionFlags
+        intrinsicsIndices
       );
       // ImagePoint residuals: [du, dv] at indices 0, 1
       for (let i = 0; i < reprojectionProviders.length; i++) {
@@ -593,10 +584,12 @@ export class ConstraintSystem {
         if (!observedVP) return;
 
         // Convert to normalized image coordinates
-        const fx = intrinsics.focalLength;
-        const fy = intrinsics.focalLength * intrinsics.aspectRatio;
-        const obsU = (observedVP.u - intrinsics.principalPointX) / fx;
-        const obsV = (intrinsics.principalPointY - observedVP.v) / fy;
+        const [obsU, obsV] = pixelToCameraRay(observedVP.u, observedVP.v, {
+          fx: intrinsics.focalLength,
+          fy: intrinsics.focalLength * intrinsics.aspectRatio,
+          cx: intrinsics.principalPointX,
+          cy: intrinsics.principalPointY,
+        });
 
         // Very low weight - just a gentle nudge, same as autodiff version
         const vpWeight = 0.02;

@@ -1,7 +1,13 @@
 /**
- * Plain-number camera projection (no autodiff).
+ * The camera model: the one projection and the one inverse projection.
  *
- * Used for computing reprojected positions after optimization completes.
+ * Camera frame is right-handed (OpenCV): +X right, +Y down, +Z forward.
+ *   cam = R(q) * (world - cameraPos)
+ *   u = cx + fx * X/Z,  v = cy + fy * Y/Z   (plus lens distortion)
+ * Inverse (no distortion): ray = [(u - cx)/fx, (v - cy)/fy, 1]
+ *
+ * Every other piece of code projects or unprojects through these functions
+ * (or, for the solver residuals, the generated gradients they wrap).
  */
 
 import { reprojection_u_dcam } from '../residuals/gradients/reprojection-u-dcam-gradient';
@@ -33,15 +39,13 @@ export interface PlainCameraIntrinsics {
  * @param cameraPos - Camera position in world coordinates
  * @param cameraRot - Camera rotation as quaternion [w, x, y, z]
  * @param intrinsics - Camera intrinsic parameters
- * @param isZReflected - If true, negate camera-frame coordinates
  * @returns [u, v] pixel coordinates, or null if point is behind camera
  */
 export function projectPointToPixel(
   worldPoint: [number, number, number],
   cameraPos: [number, number, number],
   cameraRot: [number, number, number, number],
-  intrinsics: PlainCameraIntrinsics,
-  isZReflected: boolean = false
+  intrinsics: PlainCameraIntrinsics
 ): [number, number] | null {
   // Transform to camera frame
   const t: Point3D = {
@@ -57,12 +61,7 @@ export function projectPointToPixel(
     z: cameraRot[3],
   };
 
-  let cam = quatRotate(q, t);
-
-  // When isZReflected, negate all camera-frame coordinates
-  if (isZReflected) {
-    cam = { x: -cam.x, y: -cam.y, z: -cam.z };
-  }
+  const cam = quatRotate(q, t);
 
   // Behind-camera check
   const NEAR_PLANE = 0.1;
@@ -70,24 +69,45 @@ export function projectPointToPixel(
     return null;
   }
 
-  // Project to pixel using the dcam functions
-  // reprojection_u_dcam returns (u - observedU), so u = result + observedU
-  // We pass observedU=0 to get just the projected u
+  return projectCameraPointToPixel([cam.x, cam.y, cam.z], intrinsics);
+}
+
+/**
+ * Project a camera-frame point (or direction, for a vanishing point) to pixel coordinates.
+ * No near-plane check: a direction with Z < 0 has the same vanishing point as its negation.
+ */
+export function projectCameraPointToPixel(
+  cam: [number, number, number],
+  intrinsics: PlainCameraIntrinsics
+): [number, number] {
+  // The dcam functions return (projected - observed); observed = 0 gives the projection.
   const u = reprojection_u_dcam(
-    cam.x, cam.y, cam.z,
+    cam[0], cam[1], cam[2],
     intrinsics.fx, intrinsics.cx,
     intrinsics.k1, intrinsics.k2, intrinsics.k3,
     intrinsics.p1, intrinsics.p2,
-    0  // observedU = 0 to get projected u
+    0
   );
 
   const v = reprojection_v_dcam(
-    cam.x, cam.y, cam.z,
+    cam[0], cam[1], cam[2],
     intrinsics.fy, intrinsics.cy,
     intrinsics.k1, intrinsics.k2, intrinsics.k3,
     intrinsics.p1, intrinsics.p2,
-    0  // observedV = 0 to get projected v
+    0
   );
 
   return [u, v];
+}
+
+/**
+ * Inverse projection: the camera-frame ray through pixel (u, v), with Z = 1.
+ * Ignores lens distortion (calibration initialisation runs before distortion is known).
+ */
+export function pixelToCameraRay(
+  u: number,
+  v: number,
+  intrinsics: Pick<PlainCameraIntrinsics, 'fx' | 'fy' | 'cx' | 'cy'>
+): [number, number, number] {
+  return [(u - intrinsics.cx) / intrinsics.fx, (v - intrinsics.cy) / intrinsics.fy, 1];
 }

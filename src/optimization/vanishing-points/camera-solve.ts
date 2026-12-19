@@ -50,7 +50,7 @@ export function computeCameraPosition(
 
     // Compute ray direction from image point
     const u_norm = (imagePoint.u - principalPoint.u) / focalLength
-    const v_norm = (principalPoint.v - imagePoint.v) / focalLength
+    const v_norm = (imagePoint.v - principalPoint.v) / focalLength
     const ray_cam = normalize([u_norm, v_norm, 1])
 
     // Transform ray to world coordinates using R^T
@@ -107,7 +107,7 @@ export function computeCameraPosition(
     const P = [effectiveXyz[0], effectiveXyz[1], effectiveXyz[2]]
 
     const u_norm = (imagePoint.u - principalPoint.u) / focalLength
-    const v_norm = (principalPoint.v - imagePoint.v) / focalLength
+    const v_norm = (imagePoint.v - principalPoint.v) / focalLength
 
     const ray_cam = normalize([u_norm, v_norm, 1])
     const ray_world = normalize([
@@ -204,7 +204,7 @@ export function refineTranslation(
       usedPoints++
 
       const projU = principalPoint.u + focalLength * (cam[0] / cam[2])
-      const projV = principalPoint.v - focalLength * (cam[1] / cam[2])
+      const projV = principalPoint.v + focalLength * (cam[1] / cam[2])
       const ru = projU - imagePoint.u
       const rv = projV - imagePoint.v
 
@@ -220,7 +220,7 @@ export function refineTranslation(
 
       for (let j = 0; j < 3; j++) {
         du[j] = focalLength * ((dCam0[j] * cam[2] - cam[0] * dCam2[j]) * invZ2)
-        dv[j] = -focalLength * ((dCam1[j] * cam[2] - cam[1] * dCam2[j]) * invZ2)
+        dv[j] = focalLength * ((dCam1[j] * cam[2] - cam[1] * dCam2[j]) * invZ2)
       }
 
       for (let r = 0; r < 3; r++) {

@@ -26,7 +26,7 @@ export function collinear_y_grad(p0: Point3D, p1: Point3D, p2: Point3D) {
   };
   // Gradient for p1
   const dp1 = {
-    x: -p2.z - p0.z,
+    x: -(p2.z - p0.z),
     y: 0,
     z: p2.x - p0.x,
   };
@@ -34,7 +34,7 @@ export function collinear_y_grad(p0: Point3D, p1: Point3D, p2: Point3D) {
   const dp2 = {
     x: p1.z - p0.z,
     y: 0,
-    z: -p1.x - p0.x,
+    z: -(p1.x - p0.x),
   };
 
   return {

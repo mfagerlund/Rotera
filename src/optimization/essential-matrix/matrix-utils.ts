@@ -28,19 +28,6 @@ export function det3x3(A: number[][]): number {
          A[0][2] * (A[1][0] * A[2][1] - A[1][1] * A[2][0]);
 }
 
-export function normalizeImageCoordinates(
-  u: number,
-  v: number,
-  fx: number,
-  fy: number,
-  cx: number,
-  cy: number
-): [number, number] {
-  const x = (u - cx) / fx;
-  const y = (v - cy) / fy;
-  return [x, y];
-}
-
 export function rotationMatrixToQuaternion(R: number[][]): number[] {
   const trace = R[0][0] + R[1][1] + R[2][2];
   let q: number[];

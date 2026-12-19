@@ -1,42 +1,14 @@
-// Vanishing Line Gradient - Hand-coded analytical Jacobian
+// Vanishing Line Gradient - Hand-coded analytical Jacobian (no .gs source)
 // Verified against numerical differentiation
 
 import type { Point3D, Quaternion, QuaternionGrad } from './gradient-types';
 
 /**
- * Compute vanishing line residual: weight * (1 - cos(angle))
- * where angle is between predicted and observed directions
- */
-export function vanishing_line_residual(
-  q: Quaternion,
-  axis: Point3D,
-  obsU: number,
-  obsV: number,
-  weight: number
-): number {
-  // Rotate world axis by quaternion: pred = axis + 2*qw*c + 2*d
-  // where c = q.xyz × axis, d = q.xyz × c
-  const cx = q.y * axis.z - q.z * axis.y;
-  const cy = q.z * axis.x - q.x * axis.z;
-  const cz = q.x * axis.y - q.y * axis.x;
-  const dx = q.y * cz - q.z * cy;
-  const dy = q.z * cx - q.x * cz;
-  const dz = q.x * cy - q.y * cx;
-  const predX = axis.x + 2 * q.w * cx + 2 * dx;
-  const predY = axis.y + 2 * q.w * cy + 2 * dy;
-  const predZ = axis.z + 2 * q.w * cz + 2 * dz;
-
-  // Observed direction (obsZ = 1)
-  const predLen = Math.sqrt(predX * predX + predY * predY + predZ * predZ);
-  const obsLen = Math.sqrt(obsU * obsU + obsV * obsV + 1);
-  const dotNum = predX * obsU + predY * obsV + predZ;
-  const dot = dotNum / (predLen * obsLen);
-
-  return weight * (1 - dot);
-}
-
-/**
- * Compute vanishing line residual with gradients for quaternion
+ * Vanishing line residual weight * (1 - dot^2) and its gradient w.r.t. the quaternion.
+ *
+ * dot = cosine between the rotated world axis and the observed VP ray [obsU, obsV, 1].
+ * A vanishing point fixes a direction only up to sign (the axis may point away from
+ * the camera), so the residual is sign-invariant: dot = +1 and dot = -1 both cost 0.
  */
 export function vanishing_line_residual_grad(
   q: Quaternion,
@@ -65,10 +37,10 @@ export function vanishing_line_residual_grad(
   const scale = predLen * obsLen;
   const dotNum = predX * obsU + predY * obsV + predZ;
   const dot = dotNum / scale;
-  const value = weight * (1 - dot);
+  const value = weight * (1 - dot * dot);
 
   // Gradient computation using chain rule
-  // dr/dq = -weight * d(dot)/dq
+  // dr/dq = -2 * weight * dot * d(dot)/dq
   // d(dot)/dq = d(dotNum/scale)/dq = (d(dotNum)/dq * scale - dotNum * d(scale)/dq) / scale^2
   // d(scale)/dq = obsLen * d(predLen)/dq = obsLen * d(predLenSq)/dq / (2*predLen)
   // d(dotNum)/dq = d(predX)/dq * obsU + d(predY)/dq * obsV + d(predZ)/dq
@@ -128,79 +100,15 @@ export function vanishing_line_residual_grad(
   const dScale_dqz = obsLen * dPredLen_dqz;
   const dDot_dqz = (dDotNum_dqz * scale - dotNum * dScale_dqz) / scaleSq;
 
+  const dValue_dDot = -2 * weight * dot;
+
   return {
     value,
     dq: {
-      w: -weight * dDot_dqw,
-      x: -weight * dDot_dqx,
-      y: -weight * dDot_dqy,
-      z: -weight * dDot_dqz,
+      w: dValue_dDot * dDot_dqw,
+      x: dValue_dDot * dDot_dqx,
+      y: dValue_dDot * dDot_dqy,
+      z: dValue_dDot * dDot_dqz,
     },
-  };
-}
-
-/**
- * Compute vanishing line residual with gradients for quaternion AND focal length
- */
-export function vanishing_line_with_focal_residual_grad(
-  q: Quaternion,
-  axis: Point3D,
-  vpU: number,
-  vpV: number,
-  cx: number,
-  cy: number,
-  f: number,
-  weight: number
-): { value: number; dq: QuaternionGrad; df: number } {
-  // Compute observed direction from VP coordinates
-  const obsU = (vpU - cx) / f;
-  const obsV = (cy - vpV) / f;
-
-  // Get quaternion gradients using existing function
-  const { value, dq } = vanishing_line_residual_grad(q, axis, obsU, obsV, weight);
-
-  // Now compute df analytically
-  // residual = weight * (1 - dot)
-  // dot = dotNum / scale = (predX*obsU + predY*obsV + predZ) / (predLen * obsLen)
-  // obsU = (vpU - cx) / f, obsV = (cy - vpV) / f
-  // d(obsU)/df = -obsU/f, d(obsV)/df = -obsV/f
-  //
-  // d(dotNum)/df = predX * d(obsU)/df + predY * d(obsV)/df
-  //              = -predX * obsU / f - predY * obsV / f
-  //              = -(predX * obsU + predY * obsV) / f
-  //
-  // d(obsLen)/df = (obsU * d(obsU)/df + obsV * d(obsV)/df) / obsLen
-  //              = -(obsU^2 + obsV^2) / (f * obsLen)
-  //
-  // d(scale)/df = predLen * d(obsLen)/df
-  //
-  // d(dot)/df = (d(dotNum)/df * scale - dotNum * d(scale)/df) / scale^2
-
-  // Recompute needed values
-  const cxq = q.y * axis.z - q.z * axis.y;
-  const cyq = q.z * axis.x - q.x * axis.z;
-  const czq = q.x * axis.y - q.y * axis.x;
-  const dxq = q.y * czq - q.z * cyq;
-  const dyq = q.z * cxq - q.x * czq;
-  const dzq = q.x * cyq - q.y * cxq;
-  const predX = axis.x + 2 * q.w * cxq + 2 * dxq;
-  const predY = axis.y + 2 * q.w * cyq + 2 * dyq;
-  const predZ = axis.z + 2 * q.w * czq + 2 * dzq;
-
-  const predLen = Math.sqrt(predX * predX + predY * predY + predZ * predZ);
-  const obsLen = Math.sqrt(obsU * obsU + obsV * obsV + 1);
-  const scale = predLen * obsLen;
-  const scaleSq = scale * scale;
-  const dotNum = predX * obsU + predY * obsV + predZ;
-
-  const dDotNum_df = -(predX * obsU + predY * obsV) / f;
-  const dObsLen_df = -(obsU * obsU + obsV * obsV) / (f * obsLen);
-  const dScale_df = predLen * dObsLen_df;
-  const dDot_df = (dDotNum_df * scale - dotNum * dScale_df) / scaleSq;
-
-  return {
-    value,
-    dq,
-    df: -weight * dDot_df,
   };
 }

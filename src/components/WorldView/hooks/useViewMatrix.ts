@@ -114,8 +114,6 @@ export function useViewMatrix() {
         focalLength: target.focalLength,
         principalPoint: target.principalPoint,
         aspectRatio: target.aspectRatio,
-        skew: target.skew,
-        isZReflected: target.isZReflected
       })
 
       if (t < 1) {
@@ -137,8 +135,7 @@ export function useViewMatrix() {
       cameraQuaternion: undefined,
       focalLength: undefined,
       principalPoint: undefined,
-      aspectRatio: undefined,
-      skew: undefined
+      aspectRatio: undefined
     })
   }, [animateTo])
 
@@ -151,8 +148,7 @@ export function useViewMatrix() {
       cameraQuaternion: undefined,
       focalLength: undefined,
       principalPoint: undefined,
-      aspectRatio: undefined,
-      skew: undefined
+      aspectRatio: undefined
     })
   }, [animateTo])
 
@@ -165,8 +161,7 @@ export function useViewMatrix() {
       cameraQuaternion: undefined,
       focalLength: undefined,
       principalPoint: undefined,
-      aspectRatio: undefined,
-      skew: undefined
+      aspectRatio: undefined
     })
   }, [animateTo])
 
@@ -199,8 +194,7 @@ export function useViewMatrix() {
         cameraQuaternion: undefined,
         focalLength: undefined,
         principalPoint: undefined,
-        aspectRatio: undefined,
-        skew: undefined
+        aspectRatio: undefined
       })
       return
     }
@@ -254,8 +248,7 @@ export function useViewMatrix() {
       cameraQuaternion: undefined,
       focalLength: undefined,
       principalPoint: undefined,
-      aspectRatio: undefined,
-      skew: undefined
+      aspectRatio: undefined
     })
   }, [animateTo])
 
@@ -285,7 +278,6 @@ export function useViewMatrix() {
     console.log('Quaternion:', viewpoint.rotation)
     console.log('Focal length:', viewpoint.focalLength, '-> scaled:', focalLength)
     console.log('Image:', imageWidth, 'x', imageHeight, '-> Canvas:', canvasWidth, 'x', canvasHeight)
-    console.log('isZReflected:', viewpoint.isZReflected)
     console.log('=== END DEBUG ===')
 
     // Pass camera parameters directly - projection will use quaternion
@@ -297,9 +289,7 @@ export function useViewMatrix() {
       cameraQuaternion: viewpoint.rotation,
       focalLength,
       principalPoint,
-      aspectRatio: viewpoint.aspectRatio,
-      skew: viewpoint.skewCoefficient,
-      isZReflected: viewpoint.isZReflected
+      aspectRatio: viewpoint.aspectRatio
     })
   }, [animateTo])
 

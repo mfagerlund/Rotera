@@ -28,14 +28,14 @@ export function coincident_point_z_grad(pA: Point3D, pB: Point3D, pP: Point3D, s
   };
   // Gradient for pB
   const dpB = {
-    x: scale * (-pP.y - pA.y),
+    x: scale * (-(pP.y - pA.y)),
     y: scale * (pP.x - pA.x),
     z: 0,
   };
   // Gradient for pP
   const dpP = {
     x: scale * (pB.y - pA.y),
-    y: scale * (-pB.x - pA.x),
+    y: scale * (-(pB.x - pA.x)),
     z: 0,
   };
 

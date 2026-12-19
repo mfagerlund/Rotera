@@ -2,6 +2,8 @@ import type { Project } from '../../../entities/project'
 import type { Viewpoint } from '../../../entities/viewpoint/Viewpoint'
 import type { ProjectedPoint } from '../types'
 import { getCachedImage, loadImage } from '../utils/imageCache'
+import { viewpointIntrinsics } from '../../../utils/projection'
+import { pixelToCameraRay } from '../../../optimization/analytical/project-point-plain'
 
 function rotatePoint(point: [number, number, number], rotation: [number, number, number, number]): [number, number, number] {
   const [qw, qx, qy, qz] = rotation
@@ -128,32 +130,16 @@ export function renderCameras(
     const rot = viewpoint.rotation
     let rotInverse: [number, number, number, number] = [rot[0], -rot[1], -rot[2], -rot[3]]
 
-    // When isZReflected=true, "in front of camera" is negative Z in camera space.
-    // Place the frustum plane at negative Z so it's visible.
-    const zPlane = viewpoint.isZReflected ? -frustumDepth : frustumDepth
-
-    // Build image plane corners in camera space using intrinsics.
-    const fx = viewpoint.focalLength
-    const fy = fx * (viewpoint.aspectRatio ?? 1)
-    const cx = viewpoint.principalPointX
-    const cy = viewpoint.principalPointY
-
-    const pixelCorners: [number, number][] = [
-      [0, 0], // top-left pixel
-      [viewpoint.imageWidth, 0], // top-right
-      [viewpoint.imageWidth, viewpoint.imageHeight], // bottom-right
-      [0, viewpoint.imageHeight] // bottom-left
-    ]
-
-    const [tlCamX, tlCamY] = pixelCorners[0]
-    const [trCamX, trCamY] = pixelCorners[1]
-    const [brCamX, brCamY] = pixelCorners[2]
-    const [blCamX, blCamY] = pixelCorners[3]
-
-    const topLeft: [number, number, number] = [ (tlCamX - cx) / fx * zPlane, -(tlCamY - cy) / fy * zPlane, zPlane ]
-    const topRight: [number, number, number] = [ (trCamX - cx) / fx * zPlane, -(trCamY - cy) / fy * zPlane, zPlane ]
-    const bottomRight: [number, number, number] = [ (brCamX - cx) / fx * zPlane, -(brCamY - cy) / fy * zPlane, zPlane ]
-    const bottomLeft: [number, number, number] = [ (blCamX - cx) / fx * zPlane, -(blCamY - cy) / fy * zPlane, zPlane ]
+    // Image plane corners in camera space: back-project the image corners to depth frustumDepth.
+    const intrinsics = viewpointIntrinsics(viewpoint)
+    const cornerAt = (u: number, v: number): [number, number, number] => {
+      const [rx, ry, rz] = pixelToCameraRay(u, v, intrinsics)
+      return [rx * frustumDepth, ry * frustumDepth, rz * frustumDepth]
+    }
+    const topLeft = cornerAt(0, 0)
+    const topRight = cornerAt(viewpoint.imageWidth, 0)
+    const bottomRight = cornerAt(viewpoint.imageWidth, viewpoint.imageHeight)
+    const bottomLeft = cornerAt(0, viewpoint.imageHeight)
 
     // Transform to world space
     const apex = pos

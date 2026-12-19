@@ -4,7 +4,7 @@ import type { Viewpoint } from '../../entities/viewpoint'
 import type { ImagePoint } from '../../entities/imagePoint'
 import { log } from '../optimization-logger'
 import { randomUnitVector } from './helpers'
-import { quaternionRotateVector } from '../coordinate-alignment/quaternion-utils'
+import { pixelToWorldRay } from '../../utils/projection'
 import { createRng } from '../seeded-random'
 
 /**
@@ -153,8 +153,7 @@ function computeRayPlaneIntersection(
     const camPos = vp.position
     if (camPos[0] === 0 && camPos[1] === 0 && camPos[2] === 0) continue
 
-    const ray = computeCameraRay(vp, ip.u, ip.v)
-    if (!ray) continue
+    const ray = pixelToWorldRay(ip.u, ip.v, vp)
 
     // Determine which coordinates are constrained
     const xFixed = effective[0] !== null
@@ -251,8 +250,7 @@ function computeRayLineIntersection(
     if (camPos[0] === 0 && camPos[1] === 0 && camPos[2] === 0) continue
 
     // Compute ray direction from camera through image point
-    const ray = computeCameraRay(vp, ip.u, ip.v)
-    if (!ray) continue
+    const ray = pixelToWorldRay(ip.u, ip.v, vp)
 
     // Intersect ray with the axis-aligned line
     // Ray: P = camPos + t * ray
@@ -296,36 +294,5 @@ function computeRayLineIntersection(
   }
 
   return null
-}
-
-/**
- * Compute camera ray direction for a pixel coordinate
- */
-function computeCameraRay(vp: Viewpoint, u: number, v: number): [number, number, number] | null {
-  const f = vp.focalLength
-  const cx = vp.principalPointX
-  const cy = vp.principalPointY
-
-  // Direction in camera frame (right-handed, z forward)
-  const dirCam: [number, number, number] = [
-    (u - cx) / f,
-    (v - cy) / f,
-    1
-  ]
-
-  // Normalize
-  const len = Math.sqrt(dirCam[0] ** 2 + dirCam[1] ** 2 + dirCam[2] ** 2)
-  dirCam[0] /= len
-  dirCam[1] /= len
-  dirCam[2] /= len
-
-  // Rotate to world frame using camera rotation quaternion
-  const [qw, qx, qy, qz] = vp.rotation
-
-  // Quaternion rotation: v' = q * v * q^-1
-  // For unit quaternions, q^-1 = conjugate = [qw, -qx, -qy, -qz]
-  const dirWorld = quaternionRotateVector([qw, qx, qy, qz], dirCam) as [number, number, number]
-
-  return dirWorld
 }
 

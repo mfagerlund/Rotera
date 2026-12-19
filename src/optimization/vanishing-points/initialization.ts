@@ -8,8 +8,8 @@
  *    BOTH directions (+/-). The VP tells us the LINE direction, not which end
  *    is "positive".
  *
- * 2. The code computes 3D directions TO the VPs: [u/f, -v/f, 1]
- *    The -v converts from image coords (+v = down) to camera coords (+Y = up).
+ * 2. The code computes 3D directions TO the VPs: [(u-cx)/f, (v-cy)/f, 1]
+ *    in the right-handed camera frame (+X right, +Y down, +Z forward).
  *
  * 3. A rotation matrix R is built from these directions, where columns represent
  *    where world +X, +Y, +Z axes point in camera space.
@@ -71,16 +71,106 @@ import { estimatePrincipalPoint, estimateFocalLength } from './detection'
 import { computeRotationsFromVPs, flipRotationAxes } from './rotation'
 import { computeCameraPosition, refineTranslation, isPointInFrontOfCamera } from './camera-solve'
 import { quaternionToMatrix } from '../math-utils-common'
+import { projectPointToPixel, projectCameraPointToPixel, pixelToCameraRay, type PlainCameraIntrinsics } from '../analytical/project-point-plain'
+import { pixelToWorldRay, projectToPixel } from '../../utils/projection'
 
 // Debug flag - set to true to enable verbose VP sign debug output
 const VP_SIGN_DEBUG = false
 
+type Vec3 = [number, number, number]
+
+/** A point this camera sees whose world position is unknown but which an already-initialized camera also sees. */
+interface SharedRay {
+  u: number
+  v: number
+  ref: Viewpoint
+  refU: number
+  refV: number
+  refOrigin: Vec3
+  refDir: Vec3
+}
+
+function collectSharedRays(viewpoint: Viewpoint, referenceCameras: Viewpoint[]): SharedRay[] {
+  const rays: SharedRay[] = []
+  for (const ip of viewpoint.imagePoints) {
+    const wp = ip.worldPoint as WorldPoint
+    if (wp.isFullyConstrained()) continue
+    for (const ref of referenceCameras) {
+      if (ref === viewpoint) continue
+      const refIps = ref.getImagePointsForWorldPoint(wp)
+      if (refIps.length === 0) continue
+      rays.push({
+        u: ip.u,
+        v: ip.v,
+        ref,
+        refU: refIps[0].u,
+        refV: refIps[0].v,
+        refOrigin: [ref.position[0], ref.position[1], ref.position[2]],
+        refDir: pixelToWorldRay(refIps[0].u, refIps[0].v, ref)
+      })
+      break
+    }
+  }
+  return rays
+}
+
+const SHARED_RAY_FAILURE_PX = 10000
+
+/**
+ * Triangulates every shared point from this candidate pose and the reference camera's pose,
+ * and returns the summed reprojection error in both images (a failed or behind-camera
+ * triangulation costs SHARED_RAY_FAILURE_PX). Breaks the 180-degree sign ties that points
+ * constrained on a single axis leave open, so every camera initialized from VPs agrees with
+ * the cameras already placed.
+ */
+function sharedRayError(
+  rays: SharedRay[],
+  position: Vec3,
+  rotation: [number, number, number, number],
+  rotationMatrix: number[][],
+  intrinsics: PlainCameraIntrinsics
+): number {
+  let total = 0
+  for (const ray of rays) {
+    const c = pixelToCameraRay(ray.u, ray.v, intrinsics)
+    const d1 = [0, 1, 2].map(j =>
+      rotationMatrix[0][j] * c[0] + rotationMatrix[1][j] * c[1] + rotationMatrix[2][j] * c[2]
+    ) as Vec3
+    const d2 = ray.refDir
+    const w: Vec3 = [position[0] - ray.refOrigin[0], position[1] - ray.refOrigin[1], position[2] - ray.refOrigin[2]]
+    const a = d1[0] * d1[0] + d1[1] * d1[1] + d1[2] * d1[2]
+    const b = d1[0] * d2[0] + d1[1] * d2[1] + d1[2] * d2[2]
+    const cc = d2[0] * d2[0] + d2[1] * d2[1] + d2[2] * d2[2]
+    const d = d1[0] * w[0] + d1[1] * w[1] + d1[2] * w[2]
+    const e = d2[0] * w[0] + d2[1] * w[1] + d2[2] * w[2]
+    const denom = a * cc - b * b
+    if (denom < 1e-9 * a * cc) continue
+    const t1 = (b * e - cc * d) / denom
+    const t2 = (a * e - b * d) / denom
+    if (t1 <= 0 || t2 <= 0) {
+      total += SHARED_RAY_FAILURE_PX
+      continue
+    }
+    const point = [0, 1, 2].map(i =>
+      ((position[i] + t1 * d1[i]) + (ray.refOrigin[i] + t2 * d2[i])) / 2
+    ) as Vec3
+    const own = projectPointToPixel(point, position, rotation, intrinsics)
+    const other = projectToPixel(point, ray.ref)
+    if (!own || !other) {
+      total += SHARED_RAY_FAILURE_PX
+      continue
+    }
+    total += Math.hypot(own[0] - ray.u, own[1] - ray.v) + Math.hypot(other.u - ray.refU, other.v - ray.refV)
+  }
+  return total
+}
+
 export function initializeCameraWithVanishingPoints(
   viewpoint: Viewpoint,
   worldPoints: Set<WorldPoint>,
-  options: { allowSinglePoint?: boolean } = {}
+  options: { allowSinglePoint?: boolean; referenceCameras?: Viewpoint[] } = {}
 ): boolean {
-  const { allowSinglePoint = false } = options
+  const { allowSinglePoint = false, referenceCameras = [] } = options
 
   logDebug('[initializeCameraWithVanishingPoints] Starting vanishing point initialization...')
 
@@ -234,6 +324,13 @@ export function initializeCameraWithVanishingPoints(
     [false, true, true],    // 2 flips - valid rotation
   ]
 
+  const intrinsics = {
+    fx: focalLength, fy: focalLength, cx: principalPoint.u, cy: principalPoint.v,
+    k1: 0, k2: 0, k3: 0, p1: 0, p2: 0
+  }
+
+  const sharedRays = collectSharedRays(viewpoint, referenceCameras)
+
   let bestRotation: [number, number, number, number] | null = null
   let bestPosition: [number, number, number] | null = null
   let bestScore = -Infinity
@@ -268,114 +365,18 @@ export function initializeCameraWithVanishingPoints(
     // This ensures Y-axis constraints from partially-locked points influence sign selection
     let totalReprojError = 0
     for (const { effectiveXyz, imagePoint } of effectivePointsData) {
-      const wp = effectiveXyz
-
-      // Transform world point to camera space using R (world→camera)
-      const rel = [wp[0] - position[0], wp[1] - position[1], wp[2] - position[2]]
-      const camSpace = [
-        rotationMatrix[0][0] * rel[0] + rotationMatrix[0][1] * rel[1] + rotationMatrix[0][2] * rel[2],
-        rotationMatrix[1][0] * rel[0] + rotationMatrix[1][1] * rel[1] + rotationMatrix[1][2] * rel[2],
-        rotationMatrix[2][0] * rel[0] + rotationMatrix[2][1] * rel[1] + rotationMatrix[2][2] * rel[2]
-      ]
-
-      if (camSpace[2] <= 0) {
+      const projected = projectPointToPixel(effectiveXyz, position, rotation, intrinsics)
+      if (!projected) {
         totalReprojError += 10000 // Huge penalty for behind camera
         continue
       }
-
-      // Project to image using standard camera model: v = pp_v - f * cam_y / cam_z
-      const projU = principalPoint.u + focalLength * (camSpace[0] / camSpace[2])
-      const projV = principalPoint.v - focalLength * (camSpace[1] / camSpace[2])
-
-      const du = projU - imagePoint.u
-      const dv = projV - imagePoint.v
-      const err = Math.sqrt(du * du + dv * dv)
-      totalReprojError += err
+      totalReprojError += Math.hypot(projected[0] - imagePoint.u, projected[1] - imagePoint.v)
     }
-
-    // =========================================================================
-    // RIGHT-HANDED COORDINATE PREFERENCE
-    // =========================================================================
-    // For right-handed coordinates, we need X×Y to point in +Z direction.
-    // When X is at +X and Y is at +Y, this requires Z to be at +Z.
-    //
-    // Check which sign of axis-constrained coordinates produces better reprojection.
-    let optimalXIsPositive = true  // default to positive if no X constraint
-    let optimalZIsPositive = true  // default to positive if no Z constraint
-
-    for (const wp of Array.from(worldPoints)) {
-      const locked = wp.lockedXyz
-      if (!locked) continue
-
-      // Check for Z-axis constraint: [0, 0, null]
-      if (locked[0] === 0 && locked[1] === 0 && locked[2] === null) {
-        const imagePoints = viewpoint.getImagePointsForWorldPoint(wp)
-        if (imagePoints.length === 0) continue
-
-        const observed = { u: imagePoints[0].u, v: imagePoints[0].v }
-
-        const testZ = (zVal: number) => {
-          const worldPos: [number, number, number] = [0, 0, zVal]
-          const rel = [worldPos[0] - position[0], worldPos[1] - position[1], worldPos[2] - position[2]]
-          const cam = [
-            rotationMatrix[0][0] * rel[0] + rotationMatrix[0][1] * rel[1] + rotationMatrix[0][2] * rel[2],
-            rotationMatrix[1][0] * rel[0] + rotationMatrix[1][1] * rel[1] + rotationMatrix[1][2] * rel[2],
-            rotationMatrix[2][0] * rel[0] + rotationMatrix[2][1] * rel[1] + rotationMatrix[2][2] * rel[2]
-          ]
-          if (cam[2] <= 0) return Infinity
-          const projU = principalPoint.u + focalLength * (cam[0] / cam[2])
-          const projV = principalPoint.v - focalLength * (cam[1] / cam[2])
-          return Math.sqrt((projU - observed.u) ** 2 + (projV - observed.v) ** 2)
-        }
-
-        const errPlus = testZ(10)
-        const errMinus = testZ(-10)
-        optimalZIsPositive = errPlus < errMinus
-
-        logDebug(`[VP RH] Z-axis point ${wp.name}: z=+10 err=${errPlus.toFixed(1)}px, z=-10 err=${errMinus.toFixed(1)}px -> ${optimalZIsPositive ? 'POSITIVE Z' : 'NEGATIVE Z'}`)
-      }
-
-      // Check for X-axis constraint: [null, 0, 0]
-      if (locked[0] === null && locked[1] === 0 && locked[2] === 0) {
-        const imagePoints = viewpoint.getImagePointsForWorldPoint(wp)
-        if (imagePoints.length === 0) continue
-
-        const observed = { u: imagePoints[0].u, v: imagePoints[0].v }
-
-        const testX = (xVal: number) => {
-          const worldPos: [number, number, number] = [xVal, 0, 0]
-          const rel = [worldPos[0] - position[0], worldPos[1] - position[1], worldPos[2] - position[2]]
-          const cam = [
-            rotationMatrix[0][0] * rel[0] + rotationMatrix[0][1] * rel[1] + rotationMatrix[0][2] * rel[2],
-            rotationMatrix[1][0] * rel[0] + rotationMatrix[1][1] * rel[1] + rotationMatrix[1][2] * rel[2],
-            rotationMatrix[2][0] * rel[0] + rotationMatrix[2][1] * rel[1] + rotationMatrix[2][2] * rel[2]
-          ]
-          if (cam[2] <= 0) return Infinity
-          const projU = principalPoint.u + focalLength * (cam[0] / cam[2])
-          const projV = principalPoint.v - focalLength * (cam[1] / cam[2])
-          return Math.sqrt((projU - observed.u) ** 2 + (projV - observed.v) ** 2)
-        }
-
-        const errPlus = testX(10)
-        const errMinus = testX(-10)
-        optimalXIsPositive = errPlus < errMinus
-
-        logDebug(`[VP RH] X-axis point ${wp.name}: x=+10 err=${errPlus.toFixed(1)}px, x=-10 err=${errMinus.toFixed(1)}px -> ${optimalXIsPositive ? 'POSITIVE X' : 'NEGATIVE X'}`)
-      }
-    }
-
-    // For right-handed: X×Y should point in same direction as Z
-    // If X and Z have same sign (both + or both -), then with Y at +Y, it's right-handed
-    // If X and Z have opposite signs, it's left-handed
-    const wouldBeRightHanded = (optimalXIsPositive === optimalZIsPositive)
-    const rightHandedBonus = wouldBeRightHanded ? 300000 : 0
-
-    logDebug(`[VP RH] optimalX=${optimalXIsPositive ? '+' : '-'}, optimalZ=${optimalZIsPositive ? '+' : '-'} -> ${wouldBeRightHanded ? 'RIGHT-HANDED (+bonus)' : 'LEFT-HANDED (no bonus)'}`)
 
     // Score: points in front is primary (required), reprojection error is secondary (lower is better)
     // Use negative reproj error so higher score = better
-    // Add right-handed bonus to prefer rotations with positive axis coordinates
-    const score = pointsInFront * 1000000 + rightHandedBonus - totalReprojError
+    const sharedError = sharedRayError(sharedRays, position, rotation, rotationMatrix, intrinsics)
+    const score = pointsInFront * 1000000 - totalReprojError - sharedError
     const avgError = totalReprojError / effectivePointsData.length
     if (VP_SIGN_DEBUG) {
       logDebug(
@@ -451,8 +452,7 @@ export function initializeCameraWithVanishingPoints(
       return
     }
 
-    const u = principalPoint.u + focalLength * (camDir[0] / camDir[2])
-    const v = principalPoint.v - focalLength * (camDir[1] / camDir[2])
+    const [u, v] = projectCameraPointToPixel([camDir[0], camDir[1], camDir[2]], intrinsics)
     cameraVps[axis] = { u, v }
   })
 

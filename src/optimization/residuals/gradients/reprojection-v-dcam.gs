@@ -25,8 +25,8 @@ function reprojection_v_dcam(camX∇, camY∇, camZ∇, fy, cy, k1, k2, k3, p1, 
   // Distorted coordinate
   distortedY = normY * radial + tangY
 
-  // Pixel coordinate (V uses subtraction: image Y increases downward)
-  v = cy - fy * distortedY
+  // Pixel coordinate (camera Y points down, like image V)
+  v = cy + fy * distortedY
 
   // Residual
   return v - observedV

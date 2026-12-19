@@ -9,7 +9,8 @@ import type { IViewpoint, IWorldPoint } from '../../entities/interfaces';
 import type { Viewpoint } from '../../entities/viewpoint';
 import type { WorldPoint } from '../../entities/world-point';
 import { ConstraintSystem } from '../constraint-system';
-import { projectPointToPixel, PlainCameraIntrinsics } from '../analytical/project-point-plain';
+import { projectPointToPixel } from '../analytical/project-point-plain';
+import { viewpointIntrinsics } from '../../utils/projection';
 import { log, logOnce } from '../optimization-logger';
 import { quaternionToMatrix } from './math-utils';
 
@@ -212,11 +213,11 @@ export function initializeCameraWithPnP(
     };
   }
 
-  // First try the standard direction: negative Z from centroid
+  // First try the standard direction: negative Z from centroid, looking along +Z, world +Y up
   const initialPosition: [number, number, number] = [centroid[0], centroid[1], centroid[2] - cameraDistance];
 
   const initialError = computeReprojectionError(vpConcrete);
-  let result = runPnPFromDirection(initialPosition, [1, 0, 0, 0]);
+  let result = runPnPFromDirection(initialPosition, LOOK_ALONG_PLUS_Z);
   let finalError = result.error;
   let bestIterations = result.iterations;
 
@@ -240,11 +241,11 @@ export function initializeCameraWithPnP(
   if (!isFirstDirectionValid) {
 
     const otherDirections: { name: string; offset: [number, number, number]; rotation: [number, number, number, number] }[] = [
-      { name: '+Z', offset: [0, 0, cameraDistance], rotation: [0, 0, 1, 0] },
-      { name: '-X', offset: [-cameraDistance, 0, 0], rotation: [0.707, 0, 0.707, 0] },
-      { name: '+X', offset: [cameraDistance, 0, 0], rotation: [0.707, 0, -0.707, 0] },
-      { name: '-Y', offset: [0, -cameraDistance, 0], rotation: [0.707, -0.707, 0, 0] },
-      { name: '+Y', offset: [0, cameraDistance, 0], rotation: [0.707, 0.707, 0, 0] },
+      { name: '+Z', offset: [0, 0, cameraDistance], rotation: rollHalfTurn([0, 0, 1, 0]) },
+      { name: '-X', offset: [-cameraDistance, 0, 0], rotation: rollHalfTurn([0.707, 0, 0.707, 0]) },
+      { name: '+X', offset: [cameraDistance, 0, 0], rotation: rollHalfTurn([0.707, 0, -0.707, 0]) },
+      { name: '-Y', offset: [0, -cameraDistance, 0], rotation: rollHalfTurn([0.707, -0.707, 0, 0]) },
+      { name: '+Y', offset: [0, cameraDistance, 0], rotation: rollHalfTurn([0.707, 0.707, 0, 0]) },
     ];
 
     for (const dir of otherDirections) {
@@ -319,7 +320,7 @@ export function initializeCameraWithPnP(
     reason = `Camera inside point cloud (dist=${finalDistFromCentroid.toFixed(1)} vs scene=${cameraDistance.toFixed(1)})`;
     log(`  WARN: ${reason} - resetting to initial`);
     vpConcrete.position = [centroid[0], centroid[1], centroid[2] - cameraDistance];
-    vpConcrete.rotation = [1, 0, 0, 0];
+    vpConcrete.rotation = LOOK_ALONG_PLUS_Z;
   }
 
   const maxDistanceRatio = 15.0; // Allow up to 15x the initial estimate (generous because heuristic is rough)
@@ -330,7 +331,7 @@ export function initializeCameraWithPnP(
 
     // Reset to initial position since the optimization diverged
     vpConcrete.position = [centroid[0], centroid[1], centroid[2] - cameraDistance];
-    vpConcrete.rotation = [1, 0, 0, 0];
+    vpConcrete.rotation = LOOK_ALONG_PLUS_Z;
   }
 
   // Check 2: If final error is still very high, the result is unreliable
@@ -411,21 +412,24 @@ export function initializeCameraWithPnP(
   };
 }
 
+/**
+ * Rolls a world-to-camera rotation 180 degrees about the camera's optical axis.
+ * The camera frame is x right, y down, z forward, so a pose whose image should have
+ * world +Y pointing up is the plain look-direction rotation rolled half a turn.
+ */
+function rollHalfTurn(q: [number, number, number, number]): [number, number, number, number] {
+  const [w, x, y, z] = q;
+  return [-z, -y, x, w];
+}
+
+/** At -Z from the scene, looking along world +Z with world +Y up in the image. */
+const LOOK_ALONG_PLUS_Z = rollHalfTurn([1, 0, 0, 0]);
+
 function computeReprojectionError(vp: Viewpoint, reliablePoints?: Set<WorldPoint>): number {
   let totalError = 0;
   let count = 0;
 
-  const intrinsics: PlainCameraIntrinsics = {
-    fx: vp.focalLength ?? 1000,
-    fy: (vp.focalLength ?? 1000) * (vp.aspectRatio ?? 1.0),
-    cx: vp.principalPointX ?? 500,
-    cy: vp.principalPointY ?? 500,
-    k1: vp.radialDistortion[0] ?? 0,
-    k2: vp.radialDistortion[1] ?? 0,
-    k3: vp.radialDistortion[2] ?? 0,
-    p1: vp.tangentialDistortion[0] ?? 0,
-    p2: vp.tangentialDistortion[1] ?? 0
-  };
+  const intrinsics = viewpointIntrinsics(vp);
 
   for (const ip of vp.imagePoints) {
     const wp = ip.worldPoint as WorldPoint;
@@ -437,8 +441,7 @@ function computeReprojectionError(vp: Viewpoint, reliablePoints?: Set<WorldPoint
         wp.optimizedXyz,
         vp.position,
         vp.rotation,
-        intrinsics,
-        vp.isZReflected
+        intrinsics
       );
 
       if (projected) {

@@ -10,7 +10,7 @@
  * Coordinate system conversion:
  * - Rotera: Y-up, XZ ground plane (right-handed)
  * - Blender: Z-up, XY ground plane (right-handed)
- * - Conversion: swap Y and Z axes
+ * - Conversion: rotate +90 degrees about X, [x, y, z] -> [x, -z, y]
  */
 
 import JSZip from 'jszip'
@@ -19,7 +19,6 @@ import type { WorldPoint } from '../entities/world-point'
 import type { Line } from '../entities/line'
 import type { Viewpoint } from '../entities/viewpoint'
 import { showToast } from '../utils/toast'
-import { checkAxisSigns } from '../optimization/coordinate-transforms'
 
 interface BlenderExportOptions {
   /** Include construction geometry lines */
@@ -43,86 +42,28 @@ const DEFAULT_OPTIONS: BlenderExportOptions = {
 }
 
 /**
- * Convert Rotera Y-up coordinates to Blender Z-up coordinates.
- * Conversion: [x, y, z] → [x, z, -y]
+ * Convert Rotera Y-up coordinates to Blender Z-up coordinates (a proper rotation).
+ * Rotera +Y (up) becomes Blender +Z, Rotera +Z becomes Blender -Y.
  */
-function toBlenderCoords(
-  xyz: [number, number, number],
-  scale: number,
-  flips: { flipX: boolean; flipY: boolean; flipZ: boolean }
-): [number, number, number] {
-  // Apply axis flips first (correct for inverted axes in optimization result)
-  let [x, y, z] = xyz
-  if (flips.flipX) x = -x
-  if (flips.flipY) y = -y
-  if (flips.flipZ) z = -z
-
-  // Rotera: [X, Y, Z] with Y up
-  // Blender:   [X, Y, Z] with Z up
-  // Conversion: X stays, Z→Y (forward), -Y→Z (up negated due to handedness)
-  return [x * scale, z * scale, -y * scale]
+function toBlenderCoords(xyz: [number, number, number], scale: number): [number, number, number] {
+  const [x, y, z] = xyz
+  return [x * scale, -z * scale, y * scale]
 }
 
 /**
- * Convert Rotera camera quaternion to Blender camera quaternion.
+ * Convert a Rotera camera quaternion to a Blender camera quaternion.
  *
- * Uses direction-vector approach:
- * 1. Extract look and up directions from Rotera quaternion
- * 2. Convert directions to Blender coordinate system
- * 3. Build Blender rotation matrix from these directions
- * 4. Convert to quaternion
+ * Rotera cameras use the OpenCV frame (+X right, +Y down, +Z forward); a Blender camera
+ * has +X right, +Y up and looks along -Z. The Blender camera's local axes are therefore
+ * the Rotera camera's X, -Y and -Z, taken to world space and converted to Blender axes.
  *
- * @param quat The stored quaternion [w, x, y, z] (world→camera in Y-up)
- * @param isZReflected If true, camera convention is different (currently unused but reserved)
- * @param flips Axis flips detected from optimization
+ * @param quat The stored quaternion [w, x, y, z] (world to camera)
  */
-function toBlenderCameraQuaternion(
-  quat: [number, number, number, number],
-  isZReflected: boolean,
-  flips: { flipX: boolean; flipY: boolean; flipZ: boolean }
-): [number, number, number, number] {
-  // Apply axis flips to quaternion components first
-  let [w, x, y, z] = quat
-  if (flips.flipX) x = -x
-  if (flips.flipY) y = -y
-  if (flips.flipZ) z = -z
-
-  // Invert quaternion (world→camera becomes camera→world)
-  const qInv: [number, number, number, number] = [w, -x, -y, -z]
-
-  // Extract look direction: Q^(-1) * (0, 0, -1) - camera looks at -Z
-  const lookPict = rotateVectorByQuaternion([0, 0, -1], qInv)
-
-  // Extract up direction: Q^(-1) * (0, 1, 0)
-  const upPict = rotateVectorByQuaternion([0, 1, 0], qInv)
-
-  // Convert directions to Blender coordinates: [x, y, z] → [x, z, -y]
-  // But for up vector, don't negate Y - the -y is a reflection that would flip camera upside down
-  const lookBlend: [number, number, number] = [lookPict[0], lookPict[2], -lookPict[1]]
-  const upBlend: [number, number, number] = [upPict[0], upPict[2], upPict[1]]  // No negation for up
-
-  // Build rotation matrix for Blender camera
-  const forward = normalize(lookBlend)
-
-  // Orthogonalize: right = forward × up
-  let right = cross(forward, upBlend)
-  const rightLen = length(right)
-  if (rightLen < 0.001) {
-    // Degenerate case: use fallback up
-    right = cross(forward, [0, 0, 1])
-    if (length(right) < 0.001) {
-      right = cross(forward, [0, 1, 0])
-    }
-  }
-  right = normalize(right)
-
-  // Recompute up to be perpendicular
-  const up = normalize(cross(right, forward))
-
-  // Build rotation matrix and convert to quaternion
-  // Matrix columns: X=right, Y=up, Z=-forward
-  // For Blender camera: local -Z becomes 'forward' in world space
-  return matrixToQuaternion(right, up, [-forward[0], -forward[1], -forward[2]])
+function toBlenderCameraQuaternion(quat: [number, number, number, number]): [number, number, number, number] {
+  const [w, x, y, z] = quat
+  const cameraToWorld: [number, number, number, number] = [w, -x, -y, -z]
+  const axis = (v: Vec3): Vec3 => toBlenderCoords(rotateVectorByQuaternion(v, cameraToWorld), 1)
+  return matrixToQuaternion(axis([1, 0, 0]), axis([0, -1, 0]), axis([0, 0, -1]))
 }
 
 // Vector math helpers
@@ -147,24 +88,6 @@ function rotateVectorByQuaternion(v: Vec3, q: [number, number, number, number]):
     vy + 2 * (w * cy + cy2),
     vz + 2 * (w * cz + cz2)
   ]
-}
-
-function cross(a: Vec3, b: Vec3): Vec3 {
-  return [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0]
-  ]
-}
-
-function length(v: Vec3): number {
-  return Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
-}
-
-function normalize(v: Vec3): Vec3 {
-  const len = length(v)
-  if (len < 0.0001) return [0, 0, 1]
-  return [v[0] / len, v[1] / len, v[2] / len]
 }
 
 function matrixToQuaternion(col0: Vec3, col1: Vec3, col2: Vec3): [number, number, number, number] {
@@ -221,9 +144,6 @@ export function generateBlenderScript(project: Project, options: BlenderExportOp
   const pointIndexMap = new Map<WorldPoint, number>()
   worldPoints.forEach((wp, idx) => pointIndexMap.set(wp, idx))
 
-  // Detect axis flips from optimization result
-  const flips = checkAxisSigns(worldPoints)
-
   // Collect lines (optionally filter out construction lines)
   const lines = Array.from(project.lines).filter(line => {
     if (!opts.includeConstructionLines && line.isConstruction) return false
@@ -241,8 +161,6 @@ export function generateBlenderScript(project: Project, options: BlenderExportOp
 Rotera Export for Blender
 Project: ${escapeString(project.name)}
 Generated: ${new Date().toISOString()}
-
-Axis flips detected: X=${flips.flipX}, Y=${flips.flipY}, Z=${flips.flipZ}
 
 This script imports a photogrammetry reconstruction from Rotera.
 Run this script in Blender to recreate the 3D model and camera setup.
@@ -289,7 +207,7 @@ world_points = [
 `)
 
   for (const wp of worldPoints) {
-    const coords = toBlenderCoords(wp.optimizedXyz!, scale, flips)
+    const coords = toBlenderCoords(wp.optimizedXyz!, scale)
     scriptParts.push(`    # ${escapeString(wp.name)}
     (${coords[0].toFixed(6)}, ${coords[1].toFixed(6)}, ${coords[2].toFixed(6)}),
 `)
@@ -403,8 +321,8 @@ cameras_data = [
 
     // Add real cameras
     for (const vp of viewpoints) {
-      const pos = toBlenderCoords(vp.position, scale, flips)
-      const rot = toBlenderCameraQuaternion(vp.rotation, vp.isZReflected, flips)
+      const pos = toBlenderCoords(vp.position, scale)
+      const rot = toBlenderCameraQuaternion(vp.rotation)
 
       // Calculate sensor dimensions for Blender
       // Blender uses sensor_width in mm and focal length in mm

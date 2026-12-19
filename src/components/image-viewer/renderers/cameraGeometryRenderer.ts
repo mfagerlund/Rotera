@@ -1,39 +1,21 @@
 import { RenderParams, AXIS_COLORS } from './types'
 import { quaternionToMatrix } from '../../../utils/rotation-utils'
+import { viewpointIntrinsics } from '../../../utils/projection'
+import { projectCameraPointToPixel, PlainCameraIntrinsics } from '../../../optimization/analytical/project-point-plain'
 
-type RotationMatrix = readonly [
-  readonly [number, number, number],
-  readonly [number, number, number],
-  readonly [number, number, number]
-]
+type RotationMatrix = number[][]
 
-function quaternionToRotationMatrix(rotation: readonly [number, number, number, number]): RotationMatrix {
-  return quaternionToMatrix(rotation as [number, number, number, number]) as unknown as RotationMatrix
-}
-
-function createProjectionFunction(
-  rotationMatrix: RotationMatrix,
-  fx: number,
-  fy: number,
-  cx: number,
-  cy: number,
-  skew: number
-) {
+function createProjectionFunction(rotationMatrix: RotationMatrix, intrinsics: PlainCameraIntrinsics) {
   return (dir: [number, number, number]) => {
-    const camX = rotationMatrix[0][0] * dir[0] + rotationMatrix[0][1] * dir[1] + rotationMatrix[0][2] * dir[2]
-    const camY = rotationMatrix[1][0] * dir[0] + rotationMatrix[1][1] * dir[1] + rotationMatrix[1][2] * dir[2]
-    const camZ = rotationMatrix[2][0] * dir[0] + rotationMatrix[2][1] * dir[1] + rotationMatrix[2][2] * dir[2]
+    const cam: [number, number, number] = [0, 1, 2].map(r =>
+      rotationMatrix[r][0] * dir[0] + rotationMatrix[r][1] * dir[1] + rotationMatrix[r][2] * dir[2]
+    ) as [number, number, number]
 
-    if (Math.abs(camZ) < 1e-6) {
+    if (Math.abs(cam[2]) < 1e-6) {
       return null
     }
 
-    const xNorm = camX / camZ
-    const yNorm = camY / camZ
-
-    const u = cx + fx * xNorm + skew * yNorm
-    const v = cy - fy * yNorm
-
+    const [u, v] = projectCameraPointToPixel(cam, intrinsics)
     if (!Number.isFinite(u) || !Number.isFinite(v)) {
       return null
     }
@@ -55,15 +37,11 @@ export function renderCameraVanishingGeometry(params: RenderParams): void {
   if (!visibility.cameraVanishingGeometry) return
   if (!canvasEl) return
 
-  const rotationMatrix = quaternionToRotationMatrix(viewpoint.rotation)
+  const rotationMatrix = quaternionToMatrix(viewpoint.rotation)
+  const intrinsics = { ...viewpointIntrinsics(viewpoint), k1: 0, k2: 0, k3: 0, p1: 0, p2: 0 }
+  const { cx, cy } = intrinsics
 
-  const fx = viewpoint.focalLength
-  const fy = viewpoint.focalLength * viewpoint.aspectRatio
-  const cx = viewpoint.principalPointX
-  const cy = viewpoint.principalPointY
-  const skew = viewpoint.skewCoefficient ?? 0
-
-  const projectDirection = createProjectionFunction(rotationMatrix, fx, fy, cx, cy, skew)
+  const projectDirection = createProjectionFunction(rotationMatrix, intrinsics)
 
   const directions: Record<'x' | 'y' | 'z', [number, number, number]> = {
     x: [1, 0, 0],

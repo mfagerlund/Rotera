@@ -45,12 +45,6 @@ export interface OptimizeProjectOptions extends Omit<SolverOptions, 'optimizeCam
    */
   lockVPCameras?: boolean;
   /**
-   * If true (default), apply XY-plane reflection after solving if the result
-   * is left-handed, to ensure right-handed coordinate system for Blender compatibility.
-   * Set to false to preserve the original coordinate sign convention.
-   */
-  forceRightHanded?: boolean;
-  /**
    * Maximum number of solve attempts with different random seeds.
    * If a solve fails (median error > 2px), retry with a new seed.
    * Default: 3. Set to 1 to disable multi-attempt solving.

@@ -248,7 +248,6 @@ interface SavedViewpointState {
   radialDistortion: [number, number, number];
   tangentialDistortion: [number, number];
   enabledInSolve: boolean;
-  isZReflected: boolean;
   isPoseLocked: boolean;
 }
 
@@ -283,7 +282,6 @@ export function saveProjectState(project: Project): {
       radialDistortion: [...viewpoint.radialDistortion] as [number, number, number],
       tangentialDistortion: [...viewpoint.tangentialDistortion] as [number, number],
       enabledInSolve: viewpoint.enabledInSolve,
-      isZReflected: viewpoint.isZReflected,
       isPoseLocked: viewpoint.isPoseLocked,
     });
   }
@@ -317,7 +315,6 @@ export function restoreProjectState(
     vp.radialDistortion = vpState.radialDistortion;
     vp.tangentialDistortion = vpState.tangentialDistortion;
     vp.enabledInSolve = vpState.enabledInSolve;
-    vp.isZReflected = vpState.isZReflected;
     vp.isPoseLocked = vpState.isPoseLocked;
   }
 
@@ -434,13 +431,17 @@ export async function testAllCandidates(
         bestCandidate = candidate;
       }
 
-      if (residual < GOOD_ENOUGH_THRESHOLD) {
-        logDebug(`[Candidate] #${i + 1} is good enough (residual=${residual.toFixed(1)} < ${GOOD_ENOUGH_THRESHOLD})`);
-        log(`[Candidate] Early winner: ${candidate.description} - skipping remaining candidates`);
-        break;
-      }
     } catch {
       logDebug(`[Candidate] #${i + 1}/${candidatesToTest.length}: ${candidate.description} -> FAILED (exception)`);
+    }
+
+    // Candidates that differ only by sign (branch, alignment) are compared on full cost:
+    // stop early only once a whole start group (strategy + seed) has been probed.
+    const next = candidatesToTest[i + 1];
+    const groupDone = !next || next.initStrategy !== candidate.initStrategy || next.seed !== candidate.seed;
+    if (groupDone && bestCandidate && bestResidual < GOOD_ENOUGH_THRESHOLD) {
+      log(`[Candidate] Early winner: ${bestCandidate.description} - skipping remaining start groups`);
+      break;
     }
   }
 

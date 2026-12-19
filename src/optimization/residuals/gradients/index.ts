@@ -7,7 +7,7 @@
  * Each .gs file in this directory defines residual functions and
  * gradient-script generates the corresponding _grad functions.
  *
- * To regenerate: run `node add-types.cjs` from this directory
+ * Regenerate with generate-all.sh, then restore the exports and types by hand.
  *
  * Usage:
  *   import { distance_residual_grad } from './gradients/distance-gradient';
@@ -33,7 +33,6 @@ export * from './angle-gradient';
 export * from './collinear-x-gradient';
 export * from './collinear-y-gradient';
 export * from './collinear-z-gradient';
-export * from './coplanar-gradient';
 export * from './quat-norm-gradient';
 
 // Line residuals
@@ -50,17 +49,3 @@ export * from './line-length-gradient';
 export * from './coincident-point-x-gradient';
 export * from './coincident-point-y-gradient';
 export * from './coincident-point-z-gradient';
-
-// Camera projection residuals
-export * from './quat-rotate-gradient';
-export * from './quat-rotate-y-gradient';
-export * from './quat-rotate-z-gradient';
-export * from './world-to-camera-x-gradient';
-export * from './world-to-camera-y-gradient';
-export * from './world-to-camera-z-gradient';
-export * from './perspective-u-gradient';
-export * from './perspective-v-gradient';
-export * from './distortion-u-gradient';
-export * from './distortion-v-gradient';
-export * from './reprojection-u-gradient';
-export * from './reprojection-v-gradient';

@@ -15,7 +15,6 @@ import { alignSceneToLineDirections, alignSceneToLockedPoints, AlignmentQualityC
 import type { IOptimizableCamera } from '../IOptimizable';
 import { log, logProgress, clearOptimizationLogs, setVerbosity, getBestResidualSoFar } from '../optimization-logger';
 import { initializeCameras } from '../camera-initialization';
-import { checkAxisSigns, checkHandedness, applyAxisFlips } from '../coordinate-transforms';
 import { detectOutliers } from '../outlier-detection';
 import type { OutlierInfo } from '../outlier-detection';
 import {
@@ -35,6 +34,7 @@ import type { OptimizeProjectOptions, OptimizeProjectResult } from './types';
 import { getSolveQuality } from './types';
 import { applyCameraPerturbation, setAttemptSeed } from './multi-attempt';
 import { testAllCandidates } from './candidate-testing';
+import { assertSolutionInvariants } from './invariants';
 import {
   applyScaleAndTranslateForTest,
   runFreeSolve,
@@ -82,19 +82,13 @@ export async function optimizeProject(
     log(`[Optimize] WP:${project.worldPoints.size} L:${project.lines.size} VP:${project.viewpoints.size} IP:${project.imagePoints.size} C:${project.constraints.size}`);
     // Log options for debugging test/UI discrepancies
     log(`[Optimize] Options: maxIter=${options.maxIterations ?? 500} maxAttempts=${options.maxAttempts ?? 3} autoInitCam=${options.autoInitializeCameras ?? true} autoInitWP=${options.autoInitializeWorldPoints ?? true}`);
-
-    // CRITICAL: Reset ALL camera state that could be stale from previous solves
-    // This ensures both test (fresh from JSON) and UI (reused project) start identically
-    for (const vp of project.viewpoints) {
-      const viewpoint = vp as Viewpoint;
-      viewpoint.isZReflected = false;  // Set by handedness correction at END of solve
-    }
   }
 
   // UNIFIED CANDIDATE TESTING: Replaces multi-attempt, branch-testing, and alignment-retry
   // Tests all combinations (seed × branch × alignment) with lightweight probes, then runs full solve on winner
   const candidateResult = await testAllCandidates(project, options, optimizeProject);
   if (candidateResult) {
+    if (isTopLevel) assertSolutionInvariants(project, candidateResult);
     return candidateResult;
   }
 
@@ -112,7 +106,6 @@ export async function optimizeProject(
     verbose = false,
     optimizeCameraIntrinsics = 'auto',
     lockVPCameras = false,
-    forceRightHanded = true,
   } = options;
 
   resetOptimizationState(project);
@@ -327,7 +320,9 @@ export async function optimizeProject(
     if (typeof optimizeCameraIntrinsics === 'boolean') {
       return optimizeCameraIntrinsics;
     }
-    if (vp.vanishingLines.size > 0) {
+    // A VP-initialised camera already has its focal length from its vanishing points.
+    // A late-PnP camera only has the default guess, so it must be optimised even with VLs.
+    if (vp.vanishingLines.size > 0 && !camerasInitializedViaLatePnP.has(vp as Viewpoint)) {
       return false;
     }
     if (hasSingleAxisConstraint) {
@@ -489,45 +484,6 @@ export async function optimizeProject(
     vp.isPoseLocked = wasLocked;
   }
 
-  // PHASE 8: Post-solve Handedness Check
-  await yieldToUI?.('Phase 8: Finalizing...');
-  if (forceRightHanded) {
-    const { flipX, flipY, flipZ } = checkAxisSigns(worldPointArray);
-
-    if (flipX || flipY || flipZ) {
-      log(`[Handedness] Axis sign corrections needed: flipX=${flipX}, flipY=${flipY}, flipZ=${flipZ}`);
-      applyAxisFlips(worldPointArray, viewpointArray, flipX, flipY, flipZ);
-
-      const afterFlips = checkAxisSigns(worldPointArray);
-      log(`[Handedness] After flips: flipX=${afterFlips.flipX}, flipY=${afterFlips.flipY}, flipZ=${afterFlips.flipZ}`);
-    } else {
-      const handedness = checkHandedness(worldPointArray);
-      if (handedness && !handedness.isRightHanded) {
-        log('[Handedness] Result is LEFT-HANDED (no locked coords to determine axis), applying Z-flip');
-        applyAxisFlips(worldPointArray, viewpointArray, false, false, true);
-      } else if (handedness) {
-        log('[Handedness] Result is already RIGHT-HANDED');
-        // Explicitly reset isZReflected since we confirmed right-handed without flips
-        for (const vp of viewpointArray) {
-          if (vp.isZReflected) {
-            log(`[Handedness] Resetting isZReflected=false for ${vp.name} (was stale)`);
-            vp.isZReflected = false;
-          }
-        }
-      } else {
-        log('[Handedness] Cannot determine handedness (no axis points found)');
-        // When handedness cannot be determined, reset isZReflected to safe default
-        // This prevents stale isZReflected=true from previous solves causing issues
-        for (const vp of viewpointArray) {
-          if (vp.isZReflected) {
-            log(`[Handedness] Resetting isZReflected=false for ${vp.name} (was stale, handedness unknown)`);
-            vp.isZReflected = false;
-          }
-        }
-      }
-    }
-  }
-
   // Final summary
   const solveTimeMs = performance.now() - startTime;
   const quality = getSolveQuality(rmsReprojectionError, result.residual);
@@ -536,7 +492,7 @@ export async function optimizeProject(
   const bestInfo = isBest ? '' : ` (best was ${bestRes.toFixed(1)})`;
   log(`[Summary] ${'*'.repeat(quality.stars)} ${quality.label} | error=${result.residual.toFixed(3)}${bestInfo} | rms=${rmsReprojectionError?.toFixed(2) ?? '?'}px | iter=${result.iterations} | conv=${result.converged} | ${solveTimeMs.toFixed(0)}ms`);
 
-  return {
+  const finalResult: OptimizeProjectResult = {
     ...result,
     camerasInitialized: camerasInitialized.length > 0 ? camerasInitialized : undefined,
     camerasExcluded: excludedCameraNames.length > 0 ? excludedCameraNames : undefined,
@@ -546,4 +502,6 @@ export async function optimizeProject(
     solveTimeMs,
     quality,
   };
+  if (isTopLevel) assertSolutionInvariants(project, finalResult);
+  return finalResult;
 }

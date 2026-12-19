@@ -58,15 +58,6 @@ export interface ReprojectionObservation {
   observedV: number;
 }
 
-export interface ReprojectionFlags {
-  /**
-   * When true, negate all camera-frame coordinates before projection.
-   * This handles the Z-reflected coordinate system from handedness correction.
-   * Must match the autodiff behavior in camera-projection.ts.
-   */
-  isZReflected?: boolean;
-}
-
 /**
  * Compute dcam/dt where cam = quatRotate(q, t) and t = worldPoint - cameraPos
  *
@@ -209,10 +200,8 @@ function createReprojectionComponentProvider(
   getCameraPos: (variables: Float64Array) => Point3D,
   getQuat: (variables: Float64Array) => Quaternion,
   dcamGradFn: DcamGradFn,
-  isUComponent: boolean,
-  flags?: ReprojectionFlags
+  isUComponent: boolean
 ): AnalyticalResidualProvider {
-  const isZReflected = flags?.isZReflected ?? false;
   // Build active indices and mapping
   const activeIndices: number[] = [];
   const wpMap: [number, number, number] = [-1, -1, -1];
@@ -314,12 +303,7 @@ function createReprojectionComponentProvider(
 
     // Transform to camera frame
     const t = { x: wp.x - cp.x, y: wp.y - cp.y, z: wp.z - cp.z };
-    let cam = quatRotate(q, t);
-
-    // When isZReflected, negate all camera-frame coordinates
-    if (isZReflected) {
-      cam = { x: -cam.x, y: -cam.y, z: -cam.z };
-    }
+    const cam = quatRotate(q, t);
 
     const fParam = isUComponent ? currentIntrinsics.fx : currentIntrinsics.fy;
     const cParam = isUComponent ? currentIntrinsics.cx : currentIntrinsics.cy;
@@ -393,13 +377,7 @@ function createReprojectionComponentProvider(
 
       // Transform to camera frame
       const t = { x: wp.x - cp.x, y: wp.y - cp.y, z: wp.z - cp.z };
-      let cam = quatRotate(q, t);
-
-      // When isZReflected, negate all camera-frame coordinates
-      // This matches autodiff behavior in camera-projection.ts:269-271
-      if (isZReflected) {
-        cam = { x: -cam.x, y: -cam.y, z: -cam.z };
-      }
+      const cam = quatRotate(q, t);
 
       // Behind-camera check - must match autodiff behavior in ImagePoint.ts
       if (cam.z < NEAR_PLANE) {
@@ -419,27 +397,11 @@ function createReprojectionComponentProvider(
 
       // Transform to camera frame
       const t = { x: wp.x - cp.x, y: wp.y - cp.y, z: wp.z - cp.z };
-      let cam = quatRotate(q, t);
-
-      // When isZReflected, negate all camera-frame coordinates
-      // This matches autodiff behavior in camera-projection.ts:269-271
-      if (isZReflected) {
-        cam = { x: -cam.x, y: -cam.y, z: -cam.z };
-      }
+      const cam = quatRotate(q, t);
 
       // Behind-camera check - use penalty gradient
-      // NOTE: When isZReflected, penalty gradient also needs sign flip
       if (cam.z < NEAR_PLANE) {
-        const penaltyGrad = computePenaltyGradient(q, t);
-        // When isZReflected, cam = -quatRotate(q, t), so dcam/dX flips sign
-        // d(penalty)/d(camZ) = -PENALTY_SCALE is still the same
-        // But dcamZ/dX = -d(quatRotate).z/dX, so the whole gradient flips
-        if (isZReflected) {
-          for (let i = 0; i < penaltyGrad.length; i++) {
-            penaltyGrad[i] = -penaltyGrad[i];
-          }
-        }
-        return penaltyGrad;
+        return computePenaltyGradient(q, t);
       }
 
       const currentIntrinsics = getIntrinsicsValues(variables);
@@ -447,7 +409,7 @@ function createReprojectionComponentProvider(
       const fParam = isUComponent ? currentIntrinsics.fx : currentIntrinsics.fy;
       const cParam = isUComponent ? currentIntrinsics.cx : currentIntrinsics.cy;
 
-      // Get dcam gradient - evaluated at the (possibly negated) camera point
+      // Get dcam gradient
       const { dcamX, dcamY, dcamZ } = dcamGradFn(
         cam.x,
         cam.y,
@@ -465,54 +427,49 @@ function createReprojectionComponentProvider(
       // Derivative of quatRotate with respect to t
       const R = quatRotateDerivative_dt(q);
 
-      // dcam/dq (computed from the original transformation, without negation)
+      // dcam/dq
       const quatGrad = quatRotateGradient(q, t);
 
       const grad = new Float64Array(activeIndices.length);
 
-      // Sign multiplier for isZReflected
-      // When isZReflected: cam = -quatRotate(q, t)
-      // So dcam/dwp = -R, dcam/dcp = R, dcam/dq = -quatGrad
-      const signFlip = isZReflected ? -1 : 1;
-
-      // World point gradient: cam = signFlip * R * (wp - cp)
-      // dcam/dwp = signFlip * R
-      // dResidual/dwp = [dcamX, dcamY, dcamZ] * (signFlip * R)
+      // World point gradient: cam = R * (wp - cp)
+      // dcam/dwp = R
+      // dResidual/dwp = [dcamX, dcamY, dcamZ] * R
       if (wpMap[0] >= 0 || wpMap[1] >= 0 || wpMap[2] >= 0) {
-        const dwpX = signFlip * (dcamX * R[0][0] + dcamY * R[1][0] + dcamZ * R[2][0]);
-        const dwpY = signFlip * (dcamX * R[0][1] + dcamY * R[1][1] + dcamZ * R[2][1]);
-        const dwpZ = signFlip * (dcamX * R[0][2] + dcamY * R[1][2] + dcamZ * R[2][2]);
+        const dwpX = (dcamX * R[0][0] + dcamY * R[1][0] + dcamZ * R[2][0]);
+        const dwpY = (dcamX * R[0][1] + dcamY * R[1][1] + dcamZ * R[2][1]);
+        const dwpZ = (dcamX * R[0][2] + dcamY * R[1][2] + dcamZ * R[2][2]);
 
         if (wpMap[0] >= 0) grad[wpMap[0]] = dwpX;
         if (wpMap[1] >= 0) grad[wpMap[1]] = dwpY;
         if (wpMap[2] >= 0) grad[wpMap[2]] = dwpZ;
       }
 
-      // Camera position gradient: dcam/dcp = -signFlip * R
-      // dResidual/dcp = [dcamX, dcamY, dcamZ] * (-signFlip * R)
+      // Camera position gradient: dcam/dcp = -R
+      // dResidual/dcp = [dcamX, dcamY, dcamZ] * (-R)
       if (cpMap[0] >= 0 || cpMap[1] >= 0 || cpMap[2] >= 0) {
-        const dcpX = -signFlip * (dcamX * R[0][0] + dcamY * R[1][0] + dcamZ * R[2][0]);
-        const dcpY = -signFlip * (dcamX * R[0][1] + dcamY * R[1][1] + dcamZ * R[2][1]);
-        const dcpZ = -signFlip * (dcamX * R[0][2] + dcamY * R[1][2] + dcamZ * R[2][2]);
+        const dcpX = -(dcamX * R[0][0] + dcamY * R[1][0] + dcamZ * R[2][0]);
+        const dcpY = -(dcamX * R[0][1] + dcamY * R[1][1] + dcamZ * R[2][1]);
+        const dcpZ = -(dcamX * R[0][2] + dcamY * R[1][2] + dcamZ * R[2][2]);
 
         if (cpMap[0] >= 0) grad[cpMap[0]] = dcpX;
         if (cpMap[1] >= 0) grad[cpMap[1]] = dcpY;
         if (cpMap[2] >= 0) grad[cpMap[2]] = dcpZ;
       }
 
-      // Quaternion gradient: dcam/dq = signFlip * quatGrad
-      // dResidual/dq = [dcamX, dcamY, dcamZ] · (signFlip * dcam/dq)
+      // Quaternion gradient: dcam/dq = quatGrad
+      // dResidual/dq = [dcamX, dcamY, dcamZ] · dcam/dq
       if (qMap[0] >= 0) {
-        grad[qMap[0]] = signFlip * (dcamX * quatGrad.dw.x + dcamY * quatGrad.dw.y + dcamZ * quatGrad.dw.z);
+        grad[qMap[0]] = (dcamX * quatGrad.dw.x + dcamY * quatGrad.dw.y + dcamZ * quatGrad.dw.z);
       }
       if (qMap[1] >= 0) {
-        grad[qMap[1]] = signFlip * (dcamX * quatGrad.dx.x + dcamY * quatGrad.dx.y + dcamZ * quatGrad.dx.z);
+        grad[qMap[1]] = (dcamX * quatGrad.dx.x + dcamY * quatGrad.dx.y + dcamZ * quatGrad.dx.z);
       }
       if (qMap[2] >= 0) {
-        grad[qMap[2]] = signFlip * (dcamX * quatGrad.dy.x + dcamY * quatGrad.dy.y + dcamZ * quatGrad.dy.z);
+        grad[qMap[2]] = (dcamX * quatGrad.dy.x + dcamY * quatGrad.dy.y + dcamZ * quatGrad.dy.z);
       }
       if (qMap[3] >= 0) {
-        grad[qMap[3]] = signFlip * (dcamX * quatGrad.dz.x + dcamY * quatGrad.dz.y + dcamZ * quatGrad.dz.z);
+        grad[qMap[3]] = (dcamX * quatGrad.dz.x + dcamY * quatGrad.dz.y + dcamZ * quatGrad.dz.z);
       }
 
       // Intrinsics gradients (numerical differentiation)
@@ -562,8 +519,7 @@ export function createReprojectionUProvider(
   getWorldPoint: (variables: Float64Array) => Point3D,
   getCameraPos: (variables: Float64Array) => Point3D,
   getQuat: (variables: Float64Array) => Quaternion,
-  intrinsicsIndices?: CameraIntrinsicsIndices,
-  flags?: ReprojectionFlags
+  intrinsicsIndices?: CameraIntrinsicsIndices
 ): AnalyticalResidualProvider {
   return createReprojectionComponentProvider(
     worldPointIndices,
@@ -576,8 +532,7 @@ export function createReprojectionUProvider(
     getCameraPos,
     getQuat,
     reprojection_u_dcam_grad,
-    true, // isUComponent
-    flags
+    true // isUComponent
   );
 }
 
@@ -593,8 +548,7 @@ export function createReprojectionVProvider(
   getWorldPoint: (variables: Float64Array) => Point3D,
   getCameraPos: (variables: Float64Array) => Point3D,
   getQuat: (variables: Float64Array) => Quaternion,
-  intrinsicsIndices?: CameraIntrinsicsIndices,
-  flags?: ReprojectionFlags
+  intrinsicsIndices?: CameraIntrinsicsIndices
 ): AnalyticalResidualProvider {
   return createReprojectionComponentProvider(
     worldPointIndices,
@@ -607,8 +561,7 @@ export function createReprojectionVProvider(
     getCameraPos,
     getQuat,
     reprojection_v_dcam_grad,
-    false, // isUComponent
-    flags
+    false // isUComponent
   );
 }
 
@@ -624,8 +577,7 @@ export function createReprojectionProviders(
   getWorldPoint: (variables: Float64Array) => Point3D,
   getCameraPos: (variables: Float64Array) => Point3D,
   getQuat: (variables: Float64Array) => Quaternion,
-  intrinsicsIndices?: CameraIntrinsicsIndices,
-  flags?: ReprojectionFlags
+  intrinsicsIndices?: CameraIntrinsicsIndices
 ): [AnalyticalResidualProvider, AnalyticalResidualProvider] {
   return [
     createReprojectionUProvider(
@@ -637,8 +589,7 @@ export function createReprojectionProviders(
       getWorldPoint,
       getCameraPos,
       getQuat,
-      intrinsicsIndices,
-      flags
+      intrinsicsIndices
     ),
     createReprojectionVProvider(
       worldPointIndices,
@@ -649,8 +600,7 @@ export function createReprojectionProviders(
       getWorldPoint,
       getCameraPos,
       getQuat,
-      intrinsicsIndices,
-      flags
+      intrinsicsIndices
     ),
   ];
 }

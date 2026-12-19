@@ -6,7 +6,7 @@ import type { ImagePoint } from '../entities/imagePoint';
 import { CoplanarPointsConstraint } from '../entities/constraints/coplanar-points-constraint';
 import { log } from './optimization-logger';
 import * as vec3 from '../utils/vec3';
-import { quaternionRotateVector } from './coordinate-alignment/quaternion-utils';
+import { pixelToWorldRay } from '../utils/projection';
 
 interface SingleCameraInitOptions {
   verbose?: boolean;
@@ -315,21 +315,7 @@ function computeRayFromImagePoint(ip: ImagePoint, vp: Viewpoint): Ray | null {
   // Camera position in world coordinates
   const origin: [number, number, number] = [vp.position[0], vp.position[1], vp.position[2]];
 
-  // Ray direction in camera coordinates
-  const ray_cam_x = (ip.u - vp.principalPointX) / vp.focalLength;
-  const ray_cam_y = (vp.principalPointY - ip.v) / vp.focalLength;
-  const ray_cam_z = 1.0;
-
-  const norm = Math.sqrt(ray_cam_x ** 2 + ray_cam_y ** 2 + ray_cam_z ** 2);
-  const ray_cam: [number, number, number] = [
-    ray_cam_x / norm,
-    ray_cam_y / norm,
-    ray_cam_z / norm
-  ];
-
-  // Transform to world coordinates using quaternion
-  const q_inv = [vp.rotation[0], -vp.rotation[1], -vp.rotation[2], -vp.rotation[3]];
-  const direction = quaternionRotateVector(q_inv, ray_cam) as [number, number, number];
+  const direction = pixelToWorldRay(ip.u, ip.v, vp);
 
   return { origin, direction };
 }

@@ -1,5 +1,5 @@
 import { RenderParams, AXIS_COLORS } from './types'
-import { quaternionToMatrix } from '../../../utils/rotation-utils'
+import { projectToPixel } from '../../../utils/projection'
 
 /**
  * Renders a small XYZ axes indicator at the world origin, projected into image space.
@@ -13,51 +13,8 @@ export function renderWorldAxes(params: RenderParams): void {
     offset
   } = params
 
-  // Build rotation matrix from quaternion
-  const rotationMatrix = quaternionToMatrix(viewpoint.rotation)
-
-  const fx = viewpoint.focalLength
-  const fy = viewpoint.focalLength * viewpoint.aspectRatio
-  const cx = viewpoint.principalPointX
-  const cy = viewpoint.principalPointY
-  const skew = viewpoint.skewCoefficient ?? 0
-  const camPos = viewpoint.position
-
-  // Project a world point to image coordinates
-  const projectWorldPoint = (worldX: number, worldY: number, worldZ: number): { u: number; v: number; depth: number } | null => {
-    // Transform to camera coordinates: cam = R * (world - camPos)
-    const dx = worldX - camPos[0]
-    const dy = worldY - camPos[1]
-    const dz = worldZ - camPos[2]
-
-    const camX_raw = rotationMatrix[0][0] * dx + rotationMatrix[0][1] * dy + rotationMatrix[0][2] * dz
-    const camY_raw = rotationMatrix[1][0] * dx + rotationMatrix[1][1] * dy + rotationMatrix[1][2] * dz
-    const camZ_raw = rotationMatrix[2][0] * dx + rotationMatrix[2][1] * dy + rotationMatrix[2][2] * dz
-
-    // Handle z-reflected viewpoints (used after right-handed transformation)
-    // When isZReflected is true, the quaternion has been adjusted to include a 180° Z rotation.
-    // We need to undo all three axes to get correct projection.
-    const camX = viewpoint.isZReflected ? -camX_raw : camX_raw
-    const camY = viewpoint.isZReflected ? -camY_raw : camY_raw
-    const camZ = viewpoint.isZReflected ? -camZ_raw : camZ_raw
-
-    // Check if point is too close to camera plane (avoid division issues)
-    if (Math.abs(camZ) < 1e-6) {
-      return null
-    }
-
-    const xNorm = camX / camZ
-    const yNorm = camY / camZ
-
-    const u = cx + fx * xNorm + skew * yNorm
-    const v = cy - fy * yNorm
-
-    if (!Number.isFinite(u) || !Number.isFinite(v)) {
-      return null
-    }
-
-    return { u, v, depth: Math.abs(camZ) }
-  }
+  const projectWorldPoint = (worldX: number, worldY: number, worldZ: number) =>
+    projectToPixel([worldX, worldY, worldZ], viewpoint)
 
   // Convert image coords to canvas coords
   const toCanvas = (uv: { u: number; v: number }) => ({

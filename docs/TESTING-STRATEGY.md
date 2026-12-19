@@ -69,11 +69,6 @@ Located in `src/optimization/__tests__/test-helpers.ts`:
 - `expectConvergedBeforeMaxIterations()` - Ensures optimization didn't timeout
 - `expectResidualImproved()` - Verifies optimization reduced error
 
-Fixture generation helpers in `src/optimization/__tests__/fixture-generator-helpers.ts`:
-- `createStandardViewpoint()` - Creates viewpoint with standard camera params
-- `createAndProjectWorldPoints()` - Creates world points and projects to image
-- `createVanishingLines()` - Creates vanishing lines from 3D line segments
-- `saveFixture()` - Handles fixture file saving
 
 ## Test Quality
 

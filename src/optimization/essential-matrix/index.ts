@@ -8,7 +8,9 @@
 
 import type { Viewpoint } from '../../entities/viewpoint';
 import type { Correspondence } from './types';
-import { normalizeImageCoordinates, rotationMatrixToQuaternion } from './matrix-utils';
+import { rotationMatrixToQuaternion } from './matrix-utils';
+import { pixelToCameraRay } from '../analytical/project-point-plain';
+import { viewpointIntrinsics } from '../../utils/projection';
 import { estimateEssentialMatrix7Point, estimateEssentialMatrix8Point } from './estimation';
 import { decomposeEssentialMatrix, selectCorrectDecomposition, isTranslationDegenerate } from './decomposition';
 import { ransacEssentialMatrix } from './validation';
@@ -26,16 +28,8 @@ export function initializeCamerasWithEssentialMatrix(
   for (const ip1 of vp1.imagePoints) {
     for (const ip2 of vp2.imagePoints) {
       if (ip1.worldPoint === ip2.worldPoint) {
-        const [x1, y1] = normalizeImageCoordinates(
-          ip1.u, ip1.v,
-          vp1.focalLength, vp1.focalLength,
-          vp1.principalPointX, vp1.principalPointY
-        );
-        const [x2, y2] = normalizeImageCoordinates(
-          ip2.u, ip2.v,
-          vp2.focalLength, vp2.focalLength,
-          vp2.principalPointX, vp2.principalPointY
-        );
+        const [x1, y1] = pixelToCameraRay(ip1.u, ip1.v, viewpointIntrinsics(vp1));
+        const [x2, y2] = pixelToCameraRay(ip2.u, ip2.v, viewpointIntrinsics(vp2));
 
         correspondences.push({ x1, y1, x2, y2 });
       }

@@ -6,6 +6,9 @@
 import { describe, test, expect } from '@jest/globals';
 import { projectPointToPixel, PlainCameraIntrinsics } from '../analytical/project-point-plain';
 import { triangulateRayRay } from '../triangulation';
+import { Viewpoint } from '../../entities/viewpoint';
+import { WorldPoint } from '../../entities/world-point';
+import { ImagePoint } from '../../entities/imagePoint';
 
 describe('Projection-Triangulation Round-Trip', () => {
   test('project → triangulate → reproject should give same pixels', () => {
@@ -19,7 +22,10 @@ describe('Projection-Triangulation Round-Trip', () => {
       rotation: [1, 0, 0, 0] as [number, number, number, number],
       focalLength: 1000,
       principalPointX: 500,
-      principalPointY: 500
+      principalPointY: 500,
+      aspectRatio: 1,
+      radialDistortion: [0, 0, 0] as [number, number, number],
+      tangentialDistortion: [0, 0] as [number, number]
     };
 
     const cam2 = {
@@ -27,7 +33,10 @@ describe('Projection-Triangulation Round-Trip', () => {
       rotation: [1, 0, 0, 0] as [number, number, number, number],
       focalLength: 1000,
       principalPointX: 500,
-      principalPointY: 500
+      principalPointY: 500,
+      aspectRatio: 1,
+      radialDistortion: [0, 0, 0] as [number, number, number],
+      tangentialDistortion: [0, 0] as [number, number]
     };
 
     const intrinsics: PlainCameraIntrinsics = {
@@ -62,14 +71,15 @@ describe('Projection-Triangulation Round-Trip', () => {
 
     console.log('\n--- STEP 2: TRIANGULATE from pixels ---');
 
-    const mockIp1 = { u: u1, v: v1, worldPoint: null };
-    const mockIp2 = { u: u2, v: v2, worldPoint: null };
+    const viewpoint1 = Viewpoint.create('cam1', 'cam1.jpg', '', 1000, 1000, cam1);
+    const viewpoint2 = Viewpoint.create('cam2', 'cam2.jpg', '', 1000, 1000, cam2);
+    const target = WorldPoint.create('P', { lockedXyz: [null, null, null] });
 
     const triangResult = triangulateRayRay(
-      mockIp1 as any,
-      mockIp2 as any,
-      cam1 as any,
-      cam2 as any,
+      ImagePoint.create(target, viewpoint1, u1, v1),
+      ImagePoint.create(target, viewpoint2, u2, v2),
+      viewpoint1,
+      viewpoint2,
       15.0
     );
 

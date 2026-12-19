@@ -57,7 +57,7 @@
       ],
       "optimizedXyz": [
         9057933.7,
-        -706931.87,
+        706931.87,
         -3171646.6
       ],
       "color": "#45B7D1"
@@ -87,17 +87,17 @@
       "name": "Y",
       "lockedXyz": [
         null,
-        -10,
+        10,
         null
       ],
       "inferredXyz": [
         0,
-        -10,
+        10,
         0
       ],
       "optimizedXyz": [
         0,
-        -10,
+        10,
         0
       ],
       "color": "#98D8C8"
@@ -112,12 +112,12 @@
       ],
       "inferredXyz": [
         0,
-        -10,
+        10,
         10
       ],
       "optimizedXyz": [
         0,
-        -10,
+        10,
         -10
       ],
       "color": "#F7DC6F"
@@ -132,12 +132,12 @@
       ],
       "inferredXyz": [
         10,
-        -10,
+        10,
         0
       ],
       "optimizedXyz": [
         10,
-        -10,
+        10,
         0
       ],
       "color": "#BB8FCE"
@@ -157,7 +157,7 @@
       ],
       "optimizedXyz": [
         618872.67,
-        -1015656.5,
+        1015656.5,
         -206829.94
       ],
       "color": "#85C1E2"
@@ -177,7 +177,7 @@
       ],
       "optimizedXyz": [
         652864.23,
-        -2424345.5,
+        2424345.5,
         10507.624
       ],
       "color": "#F8B739"
@@ -197,7 +197,7 @@
       ],
       "optimizedXyz": [
         729502.58,
-        -1790904.9,
+        1790904.9,
         -123349.13
       ],
       "color": "#52B788"
@@ -217,7 +217,7 @@
       ],
       "optimizedXyz": [
         -3582209.8,
-        -805503.58,
+        805503.58,
         974085.25
       ],
       "color": "#E63946"
@@ -237,7 +237,7 @@
       ],
       "optimizedXyz": [
         8565244,
-        -22880779,
+        22880779,
         9854152.3
       ],
       "color": "#A8DADC"
@@ -257,7 +257,7 @@
       ],
       "optimizedXyz": [
         -3425873,
-        -1296350.9,
+        1296350.9,
         -16068535
       ],
       "color": "#457B9D"
@@ -277,7 +277,7 @@
       ],
       "optimizedXyz": [
         -9836800.8,
-        7005724.2,
+        -7005724.2,
         -30235326
       ],
       "color": "#F1FAEE"
@@ -309,21 +309,20 @@
       ],
       "position": [
         -3789990.3,
-        -29278883,
+        29278883,
         21588792
       ],
       "rotation": [
         0.41340026,
-        -0.005712556,
+        0.005712556,
         0.21239709,
-        0.88541237
+        -0.88541237
       ],
       "calibrationAccuracy": 0,
       "isProcessed": false,
       "opacity": 1,
       "color": "#ffff00",
-      "isPoseLocked": false,
-      "isZReflected": true
+      "isPoseLocked": false
     },
     {
       "id": "Viewpoint_15",
@@ -350,21 +349,20 @@
       ],
       "position": [
         1624411.7,
-        -1132428.1,
+        1132428.1,
         264356.18
       ],
       "rotation": [
         0.77258471,
-        0.14096245,
+        -0.14096245,
         -0.21773083,
-        -0.57951337
+        0.57951337
       ],
       "calibrationAccuracy": 0,
       "isProcessed": false,
       "opacity": 1,
       "color": "#ffff00",
-      "isPoseLocked": false,
-      "isZReflected": true
+      "isPoseLocked": false
     },
     {
       "id": "Viewpoint_16",
@@ -391,21 +389,20 @@
       ],
       "position": [
         41564.384,
-        1395283.9,
+        -1395283.9,
         66372.15
       ],
       "rotation": [
         0.75322724,
-        0.12325603,
+        -0.12325603,
         -0.3225049,
-        0.55986361
+        -0.55986361
       ],
       "calibrationAccuracy": 0,
       "isProcessed": false,
       "opacity": 1,
       "color": "#ffff00",
-      "isPoseLocked": false,
-      "isZReflected": true
+      "isPoseLocked": false
     }
   ],
   "lines": [

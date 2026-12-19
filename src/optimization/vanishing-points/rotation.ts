@@ -34,12 +34,12 @@ export function computeRotationsFromVPs(
     const u = vp.u - principalPoint.u
     const v = vp.v - principalPoint.v
 
-    const dir = normalize([u / focalLength, -v / focalLength, 1])
+    const dir = normalize([u / focalLength, v / focalLength, 1])
     directions[axis] = dir
 
     // Log which way each axis points in camera space
     const camX = dir[0] > 0 ? 'RIGHT' : 'LEFT'
-    const camY = dir[1] > 0 ? 'UP' : 'DOWN'
+    const camY = dir[1] > 0 ? 'DOWN' : 'UP'
     logDebug(`[VP Debug] ${axis.toUpperCase()} VP at (${vp.u.toFixed(0)}, ${vp.v.toFixed(0)}) -> direction ${camX}/${camY} in camera [${dir.map(d => d.toFixed(3)).join(', ')}]`)
   })
 
@@ -356,20 +356,6 @@ export function computeRotationsFromVPs(
 
   logDebug(`[VP Debug] Returning ${rotations.length} base rotation(s)`)
   return rotations
-}
-
-// Backwards compatibility wrapper
-export function computeRotationFromVPs(
-  vanishingPoints: {
-    x?: VanishingPoint
-    y?: VanishingPoint
-    z?: VanishingPoint
-  },
-  focalLength: number,
-  principalPoint: { u: number; v: number }
-): [number, number, number, number] | null {
-  const rotations = computeRotationsFromVPs(vanishingPoints, focalLength, principalPoint)
-  return rotations ? rotations[0] : null
 }
 
 /**

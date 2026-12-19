@@ -40,7 +40,6 @@ export {
   type CameraIntrinsics,
   type CameraIntrinsicsIndices,
   type ReprojectionObservation,
-  type ReprojectionFlags,
 } from './reprojection-provider';
 
 export {
@@ -53,11 +52,6 @@ export {
   createFocalLengthAboveMaxProvider,
   createFocalLengthRegularizationProviders,
 } from './focal-length-regularization-provider';
-
-export {
-  createSignPreservationProvider,
-  createYSignPreservationProviders,
-} from './sign-preservation-provider';
 
 export { createEqualDistancesProviders } from './equal-distances-provider';
 

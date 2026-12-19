@@ -3,7 +3,7 @@
  */
 
 import type { Viewpoint } from '../../entities/viewpoint';
-import { quaternionMultiply, quaternionRotateVector } from '../../utils/quaternion';
+import { quaternionInverse, quaternionMultiply, quaternionRotateVector } from '../../utils/quaternion';
 import { initializeCamerasWithEssentialMatrix } from '../essential-matrix';
 import {
   validateVanishingPoints,
@@ -81,22 +81,17 @@ export function runEssentialMatrixInitialization(
         if (vpRotations && vpRotations.length > 0) {
           const q_vp = vpRotations[0]; // Use first candidate rotation
 
-          // Save the EM-derived rotation before overwriting
-          const q_em_2 = [...vp2.rotation] as [number, number, number, number];
-          const pos_2 = [...vp2.position] as [number, number, number];
-
-          // Apply VP rotation as global rotation to the scene
-          // vp1 gets the VP rotation directly
-          vp1.rotation = q_vp;
-
-          // In EM frame: cam1 at identity, cam2 at q_em_2
-          // We want cam1 at q_vp instead
-          // This is a global rotation of the world by q_vp
-          // In new frame: cam1 = q_vp, cam2 = q_vp * q_em_2 (quaternion multiply)
-          vp2.rotation = quaternionMultiply(q_vp, q_em_2);
-
-          // Rotate vp2's position by q_vp (since we're rotating the world frame)
-          vp2.position = quaternionRotateVector(q_vp, pos_2);
+          // Rotate the EM world frame so this camera gets its VP rotation.
+          // Rotations map world to camera: cam = R_i (x - c_i). With x' = G x and
+          // G = q_vp^-1 * q_k, camera k ends at R_k G^-1 = q_vp; every camera i gets
+          // R_i' = R_i G^-1 and c_i' = G c_i.
+          const q_k = [...vp.rotation] as [number, number, number, number];
+          const G = quaternionMultiply(quaternionInverse(q_vp), q_k);
+          const G_inv = quaternionInverse(G);
+          for (const cam of [vp1, vp2]) {
+            cam.rotation = quaternionMultiply(cam.rotation, G_inv);
+            cam.position = quaternionRotateVector(G, cam.position);
+          }
 
           // Update focal length if VP-estimated was better
           if (vpFocalLength && vpFocalLength > 100) {

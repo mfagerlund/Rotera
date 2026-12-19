@@ -30,11 +30,11 @@ export function coincident_point_y_grad(pA: Point3D, pB: Point3D, pP: Point3D, s
   const dpB = {
     x: scale * (pP.z - pA.z),
     y: 0,
-    z: scale * (-pP.x - pA.x),
+    z: scale * (-(pP.x - pA.x)),
   };
   // Gradient for pP
   const dpP = {
-    x: scale * (-pB.z - pA.z),
+    x: scale * (-(pB.z - pA.z)),
     y: 0,
     z: scale * (pB.x - pA.x),
   };

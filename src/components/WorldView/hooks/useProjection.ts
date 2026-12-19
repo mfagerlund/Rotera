@@ -3,6 +3,7 @@
 
 import { useCallback } from 'react'
 import type { ViewMatrix, ProjectedPoint } from '../types'
+import { projectCameraPointToPixel } from '../../../optimization/analytical/project-point-plain'
 
 // Rotate point by quaternion: v' = q * v * q^-1
 function rotateByQuaternion(point: [number, number, number], q: [number, number, number, number]): [number, number, number] {
@@ -35,9 +36,7 @@ export function useProjection(canvasRef: React.RefObject<HTMLCanvasElement>, vie
       cameraQuaternion,
       focalLength,
       principalPoint,
-      aspectRatio,
-      skew,
-      isZReflected
+      aspectRatio
     } = viewMatrix
 
     // If we have camera quaternion, use proper pinhole camera projection
@@ -51,22 +50,16 @@ export function useProjection(canvasRef: React.RefObject<HTMLCanvasElement>, vie
       const [camX, camY, camZ] = rotateByQuaternion([px, py, pz], cameraQuaternion)
 
       // Step 3: Perspective projection (pinhole camera model)
-      // After Z-reflection + Rz_180, cam' = -cam, so points in front have camZ < 0
-      const isInFront = isZReflected ? (camZ < -0.01) : (camZ > 0.01)
-      if (isInFront) {
-        // Principal point + translation for pan support
-        const cx = (principalPoint?.[0] ?? canvas.width / 2) + translation.x
-        const cy = (principalPoint?.[1] ?? canvas.height / 2) + translation.y
-
-        // Apply scale to focal length for zoom support
-        const scaledFx = focalLength * (scale / 100)
-        const scaledFy = scaledFx * (aspectRatio ?? 1)
-        const skewCoeff = skew ?? 0
-
-        // x = fx * X/Z + s * Y/Z + cx, y = fy * Y/Z + cy
-        // Note: Y is flipped for screen coordinates
-        const screenX = scaledFx * (camX / camZ) + skewCoeff * (camY / camZ) + cx
-        const screenY = cy - scaledFy * (camY / camZ)
+      if (camZ > 0.01) {
+        // Principal point + translation for pan support, focal length scaled for zoom
+        const fx = focalLength * (scale / 100)
+        const [screenX, screenY] = projectCameraPointToPixel([camX, camY, camZ], {
+          fx,
+          fy: fx * (aspectRatio ?? 1),
+          cx: (principalPoint?.[0] ?? canvas.width / 2) + translation.x,
+          cy: (principalPoint?.[1] ?? canvas.height / 2) + translation.y,
+          k1: 0, k2: 0, k3: 0, p1: 0, p2: 0
+        })
 
         return { x: screenX, y: screenY, depth: camZ }
       } else {

@@ -6,6 +6,7 @@ import type { ISerializable } from '../serialization/ISerializable'
 import type { SerializationContext } from '../serialization/SerializationContext'
 import type { ImagePointDto } from './ImagePointDto'
 import { projectPointToPixel } from '../../optimization/analytical/project-point-plain'
+import { viewpointIntrinsics } from '../../utils/projection'
 import {makeAutoObservable} from 'mobx'
 
 export class ImagePoint implements ISelectable, IImagePoint, ISerializable<ImagePointDto> {
@@ -101,33 +102,12 @@ export class ImagePoint implements ISelectable, IImagePoint, ISerializable<Image
      * Compute reprojected position from entity properties (no autodiff).
      * Call this after WorldPoint and Viewpoint have been updated from variables.
      */
-    computeReprojectedPositionFromEntities(useIsZReflected: boolean): void {
+    computeReprojectedPositionFromEntities(): void {
         const wpXyz = this.worldPoint.optimizedXyz
         if (!wpXyz) return
 
         const vp = this.viewpoint
-
-        const intrinsics = {
-            fx: vp.focalLength,
-            fy: vp.focalLength * vp.aspectRatio,
-            cx: vp.principalPointX,
-            cy: vp.principalPointY,
-            k1: vp.radialDistortion[0],
-            k2: vp.radialDistortion[1],
-            k3: vp.radialDistortion[2],
-            p1: vp.tangentialDistortion[0],
-            p2: vp.tangentialDistortion[1],
-        }
-
-        const isZReflected = useIsZReflected ? vp.isZReflected : false
-
-        const projected = projectPointToPixel(
-            wpXyz,
-            vp.position,
-            vp.rotation,
-            intrinsics,
-            isZReflected
-        )
+        const projected = projectPointToPixel(wpXyz, vp.position, vp.rotation, viewpointIntrinsics(vp))
 
         if (projected) {
             this.reprojectedU = projected[0]

@@ -25,7 +25,6 @@ export {
 // Rotation computation
 export {
   computeRotationsFromVPs,
-  computeRotationFromVPs,
   flipRotationAxes
 } from './rotation'
 

@@ -14,6 +14,7 @@ import { Constraint } from '../entities/constraints'
 import { log, logDebug, clearOptimizationLogs, setVerbosity } from './optimization-logger'
 import { triangulateRayRay } from './triangulation'
 import { projectPointToPixel, PlainCameraIntrinsics } from './analytical/project-point-plain'
+import { viewpointIntrinsics } from '../utils/projection'
 
 export interface FineTuneOptions {
   tolerance?: number              // Default: 1e-8 (tight)
@@ -168,7 +169,7 @@ export function fineTuneProject(project: Project, options: FineTuneOptions = {})
       }
     }
 
-    // Log camera lock status and isZReflected
+    // Log camera lock status
     for (const vp of project.viewpoints) {
       const viewpoint = vp as Viewpoint
       const storedPPX = viewpoint.principalPointX
@@ -176,7 +177,7 @@ export function fineTuneProject(project: Project, options: FineTuneOptions = {})
       const centerPPX = viewpoint.imageWidth / 2
       const centerPPY = viewpoint.imageHeight / 2
       const ppOffset = Math.sqrt((storedPPX - centerPPX) ** 2 + (storedPPY - centerPPY) ** 2)
-      logDebug(`[FineTune] Camera "${viewpoint.name}": isPoseLocked=${viewpoint.isPoseLocked}, isZReflected=${viewpoint.isZReflected}, isPossiblyCropped=${viewpoint.isPossiblyCropped}`)
+      logDebug(`[FineTune] Camera "${viewpoint.name}": isPoseLocked=${viewpoint.isPoseLocked}, isPossiblyCropped=${viewpoint.isPossiblyCropped}`)
       if (ppOffset > 1 && !viewpoint.isPossiblyCropped) {
         logDebug(`[FineTune] WARNING: Camera "${viewpoint.name}" has PP offset ${ppOffset.toFixed(1)}px from center but isPossiblyCropped=false`)
         logDebug(`[FineTune]          Solver will use center (${centerPPX.toFixed(1)}, ${centerPPY.toFixed(1)}) but UI uses stored (${storedPPX.toFixed(1)}, ${storedPPY.toFixed(1)})`)
@@ -201,47 +202,17 @@ export function fineTuneProject(project: Project, options: FineTuneOptions = {})
       if (!wp.optimizedXyz) continue
 
       try {
-        // UI method: uses stored PP and isZReflected
-        const uiIntrinsics: PlainCameraIntrinsics = {
-          fx: vp.focalLength,
-          fy: vp.focalLength * vp.aspectRatio,
-          cx: vp.principalPointX,
-          cy: vp.principalPointY,
-          k1: vp.radialDistortion[0],
-          k2: vp.radialDistortion[1],
-          k3: vp.radialDistortion[2],
-          p1: vp.tangentialDistortion[0],
-          p2: vp.tangentialDistortion[1]
-        }
-        const projUI = projectPointToPixel(
-          wp.optimizedXyz,
-          vp.position,
-          vp.rotation,
-          uiIntrinsics,
-          vp.isZReflected
-        )
+        // UI method: uses stored PP
+        const uiIntrinsics = viewpointIntrinsics(vp)
+        const projUI = projectPointToPixel(wp.optimizedXyz, vp.position, vp.rotation, uiIntrinsics)
 
-        // Solver method: uses effective PP and isZReflected (like calibration)
-        const effectivePPX = vp.isPossiblyCropped ? vp.principalPointX : vp.imageWidth / 2
-        const effectivePPY = vp.isPossiblyCropped ? vp.principalPointY : vp.imageHeight / 2
+        // Solver method: uses effective PP (like calibration)
         const solverIntrinsics: PlainCameraIntrinsics = {
-          fx: vp.focalLength,
-          fy: vp.focalLength * vp.aspectRatio,
-          cx: effectivePPX,
-          cy: effectivePPY,
-          k1: vp.radialDistortion[0],
-          k2: vp.radialDistortion[1],
-          k3: vp.radialDistortion[2],
-          p1: vp.tangentialDistortion[0],
-          p2: vp.tangentialDistortion[1]
+          ...uiIntrinsics,
+          cx: vp.isPossiblyCropped ? vp.principalPointX : vp.imageWidth / 2,
+          cy: vp.isPossiblyCropped ? vp.principalPointY : vp.imageHeight / 2,
         }
-        const projSolver = projectPointToPixel(
-          wp.optimizedXyz,
-          vp.position,
-          vp.rotation,
-          solverIntrinsics,
-          vp.isZReflected
-        )
+        const projSolver = projectPointToPixel(wp.optimizedXyz, vp.position, vp.rotation, solverIntrinsics)
 
         if (projUI && projSolver) {
           const dxUI = projUI[0] - imagePoint.u
@@ -289,8 +260,7 @@ export function fineTuneProject(project: Project, options: FineTuneOptions = {})
       damping,
       verbose,
       optimizeCameraIntrinsics: false, // Fine-tune should never change intrinsics
-      regularizationWeight: 0,
-      useIsZReflected: true  // Respect camera's isZReflected
+      regularizationWeight: 0
     })
 
     // Fine-tune includes ALL constraints - it should never produce solutions

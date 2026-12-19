@@ -84,7 +84,7 @@ export function runSteppedVPInitialization(
       // This ensures consistent world frame via triangulation
       if (sharedConstrainedCount >= 2 && canInitializeWithVanishingPoints(remainingCamera, worldPoints, { allowSinglePoint: true })) {
         const additionalSavedState = saveCameraState(remainingCamera);
-        const vpSuccess = initializeCameraWithVanishingPoints(remainingCamera, worldPoints, { allowSinglePoint: true });
+        const vpSuccess = initializeCameraWithVanishingPoints(remainingCamera, worldPoints, { allowSinglePoint: true, referenceCameras: vpCameras });
         if (vpSuccess) {
           log(`[Init Stepped] ${remainingCamera.name} via VP (shares ${sharedConstrainedCount} constrained pts), f=${remainingCamera.focalLength.toFixed(0)}`);
           vpCameras.push(remainingCamera);

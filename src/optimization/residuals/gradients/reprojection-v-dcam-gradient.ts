@@ -29,7 +29,7 @@ export function reprojection_v_dcam(
   const radial = 1 + k1 * r2 + k2 * r4 + k3 * r6;
   const tangY = p1 * (r2 + 2 * normY * normY) + 2 * p2 * normX * normY;
   const distortedY = normY * radial + tangY;
-  const v = cy - fy * distortedY;
+  const v = cy + fy * distortedY;
   return v - observedV;
 }
 
@@ -55,7 +55,7 @@ export function reprojection_v_dcam_grad(
   const radial = 1 + k1 * r2 + k2 * r4 + k3 * r6;
   const tangY = p1 * (r2 + 2 * normY * normY) + 2 * p2 * normX * normY;
   const distortedY = normY * radial + tangY;
-  const v = cy - fy * distortedY;
+  const v = cy + fy * distortedY;
   const value = v - observedV;
 
   // Gradients
@@ -71,12 +71,12 @@ export function reprojection_v_dcam_grad(
   const _tmp23 = camY * _tmp21;
   const _tmp24 = _tmp22 * normX;
   const _tmp25 = _tmp23 * normY;
-  const _tmp16 = -_tmp24 - _tmp25;
-  const _tmp18 = 2 * r2 * _tmp16;
+  const _tmp10 = -_tmp24 - _tmp25;
+  const _tmp18 = 2 * r2 * _tmp10;
 
-  const dcamX = fy * (-(normY * (p2 * _tmp0 * 2 + 2 * (k1 * _tmp1 + k2 * _tmp2) + k3 * 2 * (r2 * _tmp2 + r4 * _tmp1)) + p1 * _tmp20));
-  const dcamY = fy * (-(normY * (2 * (k1 * _tmp4 + k2 * _tmp5) + k3 * 2 * (r2 * _tmp5 + r4 * _tmp4)) + _tmp0 * _tmp7 + 2 * p1 * _tmp0 * (normY + 2 * normY)));
-  const dcamZ = fy * (_tmp23 * _tmp7 - (p1 * 2 * (_tmp25 * -3 - _tmp24) + normY * ((2 * (k1 * _tmp16 + k2 * _tmp18) + k3 * 2 * (r2 * _tmp18 + r4 * _tmp16)) - 2 * _tmp22 * p2)));
+  const dcamX = fy * (normY * (p2 * _tmp0 * 2 + 2 * (k1 * _tmp1 + k2 * _tmp2) + k3 * 2 * (r2 * _tmp2 + r4 * _tmp1)) + p1 * _tmp20);
+  const dcamY = fy * (normY * (2 * (k1 * _tmp4 + k2 * _tmp5) + k3 * 2 * (r2 * _tmp5 + r4 * _tmp4)) + _tmp0 * _tmp7 + 2 * p1 * _tmp0 * (normY + 2 * normY));
+  const dcamZ = fy * (normY * ((2 * (k1 * _tmp10 + k2 * _tmp18) + k3 * 2 * (r2 * _tmp18 + r4 * _tmp10)) - 2 * _tmp22 * p2) - _tmp23 * _tmp7 + p1 * 2 * (_tmp25 * -3 - _tmp24));
 
   return {
     value,

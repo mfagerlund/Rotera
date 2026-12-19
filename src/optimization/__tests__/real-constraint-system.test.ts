@@ -10,18 +10,18 @@ import { ImagePoint } from '../../entities/imagePoint'
 import { ConstraintSystem } from '../constraint-system'
 
 describe('Real ConstraintSystem Gradient Flow', () => {
-  it('should have non-zero gradients with isZReflected=true and locked cameras', () => {
+  it('should have non-zero gradients with locked cameras', () => {
     // Create world points
     const worldPoints: WorldPoint[] = []
     for (let i = 0; i < 3; i++) {
       const wp = WorldPoint.create(`Point${i}`, {
         lockedXyz: [null, null, null],  // All axes free
-        optimizedXyz: [0.1 * (i - 1), 0, -5 - i * 0.1]  // Points at negative Z
+        optimizedXyz: [0.1 * (i - 1), 0, 5 + i * 0.1]  // Points in front of the cameras
       })
       worldPoints.push(wp)
     }
 
-    // Create cameras (locked, with isZReflected=true)
+    // Create cameras (locked)
     const viewpoints: Viewpoint[] = []
     const camPositions: [number, number, number][] = [
       [0, 0, 0],
@@ -49,7 +49,6 @@ describe('Real ConstraintSystem Gradient Flow', () => {
           isPoseLocked: true  // Camera is LOCKED to test point optimization
         }
       )
-      vp.isZReflected = true  // Set isZReflected AFTER creation
       viewpoints.push(vp)
     }
 
@@ -75,15 +74,14 @@ describe('Real ConstraintSystem Gradient Flow', () => {
 
     console.log(`Created ${worldPoints.length} points, ${viewpoints.length} cameras, ${imagePoints.length} observations`)
 
-    // Create constraint system with useIsZReflected=true (like fine-tune)
+    // Create constraint system (like fine-tune)
     const system = new ConstraintSystem({
       tolerance: 1e-8,
       maxIterations: 5,
       damping: 0.01,
       verbose: true,
       optimizeCameraIntrinsics: false,
-      regularizationWeight: 0,
-      useIsZReflected: true  // Key setting!
+      regularizationWeight: 0
     })
 
     // Add entities to system
@@ -103,7 +101,7 @@ describe('Real ConstraintSystem Gradient Flow', () => {
       if (wp.optimizedXyz) {
         const dx = wp.optimizedXyz[0] - 0.1 * (i - 1)
         const dy = wp.optimizedXyz[1] - 0
-        const dz = wp.optimizedXyz[2] - (-5 - i * 0.1)
+        const dz = wp.optimizedXyz[2] - (5 + i * 0.1)
         totalMovement += Math.abs(dx) + Math.abs(dy) + Math.abs(dz)
         console.log(`Point ${i}: movement = [${dx.toFixed(4)}, ${dy.toFixed(4)}, ${dz.toFixed(4)}]`)
       }

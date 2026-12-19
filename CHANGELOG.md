@@ -1,0 +1,40 @@
+# Changelog
+
+## Unreleased
+
+### Changed
+- The camera model is right-handed, OpenCV style (x right, y down, z forward): `v = cy + fy·Y/Z`.
+  One projection (`projectPointToPixel`) and one inverse (`pixelToCameraRay`) in
+  `optimization/analytical/project-point-plain.ts`; `utils/projection.ts` wraps them for viewpoints.
+  The old left-handed camera let the solver mirror the least-pinned world axis.
+- Vanishing-line residual is `1 - dot²` (sign-invariant).
+- `optimizeProject` throws when a solution breaks a signed lock, puts a point behind a camera
+  or returns a non-unit quaternion (`optimize-project/invariants.ts`).
+- Candidate testing probes every sign sibling (inference branch, alignment) of a start before it
+  accepts a good-enough result, so the sign is chosen on full cost instead of by queue order.
+- Five calibration fixtures (Full Solve, Fixture With 2-1 Image 2, Fixture With 2 Image 2,
+  No Vanisining Lines .json/.rotera) were converted once by `scripts/convert-left-handed-fixtures.ts`:
+  they locked up as Y = -10, a left-handed frame that only the old mirrored camera could fit
+  (by silently breaking the Z lock). World Y is mirrored in locks, inferred and optimized points
+  and stored poses.
+
+### Removed
+- Handedness patches: `isZReflected`, `checkHandedness`, `applyAxisFlips`, the post-solve handedness
+  phase, `forceRightHanded`, `rightHandedBonus`, the sign-preservation provider, the WorldView LH/RH badge.
+- Thirteen unused generated gradient files (quat-rotate, world-to-camera, perspective, distortion,
+  coplanar, collinear, fixed-point); several were wrong.
+
+### Fixed
+- Collinear, coincident-point and angle gradients: the generator had dropped parentheses
+  (`-(a - b)` emitted as `-a - b`), so Lines with coincident points had a wrong Jacobian and
+  converged slowly or stalled. `gradient-verification.test.ts` now checks every gradient the
+  solver uses against finite differences.
+- A camera with vanishing lines that was initialised by late PnP kept the default focal length
+  (intrinsics were frozen for every VL camera); only VP-initialised cameras keep theirs now.
+
+### Tests
+- `right-handed-box.test.ts`: a synthetic +Y-up box, two cameras, exact image points and VLs,
+  solved with O/X/Y/Z, O/X/Z and O/X/Y locked and with the camera order reversed; +Y up, every
+  signed lock held, focal within 1 %, reprojection under 0.5 px. Plus a pixel -> ray -> pixel
+  round trip.
+- The calibration regression tests assert every lock is held after the solve.
