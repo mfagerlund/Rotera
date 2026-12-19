@@ -24,11 +24,12 @@ const ALLOWED_PATHS = [
   /[\\/]wip[\\/]optimizer\.ts$/,
   // WorkspaceManager uses UI config IDs, not entity IDs
   /[\\/]WorkspaceManager\.tsx$/,
-  // Project storage layer uses IDs for IndexedDB keys (database boundary)
-  /[\\/]project-db\.ts$/,
-  /[\\/]project-db[\\/]/, // All files in project-db directory (database layer)
+  // Storage layer: docstore document paths, blob hashes and the old IndexedDB keys (storage boundary)
+  /[\\/]docstore[\\/]/,
+  /[\\/]services[\\/]storage[\\/]/,
+  // Project browser addresses projects and folders by document path (browser UI layer)
   /[\\/]ProjectBrowser\.tsx$/,
-  /[\\/]ProjectBrowser[\\/]/, // All files in ProjectBrowser directory (browser UI layer)
+  /[\\/]ProjectBrowser[\\/]/,
   // Analytical solver uses IDs as Map keys for variable layout (allowed per CLAUDE.md)
   /[\\/]optimization[\\/]analytical[\\/]/,
   // Calibration uses ArUco marker IDs (external protocol), not entity IDs

@@ -1,84 +1,55 @@
-// Image processing utilities for project management
-import { generateId } from '../services/project-db/utils'
+// Image processing utilities for adding images to a project
 
 export interface ImageLoadResult {
-  id: string
   name: string
-  url: string
+  /** The image, downscaled to at most 1920 px and re-encoded as JPEG. */
+  blob: Blob
   imageWidth: number
   imageHeight: number
 }
 
+const MAX_IMAGE_SIZE = 1920
+const JPEG_QUALITY = 0.8
+
 export class ImageUtils {
   static async loadImageFile(file: File): Promise<ImageLoadResult> {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader()
-      const img = new Image()
+    const sourceUrl = URL.createObjectURL(file)
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const image = new Image()
+        image.onload = () => resolve(image)
+        image.onerror = () => reject(new Error('Failed to load image'))
+        image.src = sourceUrl
+      })
 
-      reader.onload = (e) => {
-        img.onload = () => {
-          const canvas = document.createElement('canvas')
-          const ctx = canvas.getContext('2d')!
-
-          // Resize if too large to save storage space
-          const maxSize = 1920
-          let { width, height } = img
-
-          if (width > maxSize || height > maxSize) {
-            const scale = maxSize / Math.max(width, height)
-            width *= scale
-            height *= scale
-          }
-
-          canvas.width = width
-          canvas.height = height
-          ctx.drawImage(img, 0, 0, width, height)
-
-          resolve({
-            id: generateId(),
-            name: file.name.replace(/\.[^/.]+$/, ''), // Remove file extension
-            url: canvas.toDataURL('image/jpeg', 0.8),
-            imageWidth: width,
-            imageHeight: height
-          })
-        }
-
-        img.onerror = () => reject(new Error('Failed to load image'))
-        img.src = e.target?.result as string
+      let { width, height } = img
+      if (width > MAX_IMAGE_SIZE || height > MAX_IMAGE_SIZE) {
+        const scale = MAX_IMAGE_SIZE / Math.max(width, height)
+        width = Math.round(width * scale)
+        height = Math.round(height * scale)
       }
 
-      reader.onerror = () => reject(new Error('Failed to read file'))
-      reader.readAsDataURL(file)
-    })
-  }
+      const canvas = document.createElement('canvas')
+      canvas.width = width
+      canvas.height = height
+      canvas.getContext('2d')!.drawImage(img, 0, 0, width, height)
 
-  static createThumbnail(imageBlob: string, maxSize: number = 150): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const img = new Image()
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(b => b ? resolve(b) : reject(new Error('Failed to encode image')), 'image/jpeg', JPEG_QUALITY)
+      })
 
-      img.onload = () => {
-        const canvas = document.createElement('canvas')
-        const ctx = canvas.getContext('2d')!
-
-        // Calculate thumbnail size maintaining aspect ratio
-        const scale = Math.min(maxSize / img.width, maxSize / img.height)
-        const width = img.width * scale
-        const height = img.height * scale
-
-        canvas.width = width
-        canvas.height = height
-        ctx.drawImage(img, 0, 0, width, height)
-
-        resolve(canvas.toDataURL('image/jpeg', 0.7))
+      return {
+        name: file.name.replace(/\.[^/.]+$/, ''), // Remove file extension
+        blob,
+        imageWidth: width,
+        imageHeight: height
       }
-
-      img.onerror = () => reject(new Error('Failed to create thumbnail'))
-      img.src = imageBlob
-    })
+    } finally {
+      URL.revokeObjectURL(sourceUrl)
+    }
   }
 
   static validateImageFile(file: File): { valid: boolean, error?: string } {
-    // Check file type
     if (!file.type.startsWith('image/')) {
       return { valid: false, error: 'File must be an image' }
     }
@@ -90,18 +61,5 @@ export class ImageUtils {
     }
 
     return { valid: true }
-  }
-
-  static getImageDimensions(imageBlob: string): Promise<{ width: number, height: number }> {
-    return new Promise((resolve, reject) => {
-      const img = new Image()
-
-      img.onload = () => {
-        resolve({ width: img.width, height: img.height })
-      }
-
-      img.onerror = () => reject(new Error('Failed to get image dimensions'))
-      img.src = imageBlob
-    })
   }
 }

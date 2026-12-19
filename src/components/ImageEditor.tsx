@@ -5,6 +5,7 @@ import { faTrash } from '@fortawesome/free-solid-svg-icons'
 import FloatingWindow from './FloatingWindow'
 import type { Viewpoint } from '../entities/viewpoint'
 import { useConfirm } from './ConfirmDialog'
+import { useImageUrl } from '../services/storage/images'
 import { projectToPixel } from '../utils/projection'
 import { computeVanishingPoint, collectDirectionConstrainedLines, VPLineData } from '../optimization/vanishing-points'
 import { VanishingLineAxis } from '../entities/vanishing-line'
@@ -25,6 +26,7 @@ export const ImageEditor: React.FC<ImageEditorProps> = observer(({
   onDeleteViewpoint
 }) => {
   const { confirm, dialog } = useConfirm()
+  const imageUrl = useImageUrl(viewpoint.imageHash)
   const [editedName, setEditedName] = useState(viewpoint.getName())
   const [hasChanges, setHasChanges] = useState(false)
 
@@ -188,7 +190,7 @@ export const ImageEditor: React.FC<ImageEditorProps> = observer(({
               borderRadius: '4px'
             }}>
               <img
-                src={viewpoint.url}
+                src={imageUrl ?? undefined}
                 alt={viewpoint.getName()}
                 style={{
                   maxWidth: '100%',

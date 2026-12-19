@@ -9,7 +9,7 @@ import type { ViewpointDto } from './ViewpointDto'
 import type { VanishingLine } from '../vanishing-line'
 import type { ViewpointMetadata } from './ViewpointMetadata'
 import {makeAutoObservable} from 'mobx'
-import {generateId} from '../../services/project-db/utils'
+import {generateId} from '../../utils/generateId'
 
 export class Viewpoint implements ISelectable, IOptimizableCamera, IViewpoint, ISerializable<ViewpointDto> {
     /** Unique identifier - stable across sessions */
@@ -24,7 +24,7 @@ export class Viewpoint implements ISelectable, IOptimizableCamera, IViewpoint, I
     lastResiduals: number[] = []
     name: string
     filename: string
-    url: string
+    imageHash: string
     imageWidth: number
     imageHeight: number
     focalLength: number
@@ -65,7 +65,7 @@ export class Viewpoint implements ISelectable, IOptimizableCamera, IViewpoint, I
         id: string,
         name: string,
         filename: string,
-        url: string,
+        imageHash: string,
         imageWidth: number,
         imageHeight: number,
         focalLength: number,
@@ -91,7 +91,7 @@ export class Viewpoint implements ISelectable, IOptimizableCamera, IViewpoint, I
         this.id = id
         this.name = name
         this.filename = filename
-        this.url = url
+        this.imageHash = imageHash
         this.imageWidth = imageWidth
         this.imageHeight = imageHeight
         this.focalLength = focalLength
@@ -128,7 +128,7 @@ export class Viewpoint implements ISelectable, IOptimizableCamera, IViewpoint, I
         id: string,
         name: string,
         filename: string,
-        url: string,
+        imageHash: string,
         imageWidth: number,
         imageHeight: number,
         focalLength: number,
@@ -155,7 +155,7 @@ export class Viewpoint implements ISelectable, IOptimizableCamera, IViewpoint, I
             id,
             name,
             filename,
-            url,
+            imageHash,
             imageWidth,
             imageHeight,
             focalLength,
@@ -183,7 +183,7 @@ export class Viewpoint implements ISelectable, IOptimizableCamera, IViewpoint, I
     static create(
         name: string,
         filename: string,
-        url: string,
+        imageHash: string,
         imageWidth: number,
         imageHeight: number,
         options: {
@@ -239,7 +239,7 @@ export class Viewpoint implements ISelectable, IOptimizableCamera, IViewpoint, I
         const dto: any = {
             name,
             filename,
-            url,
+            imageHash,
             imageWidth,
             imageHeight,
             focalLength: options.focalLength ?? defaultFocalLength,
@@ -272,7 +272,7 @@ export class Viewpoint implements ISelectable, IOptimizableCamera, IViewpoint, I
             id,
             dto.name,
             dto.filename,
-            dto.url,
+            dto.imageHash,
             dto.imageWidth,
             dto.imageHeight,
             dto.focalLength,
@@ -505,7 +505,7 @@ export class Viewpoint implements ISelectable, IOptimizableCamera, IViewpoint, I
             id: this.id,
             name: this.name,
             filename: this.filename,
-            url: context.options.excludeImages ? '' : this.url,
+            imageHash: this.imageHash,
             imageWidth: this.imageWidth,
             imageHeight: this.imageHeight,
             focalLength: this.focalLength,
@@ -539,7 +539,7 @@ export class Viewpoint implements ISelectable, IOptimizableCamera, IViewpoint, I
             dto.id,
             dto.name,
             dto.filename,
-            dto.url,
+            dto.imageHash ?? '',
             dto.imageWidth,
             dto.imageHeight,
             dto.focalLength,

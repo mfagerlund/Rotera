@@ -23,7 +23,6 @@ interface UseBottomPanelHandlersProps {
   closeWorldPointEdit: () => void
   saveProject: () => void
   worldViewRef: React.RefObject<WorldViewRef>
-  setIsDirtyState: (isDirty: boolean) => void
 }
 
 export const useBottomPanelHandlers = ({
@@ -39,7 +38,6 @@ export const useBottomPanelHandlers = ({
   closeWorldPointEdit,
   saveProject,
   worldViewRef,
-  setIsDirtyState
 }: UseBottomPanelHandlersProps) => {
   const handleEditLine = useCallback((line: Line) => {
     handleEditLineOpen(line)

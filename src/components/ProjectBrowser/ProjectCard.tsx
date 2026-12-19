@@ -4,7 +4,6 @@ import {
   faFile,
   faCamera,
   faCircle,
-  faSpinner,
   faCopy,
   faArrowRight,
   faPencil,
@@ -12,43 +11,40 @@ import {
   faBolt,
   faClock
 } from '@fortawesome/free-solid-svg-icons'
-import { ProjectSummary } from '../../services/project-db'
+import type { DocEntry } from '../../docstore/core/types.ts'
+import type { ProjectStats } from '../../services/storage/project-storage'
 import { InlineRenameInput } from './InlineRenameInput'
 import { getSolveQuality, formatRmsError } from '../../optimization/optimize-project'
+import type { BatchOptimizationResult, EditingItem } from './useProjectBrowser'
 
 interface ProjectCardProps {
-  project: ProjectSummary
-  isLoading: boolean
+  project: DocEntry
+  thumbnailUrl: string | null
+  stats: ProjectStats | null | undefined
   isDragging: boolean
   isLastOpened: boolean
   isOptimizing: boolean
   isQueued: boolean
   isJustCompleted: boolean
-  batchResult: {
-    projectId: string
-    error: number | null
-    rmsReprojectionError?: number
-    converged: boolean
-    solveTimeMs: number
-    errorMessage?: string
-  } | undefined
-  editingItem: { type: 'folder' | 'project'; id: string; name: string } | null
-  onOpen: (project: ProjectSummary) => void
-  onDragStart: (e: React.DragEvent, project: ProjectSummary) => void
+  batchResult: BatchOptimizationResult | undefined
+  editingItem: EditingItem | null
+  onOpen: (project: DocEntry) => void
+  onDragStart: (e: React.DragEvent, project: DocEntry) => void
   onDragEnd: () => void
-  onCopy: (project: ProjectSummary) => void
-  onMove: (project: ProjectSummary) => void
-  onRename: (project: ProjectSummary) => void
-  onDelete: (project: ProjectSummary) => void
+  onCopy: (project: DocEntry) => void
+  onMove: (project: DocEntry) => void
+  onRename: (project: DocEntry) => void
+  onDelete: (project: DocEntry) => void
   onEditChange: (name: string) => void
   onEditConfirm: () => void
   onEditCancel: () => void
-  formatDate: (date: Date) => string
+  formatDate: (iso: string) => string
 }
 
 export const ProjectCard: React.FC<ProjectCardProps> = ({
   project,
-  isLoading,
+  thumbnailUrl,
+  stats,
   isDragging,
   isLastOpened,
   isOptimizing,
@@ -68,7 +64,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
   onEditCancel,
   formatDate
 }) => {
-  const isEditing = editingItem?.type === 'project' && editingItem.id === project.id
+  const isEditing = editingItem?.type === 'project' && editingItem.path === project.path
 
   const renderOptimizationStatus = () => {
     // Show optimizing state
@@ -97,32 +93,27 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
       )
     }
 
-    // Show batch results during optimization, otherwise show stored results
-    const storedResult = project.optimizationResult
-    const result = batchResult || storedResult
-    if (!result) return null
-
-    // Use RMS reprojection error for quality (the normalized, project-size-independent metric)
-    const quality = getSolveQuality(result.rmsReprojectionError)
-    const rmsDisplay = formatRmsError(result.rmsReprojectionError)
+    // This session's batch result when there is one, otherwise the RMS stored with the project.
+    const rms = batchResult ? batchResult.rmsReprojectionError : stats?.rmsReprojectionError
+    if (!batchResult && rms === undefined) return null
+    const quality = getSolveQuality(rms)
+    const rmsDisplay = formatRmsError(rms)
+    const title = batchResult
+      ? batchResult.errorMessage || `${quality.label}: ${rmsDisplay}, Time: ${batchResult.solveTimeMs.toFixed(0)}ms${batchResult.converged ? '' : ' (not converged)'}`
+      : `${quality.label}: ${rmsDisplay}`
 
     return (
-      <span
-        className="project-browser__item-optimization"
-        title={result.errorMessage || `${quality.label}: ${rmsDisplay}, Time: ${result.solveTimeMs.toFixed(0)}ms${result.converged ? '' : ' (not converged)'}`}
-      >
+      <span className="project-browser__item-optimization" title={title}>
         <span style={{ color: quality.vividColor }}>{quality.starDisplay}</span>
         <span style={{ color: quality.vividColor }}>{rmsDisplay}</span>
-        <span className="project-browser__item-time">{result.solveTimeMs.toFixed(0)}ms</span>
+        {batchResult && <span className="project-browser__item-time">{batchResult.solveTimeMs.toFixed(0)}ms</span>}
       </span>
     )
   }
 
   return (
     <div
-      className={`project-browser__item project-browser__item--project ${
-        isLoading ? 'project-browser__item--loading' : ''
-      } ${isDragging ? 'project-browser__item--dragging' : ''} ${
+      className={`project-browser__item project-browser__item--project ${isDragging ? 'project-browser__item--dragging' : ''} ${
         isLastOpened ? 'project-browser__item--last-opened' : ''
       } ${isJustCompleted ? 'project-browser__item--just-completed' : ''}`}
       draggable
@@ -130,9 +121,9 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
       onDragEnd={onDragEnd}
       onClick={() => !editingItem && onOpen(project)}
     >
-      {project.thumbnailUrl ? (
+      {thumbnailUrl ? (
         <img
-          src={project.thumbnailUrl}
+          src={thumbnailUrl}
           alt=""
           className="project-browser__item-thumbnail"
         />
@@ -152,21 +143,19 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
       ) : (
         <>
           <span className="project-browser__item-name">{project.name}</span>
-          <span className="project-browser__item-meta">
-            <FontAwesomeIcon icon={faCamera} /> {project.viewpointCount}
-            <FontAwesomeIcon icon={faCircle} style={{ fontSize: '8px', margin: '0 4px' }} /> {project.worldPointCount} pts
-          </span>
+          {stats && (
+            <span className="project-browser__item-meta">
+              <FontAwesomeIcon icon={faCamera} /> {stats.viewpointCount}
+              <FontAwesomeIcon icon={faCircle} style={{ fontSize: '8px', margin: '0 4px' }} /> {stats.worldPointCount} pts
+            </span>
+          )}
           <span className="project-browser__item-date">
-            {formatDate(project.updatedAt)}
+            {formatDate(project.updated)}
           </span>
           {renderOptimizationStatus()}
         </>
       )}
       <div className="project-browser__item-actions">
-        {isLoading ? (
-          <FontAwesomeIcon icon={faSpinner} spin />
-        ) : (
-          <>
             <button
               title="Copy project..."
               onClick={e => {
@@ -203,8 +192,6 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
             >
               <FontAwesomeIcon icon={faTrash} />
             </button>
-          </>
-        )}
       </div>
     </div>
   )

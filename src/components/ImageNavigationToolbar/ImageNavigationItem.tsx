@@ -8,6 +8,7 @@ import { faCircle } from '@fortawesome/free-regular-svg-icons'
 import { getEntityKey } from '../../utils/entityKeys'
 import type { ImageNavigationItemProps } from './types'
 import { useImageBounds } from './hooks/useImageBounds'
+import { useImageUrl } from '../../services/storage/images'
 import { LinesOverlay } from './LinesOverlay'
 import { VanishingLinesOverlay } from './VanishingLinesOverlay'
 import { WorldPointOverlay } from './WorldPointOverlay'
@@ -44,6 +45,7 @@ export const ImageNavigationItem: React.FC<ImageNavigationItemProps> = observer(
   currentViewpoint
 }) => {
   const imgRef = React.useRef<HTMLImageElement>(null)
+  const imageUrl = useImageUrl(image.imageHash)
   const { imgBounds } = useImageBounds(imgRef, image, thumbnailHeight)
 
   return (
@@ -214,7 +216,7 @@ export const ImageNavigationItem: React.FC<ImageNavigationItemProps> = observer(
       >
         <img
           ref={imgRef}
-          src={image.url}
+          src={imageUrl ?? undefined}
           alt={image.getName()}
           draggable={false}
           onContextMenu={(e) => e.preventDefault()}

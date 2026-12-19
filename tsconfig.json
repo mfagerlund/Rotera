@@ -5,7 +5,7 @@
     "lib": ["ES2020", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "node",
-    "allowImportingTsExtensions": false,
+    "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
     "noEmit": true,
@@ -21,6 +21,6 @@
     "types": ["vite/client", "node", "jest"]
   },
   "include": ["src"],
-  "exclude": ["src/wip"],
+  "exclude": ["src/wip", "src/docstore/cli", "src/docstore/node_modules", "src/docstore/**/*.test.ts"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

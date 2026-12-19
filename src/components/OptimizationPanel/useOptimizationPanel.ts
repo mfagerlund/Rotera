@@ -7,7 +7,6 @@ import { useOptimization } from '../../hooks/useOptimization'
 import { defaultOptimizationSettings } from '../../services/optimization'
 import { initializeCameraWithPnP } from '../../optimization/pnp'
 import { projectToPixel } from '../../utils/projection'
-import { ProjectDB } from '../../services/project-db'
 import { checkOptimizationReadiness } from '../../optimization/optimization-readiness'
 import { setLogCallback, getSolveQuality, getBestResidualSoFar, getCandidateProgress } from '../../optimization/optimize-project'
 import { getSolverMode } from '../../optimization/solver-config'
@@ -270,21 +269,6 @@ export function useOptimizationPanel({
       project.lastRmsReprojectionError = solverResult.rmsReprojectionError
       project.lastMedianReprojectionError = solverResult.medianReprojectionError
 
-      if (project._dbId) {
-        try {
-          await ProjectDB.saveOptimizationResult(project._dbId, {
-            error: solverResult.residual,
-            rmsReprojectionError: solverResult.rmsReprojectionError,
-            converged: solverResult.converged,
-            solveTimeMs,
-            errorMessage: solverResult.error ?? undefined,
-            optimizedAt: new Date(),
-          })
-        } catch (dbError) {
-          console.warn('Failed to save optimization result to DB:', dbError)
-        }
-      }
-
       if (result.converged) {
         onOptimizationComplete(true, 'Optimization converged successfully')
       } else {
@@ -294,7 +278,6 @@ export function useOptimizationPanel({
     } catch (error) {
       console.error('Optimization failed:', error)
       const errorMessage = error instanceof Error ? error.message : 'Optimization failed'
-      const solveTimeMs = performance.now() - startTime
 
       setResults({
         converged: false,
@@ -306,21 +289,8 @@ export function useOptimizationPanel({
         quality: getSolveQuality(undefined)
       })
       setStatusMessage(null)
-
-      if (project._dbId) {
-        try {
-          await ProjectDB.saveOptimizationResult(project._dbId, {
-            error: null,
-            rmsReprojectionError: undefined,
-            converged: false,
-            solveTimeMs,
-            errorMessage,
-            optimizedAt: new Date(),
-          })
-        } catch (dbError) {
-          console.warn('Failed to save optimization result to DB:', dbError)
-        }
-      }
+      project.lastRmsReprojectionError = undefined
+      project.lastMedianReprojectionError = undefined
 
       onOptimizationComplete(false, errorMessage)
     } finally {

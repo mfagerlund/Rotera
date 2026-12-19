@@ -1,7 +1,7 @@
 import type { Project } from '../../../entities/project'
 import type { Viewpoint } from '../../../entities/viewpoint/Viewpoint'
 import type { ProjectedPoint } from '../types'
-import { getCachedImage, loadImage } from '../utils/imageCache'
+import { getImageElement, loadImageElement } from '../../../services/storage/images'
 import { viewpointIntrinsics } from '../../../utils/projection'
 import { pixelToCameraRay } from '../../../optimization/analytical/project-point-plain'
 
@@ -156,7 +156,7 @@ export function renderCameras(
     const brProj = project3DTo2D(brWorld)
 
     // Draw image texture inside frustum if available
-    const cachedImg = getCachedImage(viewpoint.url)
+    const cachedImg = getImageElement(viewpoint.imageHash)
     if (cachedImg) {
       // When viewing through a camera, that camera's image is full opacity,
       // other cameras are dimmed to 30% of normal opacity
@@ -173,7 +173,7 @@ export function renderCameras(
       }, imageOpacity)
     } else {
       // Start loading the image
-      loadImage(viewpoint.url).then((img) => {
+      loadImageElement(viewpoint.imageHash).then((img) => {
         if (img && onImageLoaded) {
           onImageLoaded()
         }

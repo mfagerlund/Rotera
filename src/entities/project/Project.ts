@@ -67,9 +67,6 @@ export class Project {
     lastMedianReprojectionError?: number
     lastRmsReprojectionError?: number
 
-    // Internal database ID (used by ProjectDB service only)
-    _dbId?: string
-
     private constructor(
         name: string,
         worldPoints: Set<WorldPoint>,

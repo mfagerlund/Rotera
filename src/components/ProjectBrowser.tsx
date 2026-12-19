@@ -18,11 +18,12 @@ import {
   faTags,
   faQrcode
 } from '@fortawesome/free-solid-svg-icons'
-import { Project } from '../entities/project'
 import { useConfirm } from './ConfirmDialog'
 import { AppBranding } from './AppBranding'
-import { useProjectBrowser } from './ProjectBrowser/useProjectBrowser'
-import { ProjectDB } from '../services/project-db'
+import { useProjectBrowser, formatDate } from './ProjectBrowser/useProjectBrowser'
+import { workspace } from '../services/storage/workspace'
+import { countLegacyProjects, importLegacyProjects } from '../services/storage/legacy-rescue'
+import { AccountControl } from './storage/StorageUi'
 import { ProjectCard } from './ProjectBrowser/ProjectCard'
 import { FolderCard } from './ProjectBrowser/FolderCard'
 import { MoveDialog, CopyDialog, ExportDialog, ImportDialog } from './ProjectBrowser/ProjectDialogs'
@@ -32,7 +33,7 @@ import { CalibrationSheetDialog } from './CalibrationSheetDialog'
 import { helpLabelsStore } from '../store/help-labels-store'
 
 interface ProjectBrowserProps {
-  onOpenProject: (project: Project) => void
+  onOpenProject: (path: string) => void
   onCreateProject: () => void
 }
 
@@ -42,7 +43,7 @@ export const ProjectBrowser: React.FC<ProjectBrowserProps> = observer(({
 }) => {
   const { confirm, dialog } = useConfirm()
   const [isImporting, setIsImporting] = React.useState(false)
-  const [hasOldDb, setHasOldDb] = React.useState(false)
+  const [legacyCount, setLegacyCount] = React.useState(0)
   const [showExamplesModal, setShowExamplesModal] = React.useState(false)
   const [showAboutModal, setShowAboutModal] = React.useState(false)
   const [showCalibrationSheets, setShowCalibrationSheets] = React.useState(false)
@@ -68,22 +69,20 @@ export const ProjectBrowser: React.FC<ProjectBrowserProps> = observer(({
   }, [handleClickOutside])
 
   React.useEffect(() => {
-    ProjectDB.hasOldDatabase().then(setHasOldDb)
+    countLegacyProjects().then(setLegacyCount, () => setLegacyCount(0))
   }, [])
   const {
-    // State
     folders,
     projects,
-    currentFolderId,
-    lastOpenedProjectId,
-    folderPath,
+    currentFolder,
+    breadcrumbs,
+    lastOpenedPath,
     isLoading,
-    loadingProjectId,
     editingItem,
     newFolderName,
     isCreatingFolder,
-    draggedProject,
-    dragOverFolderId,
+    draggedPath,
+    dragOverFolder,
     moveModalProject,
     copyModalProject,
     copyName,
@@ -91,22 +90,20 @@ export const ProjectBrowser: React.FC<ProjectBrowserProps> = observer(({
     showExportModal,
     exportExcludeImages,
     isExporting,
+    stats,
     batchResults,
     isBatchOptimizing,
     batchProgress,
     folderStats,
     totalProjectCount,
-    optimizingProjectId,
-    queuedProjectIds,
-    justCompletedProjectIds,
+    optimizingPath,
+    queuedPaths,
+    justCompleted,
     folderProgress,
-    justCompletedFolderIds,
     showImportModal,
     isImportingFolder,
     importProgress,
 
-    // Setters
-    setCurrentFolderId,
     setEditingItem,
     setNewFolderName,
     setIsCreatingFolder,
@@ -117,10 +114,6 @@ export const ProjectBrowser: React.FC<ProjectBrowserProps> = observer(({
     setShowImportModal,
     setExportExcludeImages,
 
-    // Handlers
-    handleOpenFolder,
-    handleGoUp,
-    handleOpenProject,
     handleCreateFolder,
     handleRenameItem,
     handleDeleteFolder,
@@ -137,19 +130,14 @@ export const ProjectBrowser: React.FC<ProjectBrowserProps> = observer(({
     handleDragOver,
     handleDragLeave,
     handleDrop,
-    buildFolderPath,
-    formatDate,
-    loadContents,
-  } = useProjectBrowser()
+  } = useProjectBrowser(confirm)
 
-  const handleImportOldDatabase = async () => {
+  const handleImportLegacy = async () => {
     setIsImporting(true)
     try {
-      const count = await ProjectDB.migrateFromOldDatabase()
-      if (count > 0) {
-        await loadContents()
-      }
-      setHasOldDb(false)
+      const count = await importLegacyProjects(workspace)
+      setLegacyCount(0)
+      void confirm(`Imported ${count} of ${legacyCount} projects from this browser.`, { showMessage: true, confirmLabel: 'OK', cancelLabel: 'Close' })
     } catch (error) {
       console.error('Import failed:', error)
     } finally {
@@ -227,18 +215,18 @@ export const ProjectBrowser: React.FC<ProjectBrowserProps> = observer(({
                 >
                   <FontAwesomeIcon icon={faFileExport} /> Export Folder (ZIP)
                 </button>
-                {hasOldDb && (
+                {legacyCount > 0 && (
                   <>
                     <div className="project-browser__dropdown-divider" />
                     <button
                       className="project-browser__dropdown-item"
                       onClick={() => {
-                        handleImportOldDatabase()
+                        handleImportLegacy()
                         setOpenDropdown(null)
                       }}
                       disabled={isImporting}
                     >
-                      <FontAwesomeIcon icon={faDownload} /> {isImporting ? 'Importing...' : 'Import Old Database'}
+                      <FontAwesomeIcon icon={faDownload} /> {isImporting ? 'Importing...' : `Import ${legacyCount} projects from this browser`}
                     </button>
                   </>
                 )}
@@ -307,27 +295,28 @@ export const ProjectBrowser: React.FC<ProjectBrowserProps> = observer(({
               <><FontAwesomeIcon icon={faBolt} /> Optimize All ({totalProjectCount})</>
             )}
           </button>
+          <AccountControl />
         </div>
       </div>
 
       <nav className="project-browser__breadcrumb">
         <button
-          className={`project-browser__breadcrumb-item ${dragOverFolderId === 'root' ? 'project-browser__breadcrumb-item--drag-over' : ''}`}
-          onClick={() => setCurrentFolderId(null)}
-          onDragOver={e => handleDragOver(e, 'root')}
+          className={`project-browser__breadcrumb-item ${dragOverFolder === '' ? 'project-browser__breadcrumb-item--drag-over' : ''}`}
+          onClick={() => workspace.navigate('')}
+          onDragOver={e => handleDragOver(e, '')}
           onDragLeave={handleDragLeave}
-          onDrop={e => handleDrop(e, null)}
+          onDrop={e => handleDrop(e, '')}
         >
           Projects
         </button>
-        {folderPath.map((folder) => (
-          <React.Fragment key={folder.id}>
+        {breadcrumbs.map(crumb => (
+          <React.Fragment key={crumb.path}>
             <span className="project-browser__breadcrumb-separator">/</span>
             <button
               className="project-browser__breadcrumb-item"
-              onClick={() => setCurrentFolderId(folder.id)}
+              onClick={() => workspace.navigate(crumb.path)}
             >
-              {folder.name}
+              {crumb.name}
             </button>
           </React.Fragment>
         ))}
@@ -365,10 +354,10 @@ export const ProjectBrowser: React.FC<ProjectBrowserProps> = observer(({
           </div>
         ) : (
           <>
-            {currentFolderId && (
+            {currentFolder && (
               <div
                 className="project-browser__item project-browser__item--folder"
-                onClick={handleGoUp}
+                onClick={() => workspace.navigateUp()}
               >
                 <FontAwesomeIcon icon={faArrowUp} className="project-browser__item-icon" />
                 <span className="project-browser__item-name">..</span>
@@ -377,17 +366,17 @@ export const ProjectBrowser: React.FC<ProjectBrowserProps> = observer(({
 
             {folders.map(folder => (
               <FolderCard
-                key={folder.id}
+                key={folder.path}
                 folder={folder}
-                isDragOver={dragOverFolderId === folder.id}
+                isDragOver={dragOverFolder === folder.path}
                 isBatchOptimizing={isBatchOptimizing}
-                stats={folderStats.get(folder.id)}
-                progress={folderProgress.get(folder.id)}
-                isJustCompleted={justCompletedFolderIds.has(folder.id)}
+                stats={folderStats.get(folder.path)}
+                progress={folderProgress.get(folder.path)}
+                isJustCompleted={justCompleted.has(folder.path)}
                 editingItem={editingItem}
-                onOpen={handleOpenFolder}
-                onRename={(folder) => setEditingItem({ type: 'folder', id: folder.id, name: folder.name })}
-                onDelete={(folder) => handleDeleteFolder(folder, confirm)}
+                onOpen={path => workspace.navigate(path)}
+                onRename={folder => setEditingItem({ type: 'folder', path: folder.path, name: folder.name })}
+                onDelete={handleDeleteFolder}
                 onEditChange={name => setEditingItem(editingItem ? { ...editingItem, name } : null)}
                 onEditConfirm={handleRenameItem}
                 onEditCancel={() => setEditingItem(null)}
@@ -399,23 +388,24 @@ export const ProjectBrowser: React.FC<ProjectBrowserProps> = observer(({
 
             {projects.map(project => (
               <ProjectCard
-                key={project.id}
+                key={project.path}
                 project={project}
-                isLoading={loadingProjectId === project.id}
-                isDragging={draggedProject?.id === project.id}
-                isLastOpened={lastOpenedProjectId === project.id}
-                isOptimizing={optimizingProjectId === project.id}
-                isQueued={queuedProjectIds.has(project.id)}
-                isJustCompleted={justCompletedProjectIds.has(project.id)}
-                batchResult={batchResults.get(project.id)}
+                thumbnailUrl={workspace.thumbUrl(project, '320x0')}
+                stats={stats.get(project.path)}
+                isDragging={draggedPath === project.path}
+                isLastOpened={lastOpenedPath === project.path}
+                isOptimizing={optimizingPath === project.path}
+                isQueued={queuedPaths.has(project.path)}
+                isJustCompleted={justCompleted.has(project.path)}
+                batchResult={batchResults.get(project.path)}
                 editingItem={editingItem}
-                onOpen={(project) => handleOpenProject(project, onOpenProject)}
+                onOpen={project => onOpenProject(project.path)}
                 onDragStart={handleDragStart}
                 onDragEnd={handleDragEnd}
                 onCopy={openCopyModal}
                 onMove={setMoveModalProject}
-                onRename={(project) => setEditingItem({ type: 'project', id: project.id, name: project.name })}
-                onDelete={(project) => handleDeleteProject(project, confirm)}
+                onRename={project => setEditingItem({ type: 'project', path: project.path, name: project.name })}
+                onDelete={handleDeleteProject}
                 onEditChange={name => setEditingItem(editingItem ? { ...editingItem, name } : null)}
                 onEditConfirm={handleRenameItem}
                 onEditCancel={() => setEditingItem(null)}
@@ -424,7 +414,7 @@ export const ProjectBrowser: React.FC<ProjectBrowserProps> = observer(({
             ))}
 
             {/* Getting Started section - always shown at root, collapsible when there are projects */}
-            {!currentFolderId && (() => {
+            {!currentFolder && (() => {
               const hasContent = folders.length > 0 || projects.length > 0
               const isExpanded = gettingStartedExpanded ?? !hasContent
 
@@ -494,7 +484,7 @@ export const ProjectBrowser: React.FC<ProjectBrowserProps> = observer(({
               )
             })()}
 
-            {folders.length === 0 && projects.length === 0 && currentFolderId && (
+            {folders.length === 0 && projects.length === 0 && currentFolder && (
               <div className="project-browser__empty">
                 <p>This folder is empty</p>
               </div>
@@ -508,7 +498,6 @@ export const ProjectBrowser: React.FC<ProjectBrowserProps> = observer(({
         allFolders={allFolders}
         onMove={handleMoveProject}
         onClose={() => setMoveModalProject(null)}
-        buildFolderPath={buildFolderPath}
       />
 
       <CopyDialog
@@ -540,7 +529,6 @@ export const ProjectBrowser: React.FC<ProjectBrowserProps> = observer(({
       <ExamplesModal
         isVisible={showExamplesModal}
         onClose={() => setShowExamplesModal(false)}
-        onImportComplete={loadContents}
       />
 
       <AboutModal

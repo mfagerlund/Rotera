@@ -19,6 +19,8 @@ import type { WorldPoint } from '../entities/world-point'
 import type { Line } from '../entities/line'
 import type { Viewpoint } from '../entities/viewpoint'
 import { showToast } from '../utils/toast'
+import { imageBlob } from './storage/images'
+import { exportRoteraText } from './storage/rotera-file'
 
 interface BlenderExportOptions {
   /** Include construction geometry lines */
@@ -561,19 +563,6 @@ function sanitizeFilename(filename: string): string {
 }
 
 /**
- * Fetch image as blob from URL (handles blob URLs and data URLs)
- */
-async function fetchImageAsBlob(url: string): Promise<Blob | null> {
-  try {
-    const response = await fetch(url)
-    return await response.blob()
-  } catch (e) {
-    console.error(`Failed to fetch image: ${url}`, e)
-    return null
-  }
-}
-
-/**
  * Export Blender script and images.
  * Uses File System Access API if available (Chrome/Edge), otherwise falls back to zip download.
  */
@@ -594,14 +583,12 @@ export async function downloadBlenderToFolder(project: Project, options: Blender
 
       // Write images
       for (const vp of viewpoints) {
-        if (!vp.url) continue
-        const blob = await fetchImageAsBlob(vp.url)
-        if (blob) {
-          const fileHandle = await imagesDir.getFileHandle(vp.filename, { create: true })
-          const writable = await fileHandle.createWritable()
-          await writable.write(blob)
-          await writable.close()
-        }
+        if (!vp.imageHash) continue
+        const blob = await imageBlob(vp.imageHash)
+        const fileHandle = await imagesDir.getFileHandle(vp.filename, { create: true })
+        const writable = await fileHandle.createWritable()
+        await writable.write(blob)
+        await writable.close()
       }
 
       // Generate and write script
@@ -616,7 +603,7 @@ export async function downloadBlenderToFolder(project: Project, options: Blender
       await scriptWritable.write(script)
       await scriptWritable.close()
 
-      const imageCount = viewpoints.filter(vp => vp.url).length
+      const imageCount = viewpoints.filter(vp => vp.imageHash).length
       showToast(`Blender export saved to "${dirHandle.name}" (${imageCount} images)`)
       return
     } catch (e) {
@@ -635,11 +622,8 @@ export async function downloadBlenderToFolder(project: Project, options: Blender
 
   // Add images to zip
   for (const vp of viewpoints) {
-    if (!vp.url) continue
-    const blob = await fetchImageAsBlob(vp.url)
-    if (blob && imagesFolder) {
-      imagesFolder.file(vp.filename, blob)
-    }
+    if (!vp.imageHash || !imagesFolder) continue
+    imagesFolder.file(vp.filename, await imageBlob(vp.imageHash))
   }
 
   // Generate and add script
@@ -662,7 +646,7 @@ export async function downloadBlenderToFolder(project: Project, options: Blender
   document.body.removeChild(a)
   URL.revokeObjectURL(url)
 
-  const imageCount = viewpoints.filter(vp => vp.url).length
+  const imageCount = viewpoints.filter(vp => vp.imageHash).length
   showToast(`Blender export downloaded as zip (${imageCount} images)`)
 }
 
@@ -671,8 +655,7 @@ export async function downloadBlenderToFolder(project: Project, options: Blender
  * Images are embedded as base64 data URLs, so everything is in one file.
  */
 export async function downloadRoteraProject(project: Project, includeImages: boolean = true): Promise<void> {
-  const { Serialization } = await import('../entities/Serialization')
-  const json = Serialization.serialize(project, { excludeImages: !includeImages })
+  const json = await exportRoteraText(project, includeImages)
   const blob = new Blob([json], { type: 'application/json' })
   const filename = `${sanitizeFilename(project.name || 'project')}.rotera`
 

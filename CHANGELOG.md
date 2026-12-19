@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+- docstore client as a git submodule at `src/docstore` (type-only TS imported with `.ts`
+  extensions; its own node:test suite is excluded from jest, lint and jscpd).
+
 ### Changed
 - The camera model is right-handed, OpenCV style (x right, y down, z forward): `v = cy + fy·Y/Z`.
   One projection (`projectPointToPixel`) and one inverse (`pixelToCameraRay`) in

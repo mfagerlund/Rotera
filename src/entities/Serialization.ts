@@ -4,7 +4,7 @@ import { Line } from './line/Line'
 import { ImagePoint } from './imagePoint/ImagePoint'
 import { Viewpoint } from './viewpoint/Viewpoint'
 import { deserializeConstraint } from './constraints/constraint-factory'
-import { SerializationContext, SerializationOptions } from './serialization/SerializationContext'
+import { SerializationContext } from './serialization/SerializationContext'
 import type { ProjectDto } from './project/ProjectDto'
 import { CURRENT_FORMAT_VERSION } from './project/ProjectDto'
 import type { VanishingLineDto } from './vanishing-line/VanishingLineDto'
@@ -23,8 +23,8 @@ function roundingReplacer(_key: string, value: unknown): unknown {
 
 export class Serialization {
 
-  static serialize(project: Project, options: SerializationOptions = {}): string {
-    const context = new SerializationContext(options)
+  static serialize(project: Project): string {
+    const context = new SerializationContext()
 
     const allVanishingLines: VanishingLine[] = []
     for (const vp of project.viewpoints) {
@@ -131,23 +131,5 @@ export class Serialization {
       dto.lastMedianReprojectionError,
       dto.lastRmsReprojectionError
     )
-  }
-
-  static saveToLocalStorage(project: Project, key: string = 'Rotera-project'): void {
-    const json = this.serialize(project)
-    localStorage.setItem(key, json)
-    localStorage.setItem(`${key}-timestamp`, new Date().toISOString())
-  }
-
-  static loadFromLocalStorage(key: string = 'Rotera-project'): Project | null {
-    const json = localStorage.getItem(key)
-    if (!json) return null
-
-    try {
-      return this.deserialize(json)
-    } catch (e) {
-      console.error('Failed to load project from localStorage:', e)
-      return null
-    }
   }
 }

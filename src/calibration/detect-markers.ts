@@ -1,6 +1,7 @@
 import { AR } from 'js-aruco2'
 import type { Viewpoint } from '../entities/viewpoint'
 import { KNOWN_MARKER_IDS } from './marker-registry'
+import { loadImageUrl } from '../services/storage/images'
 
 export interface DetectedMarkerCorner {
   u: number
@@ -32,7 +33,7 @@ export async function detectMarkersInViewpoint(viewpoint: Viewpoint): Promise<De
 }
 
 async function getImageDataFromViewpoint(viewpoint: Viewpoint): Promise<ImageData | null> {
-  const url = viewpoint.url
+  const url = await loadImageUrl(viewpoint.imageHash)
   if (!url) return null
 
   return new Promise((resolve) => {

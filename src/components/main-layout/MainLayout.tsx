@@ -35,12 +35,15 @@ import { BottomPanel } from './BottomPanel'
 import { StatusBar } from './StatusBar'
 import { VisibilitySettings, LockSettings, DEFAULT_VIEW_SETTINGS } from '../../types/visibility'
 import { ToolContext, SELECT_TOOL_CONTEXT, LINE_TOOL_CONTEXT, VANISHING_LINE_TOOL_CONTEXT, LOOP_TOOL_CONTEXT } from '../../types/tool-context'
-import { ProjectDB } from '../../services/project-db'
-import { getIsDirty, markClean, markDirty } from '../../store/project-store'
-import { reaction } from 'mobx'
+import type { OpenDocument } from '../../docstore/browser/workspace.ts'
+import { dirOf, joinPath } from '../../docstore/core/paths.ts'
+import { workspace } from '../../services/storage/workspace'
+import { createProject, projectFromContent } from '../../services/storage/project-storage'
+import { useProjectDocument } from '../../hooks/useProjectDocument'
+import { ConflictDialog, SaveStatus } from '../storage/StorageUi'
 import { Serialization } from '../../entities/Serialization'
+import type { Project } from '../../entities/project'
 import { checkOptimizationReadiness } from '../../optimization/optimization-readiness'
-// Auto-save removed - user wants explicit saves only
 
 import { CalibrationSheetDialog } from '../CalibrationSheetDialog'
 
@@ -145,10 +148,14 @@ function snapToCoincidentLine(
 }
 
 interface MainLayoutProps {
+  /** The docstore document the open project autosaves to. */
+  document: OpenDocument
+  /** Another document took over, as after Save As or taking the server's version. */
+  onDocumentChange: (doc: OpenDocument, project: Project) => void
   onReturnToBrowser?: () => void
 }
 
-export const MainLayout: React.FC<MainLayoutProps> = observer(({ onReturnToBrowser }) => {
+export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, onDocumentChange, onReturnToBrowser }) => {
   const {
     project,
     setProject,
@@ -193,56 +200,34 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ onReturnToBrows
     }
   }, [])
 
-  // Dirty state tracking
-  const [isDirty, setIsDirtyState] = useState(false)
-
-  // Check dirty state periodically
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setIsDirtyState(getIsDirty())
-    }, 1000)
-    return () => clearInterval(interval)
-  }, [])
-
-  const handleSaveProject = useCallback(async () => {
-    if (!project) return
-    try {
-      await ProjectDB.saveProject(project)
-      markClean()
-      setIsDirtyState(false)
-      console.log('Project saved to IndexedDB')
-    } catch (error) {
-      console.error('Failed to save project:', error)
-      alert('Failed to save project: ' + (error as Error).message)
-    }
-  }, [project])
+  const { confirm, dialog, isOpen: isConfirmDialogOpen } = useConfirm()
+  const { state: saveState, error: saveError, flush, markSaved } = useProjectDocument(doc, project)
 
   const handleSaveAsProject = useCallback(async (newName: string) => {
     if (!project) return
-    try {
-      // Get the current project's DB ID
-      const currentDbId = (project as unknown as { _dbId?: string })._dbId
-      if (!currentDbId) {
-        // If the current project hasn't been saved yet, save it first
-        await ProjectDB.saveProject(project)
-      }
-      const dbId = (project as unknown as { _dbId: string })._dbId
-      // Copy the project with the new name
-      const newId = await ProjectDB.copyProject(dbId, newName)
-      // Load the new project
-      const newProject = await ProjectDB.loadProject(newId)
-      // Use setProject to update both global store AND trigger re-render
-      setProject(newProject)
-      markClean()
-      setIsDirtyState(false)
-      console.log('Project saved as:', newName)
-    } catch (error) {
-      console.error('Failed to save project as:', error)
-      alert('Failed to save project as: ' + (error as Error).message)
-    }
-  }, [project, setProject])
+    await flush()
+    const copy = Serialization.deserialize(Serialization.serialize(project))
+    copy.name = newName
+    const created = await createProject(workspace, dirOf(doc.path), copy)
+    onDocumentChange(created.doc, copy)
+  }, [project, doc, flush, onDocumentChange])
 
-  const { confirm, dialog, isOpen: isConfirmDialogOpen } = useConfirm()
+  const handleRenameProject = useCallback(async (newName: string) => {
+    if (!project) return
+    await flush()
+    const moved = await workspace.move(doc.path, joinPath(dirOf(doc.path), newName))
+    if (moved.ok) project.name = newName
+    else await confirm(moved.reason === 'taken'
+      ? `A project named "${newName}" already exists here.`
+      : 'Renaming needs a connection to the server.', { confirmLabel: 'OK', showMessage: true })
+  }, [project, doc, flush, confirm])
+
+  const handleTakeTheirs = useCallback((text: string) => {
+    const theirs = projectFromContent(text, doc.path)
+    setProject(theirs)
+    markSaved()
+  }, [doc, setProject, markSaved])
+
 
   const handleOpenWorldPointEdit = useCallback(() => {
     project?.propagateInferences()
@@ -355,26 +340,6 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ onReturnToBrows
     getSelectedByType,
     selectionStats
   } = useSelection()
-
-  const handleReloadProject = useCallback(async () => {
-    if (!project) return
-    const dbId = (project as unknown as { _dbId?: string })._dbId
-    if (!dbId) {
-      console.warn('Cannot reload: project has not been saved yet')
-      return
-    }
-    try {
-      const reloadedProject = await ProjectDB.loadProject(dbId)
-      setProject(reloadedProject)
-      markClean()
-      setIsDirtyState(false)
-      clearSelection()
-      console.log('Project reloaded from saved state')
-    } catch (error) {
-      console.error('Failed to reload project:', error)
-      alert('Failed to reload project: ' + (error as Error).message)
-    }
-  }, [project, setProject, clearSelection])
 
   const {
     getAvailableConstraints,
@@ -495,24 +460,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ onReturnToBrows
     closeWorldPointEdit,
     saveProject,
     worldViewRef,
-    setIsDirtyState
   })
-
-  // Mark dirty on changes using MobX reaction
-  useEffect(() => {
-    if (!project) return
-
-    const dispose = reaction(
-      () => Serialization.serialize(project),
-      () => {
-        markDirty()
-        setIsDirtyState(true)
-      },
-      { fireImmediately: false }
-    )
-
-    return () => dispose()
-  }, [project])
 
   // Handle optimization button click - show existing solve or start new one
   const handleTriggerOptimization = useCallback(() => {
@@ -809,6 +757,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ onReturnToBrows
   return (
     <>
       {dialog}
+      <ConflictDialog handle={doc} onTakeTheirs={handleTakeTheirs} />
       <WorkspaceManager
         workspaceState={workspaceState}
         onWorkspaceStateChange={(updates) => updateWorkspaceState(updates)}
@@ -824,11 +773,11 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ onReturnToBrows
               onClearProject={clearProject}
               confirm={confirm}
               onReturnToBrowser={onReturnToBrowser}
-              onSaveProject={handleSaveProject}
+              onSaveProject={flush}
               onSaveAsProject={handleSaveAsProject}
-              onReloadProject={handleReloadProject}
+              onRenameProject={handleRenameProject}
               onOpenOptimization={handleTriggerOptimization}
-              isDirty={isDirty}
+              saveStatus={<SaveStatus state={saveState} error={saveError} />}
               onOpenCalibrationSheets={() => setShowCalibrationSheets(true)}
             />
 

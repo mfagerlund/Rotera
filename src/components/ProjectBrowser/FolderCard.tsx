@@ -7,7 +7,8 @@ import {
   faTrash,
   faSpinner
 } from '@fortawesome/free-solid-svg-icons'
-import { Folder } from '../../services/project-db'
+import type { Folder } from '../../docstore/core/paths.ts'
+import type { EditingItem, FolderStats } from './useProjectBrowser'
 import { InlineRenameInput } from './InlineRenameInput'
 import { getSolveQuality, formatRmsError } from '../../optimization/optimize-project'
 
@@ -15,24 +16,19 @@ interface FolderCardProps {
   folder: Folder
   isDragOver: boolean
   isBatchOptimizing: boolean
-  stats: {
-    projectCount: number
-    minRms: number | null
-    maxRms: number | null
-    avgRms: number | null
-  } | undefined
+  stats: FolderStats | undefined
   progress: { completed: number; total: number } | undefined
   isJustCompleted: boolean
-  editingItem: { type: 'folder' | 'project'; id: string; name: string } | null
-  onOpen: (folderId: string) => void
+  editingItem: EditingItem | null
+  onOpen: (folder: string) => void
   onRename: (folder: Folder) => void
   onDelete: (folder: Folder) => void
   onEditChange: (name: string) => void
   onEditConfirm: () => void
   onEditCancel: () => void
-  onDragOver: (e: React.DragEvent, folderId: string) => void
+  onDragOver: (e: React.DragEvent, folder: string) => void
   onDragLeave: () => void
-  onDrop: (e: React.DragEvent, folderId: string) => void
+  onDrop: (e: React.DragEvent, folder: string) => void
 }
 
 export const FolderCard: React.FC<FolderCardProps> = ({
@@ -53,7 +49,7 @@ export const FolderCard: React.FC<FolderCardProps> = ({
   onDragLeave,
   onDrop
 }) => {
-  const isEditing = editingItem?.type === 'folder' && editingItem.id === folder.id
+  const isEditing = editingItem?.type === 'folder' && editingItem.path === folder.path
 
   const renderStats = () => {
     if (!stats || stats.projectCount === 0) return null
@@ -88,10 +84,10 @@ export const FolderCard: React.FC<FolderCardProps> = ({
       className={`project-browser__item project-browser__item--folder ${
         isDragOver ? 'project-browser__item--drag-over' : ''
       } ${isJustCompleted ? 'project-browser__item--just-completed' : ''}`}
-      onClick={() => !editingItem && onOpen(folder.id)}
-      onDragOver={e => onDragOver(e, folder.id)}
+      onClick={() => !editingItem && onOpen(folder.path)}
+      onDragOver={e => onDragOver(e, folder.path)}
       onDragLeave={onDragLeave}
-      onDrop={e => onDrop(e, folder.id)}
+      onDrop={e => onDrop(e, folder.path)}
     >
       <FontAwesomeIcon
         icon={isDragOver ? faFolderOpen : faFolder}

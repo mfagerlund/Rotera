@@ -13,7 +13,6 @@ import { ExampleProject, ExampleManifest, ExampleProjectService } from '../../se
 interface ExamplesModalProps {
   isVisible: boolean
   onClose: () => void
-  onImportComplete: () => void
 }
 
 type LoadState = 'loading' | 'loaded' | 'error'
@@ -34,7 +33,6 @@ const difficultyLabels = {
 export const ExamplesModal: React.FC<ExamplesModalProps> = ({
   isVisible,
   onClose,
-  onImportComplete
 }) => {
   const [loadState, setLoadState] = useState<LoadState>('loading')
   const [manifest, setManifest] = useState<ExampleManifest | null>(null)
@@ -55,10 +53,8 @@ export const ExamplesModal: React.FC<ExamplesModalProps> = ({
     setLoadState('loading')
     setError(null)
     try {
-      const [fetchedManifest, imported] = await Promise.all([
-        ExampleProjectService.getManifest(),
-        ExampleProjectService.getImportedExampleNames()
-      ])
+      const fetchedManifest = await ExampleProjectService.getManifest()
+      const imported = ExampleProjectService.getImportedExampleNames()
       setManifest(fetchedManifest)
       setImportedNames(imported)
 
@@ -118,11 +114,8 @@ export const ExamplesModal: React.FC<ExamplesModalProps> = ({
     setImportState('done')
 
     // Refresh imported names
-    const imported = await ExampleProjectService.getImportedExampleNames()
-    setImportedNames(imported)
+    setImportedNames(ExampleProjectService.getImportedExampleNames())
     setSelectedIds(new Set())
-
-    onImportComplete()
   }
 
   const handleClose = () => {

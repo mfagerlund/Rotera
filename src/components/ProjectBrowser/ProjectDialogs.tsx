@@ -6,47 +6,35 @@ import {
   faFileExport,
   faUpload
 } from '@fortawesome/free-solid-svg-icons'
-import { ProjectSummary, Folder } from '../../services/project-db'
+import type { DocEntry } from '../../docstore/core/types.ts'
+import { dirOf } from '../../docstore/core/paths.ts'
 
 interface MoveDialogProps {
-  project: ProjectSummary | null
-  allFolders: Folder[]
-  onMove: (projectId: string, targetFolderId: string | null) => void
+  project: DocEntry | null
+  /** Every folder path, each ending in "/". */
+  allFolders: string[]
+  onMove: (path: string, folder: string) => void
   onClose: () => void
-  buildFolderPath: (folderId: string | null) => string
 }
 
-export const MoveDialog: React.FC<MoveDialogProps> = ({
-  project,
-  allFolders,
-  onMove,
-  onClose,
-  buildFolderPath
-}) => {
+export const MoveDialog: React.FC<MoveDialogProps> = ({ project, allFolders, onMove, onClose }) => {
   if (!project) return null
+  const current = dirOf(project.path)
 
   return (
     <div className="project-browser__modal-overlay" onClick={onClose}>
       <div className="project-browser__modal" onClick={e => e.stopPropagation()}>
         <h3>Move "{project.name}" to...</h3>
         <div className="project-browser__modal-folders">
-          <button
-            className={`project-browser__modal-folder ${project.folderId === null ? 'project-browser__modal-folder--current' : ''}`}
-            onClick={() => onMove(project.id, null)}
-            disabled={project.folderId === null}
-          >
-            <FontAwesomeIcon icon={faFolder} /> Root
-            {project.folderId === null && <span className="project-browser__modal-current">(current)</span>}
-          </button>
-          {allFolders.map(folder => (
+          {['', ...allFolders].map(folder => (
             <button
-              key={folder.id}
-              className={`project-browser__modal-folder ${project.folderId === folder.id ? 'project-browser__modal-folder--current' : ''}`}
-              onClick={() => onMove(project.id, folder.id)}
-              disabled={project.folderId === folder.id}
+              key={folder}
+              className={`project-browser__modal-folder ${current === folder ? 'project-browser__modal-folder--current' : ''}`}
+              onClick={() => onMove(project.path, folder)}
+              disabled={current === folder}
             >
-              <FontAwesomeIcon icon={faFolder} /> {buildFolderPath(folder.id)}
-              {project.folderId === folder.id && <span className="project-browser__modal-current">(current)</span>}
+              <FontAwesomeIcon icon={faFolder} /> {folder ? folder.slice(0, -1) : 'Root'}
+              {current === folder && <span className="project-browser__modal-current">(current)</span>}
             </button>
           ))}
         </div>
@@ -59,7 +47,7 @@ export const MoveDialog: React.FC<MoveDialogProps> = ({
 }
 
 interface CopyDialogProps {
-  project: ProjectSummary | null
+  project: DocEntry | null
   copyName: string
   onCopyNameChange: (name: string) => void
   onCopy: () => void

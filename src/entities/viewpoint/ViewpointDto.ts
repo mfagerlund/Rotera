@@ -5,7 +5,8 @@ export interface ViewpointDto extends BaseDto {
   id: string
   name: string
   filename: string
-  url: string
+  /** SHA-256 of the image blob in the docstore; empty when the viewpoint has no image. */
+  imageHash: string
   imageWidth: number
   imageHeight: number
   focalLength: number

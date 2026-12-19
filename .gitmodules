@@ -1,0 +1,3 @@
+[submodule "src/docstore"]
+	path = src/docstore
+	url = https://github.com/mfagerlund/docstore.git

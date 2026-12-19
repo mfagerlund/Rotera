@@ -19,7 +19,7 @@
     "test:components": "jest --testPathPattern=components",
     "test:services": "jest --testPathPattern=services",
     "test:hooks": "jest --testPathPattern=hooks",
-    "duplication": "jscpd src --reporters console --min-lines 5 --min-tokens 50 --ignore \"**/*.json,**/__tests__/**,**/*.test.ts,**/*.test.tsx\""
+    "duplication": "jscpd src --reporters console --min-lines 5 --min-tokens 50 --ignore \"src/docstore/**,**/*.json,**/__tests__/**,**/*.test.ts,**/*.test.tsx\""
   },
   "dependencies": {
     "@fortawesome/fontawesome-svg-core": "^7.0.1",

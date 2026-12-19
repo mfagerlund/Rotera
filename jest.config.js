@@ -9,6 +9,7 @@ export default {
   testPathIgnorePatterns: [
     '/node_modules/',
     '/src/wip/',
+    '/src/docstore/',
     'test-helpers.ts',
     'fixture-generator-helpers.ts'
   ],

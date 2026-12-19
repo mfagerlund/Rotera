@@ -9,6 +9,7 @@ import { AngleConstraint } from '../entities/constraints/angle-constraint'
 import { CoplanarPointsConstraint } from '../entities/constraints/coplanar-points-constraint'
 import { VanishingLine } from '../entities/vanishing-line'
 import { ImageUtils } from '../utils/imageUtils'
+import { storeImage } from '../services/storage/images'
 import { tryTriangulateWorldPoint } from '../optimization/incremental-triangulation'
 
 export interface WorldPointOptions {
@@ -226,11 +227,12 @@ export function useDomainOperations(
     if (!project) return
 
     const imageLoadResult = await ImageUtils.loadImageFile(file)
+    const imageHash = await storeImage(imageLoadResult.blob)
 
     const viewpoint = Viewpoint.create(
       imageLoadResult.name,
       file.name,
-      imageLoadResult.url,
+      imageHash,
       imageLoadResult.imageWidth,
       imageLoadResult.imageHeight
     )

@@ -15,7 +15,6 @@ import {
   faFile,
   faChevronDown,
   faFileLines,
-  faRotate,
   faQuestionCircle,
   faTags,
   faQrcode
@@ -46,11 +45,11 @@ interface MainToolbarProps {
   onReturnToBrowser?: () => void
   onSaveProject?: () => Promise<void>
   onSaveAsProject?: (newName: string) => Promise<void>
-  onReloadProject?: () => Promise<void>
+  onRenameProject?: (newName: string) => Promise<void>
   onOpenOptimization?: () => void
 
-  // Dirty state
-  isDirty?: boolean
+  // "Saving... / Saved / Offline" indicator
+  saveStatus?: React.ReactNode
 
   // Calibration
   onOpenCalibrationSheets?: () => void
@@ -67,9 +66,9 @@ export const MainToolbar: React.FC<MainToolbarProps> = observer(({
   onReturnToBrowser,
   onSaveProject,
   onSaveAsProject,
-  onReloadProject,
+  onRenameProject,
   onOpenOptimization,
-  isDirty,
+  saveStatus,
   onOpenCalibrationSheets
 }) => {
   const handleClearProject = async () => {
@@ -81,26 +80,6 @@ export const MainToolbar: React.FC<MainToolbarProps> = observer(({
     )
     if (confirmed) {
       onClearProject()
-    }
-  }
-
-  const [isReloading, setIsReloading] = React.useState(false)
-
-  const handleReloadProject = async () => {
-    if (!onReloadProject || isReloading) return
-    setFileMenuOpen(false)
-    const confirmed = await confirm(
-      'Reload project and discard all unsaved changes?\n\n' +
-      'This will restore the project to its last saved state.',
-      { confirmLabel: 'Reload', variant: 'danger' }
-    )
-    if (confirmed) {
-      setIsReloading(true)
-      try {
-        await onReloadProject()
-      } finally {
-        setIsReloading(false)
-      }
     }
   }
 
@@ -130,10 +109,11 @@ export const MainToolbar: React.FC<MainToolbarProps> = observer(({
 
   const handleNameSubmit = (e?: React.FormEvent) => {
     e?.preventDefault()
-    if (project && editedName.trim() && editedName !== project.name) {
-      project.name = editedName.trim()
-    }
+    const name = editedName.trim()
     setIsEditingName(false)
+    if (project && name && name !== project.name) {
+      void onRenameProject?.(name)
+    }
   }
 
   const handleSave = async () => {
@@ -172,12 +152,7 @@ export const MainToolbar: React.FC<MainToolbarProps> = observer(({
 
   const handleReturnToBrowser = async () => {
     if (!onReturnToBrowser) return
-    if (isDirty && onSaveProject) {
-      const shouldSave = await confirm('Save project before closing?', { showMessage: true, variant: 'primary' })
-      if (shouldSave) {
-        await handleSave()
-      }
-    }
+    await onSaveProject?.()
     onReturnToBrowser()
   }
 
@@ -225,16 +200,7 @@ export const MainToolbar: React.FC<MainToolbarProps> = observer(({
                 {project.name}
                 <FontAwesomeIcon icon={faPencil} className="edit-icon" />
               </button>
-              {onSaveProject && (
-                <button
-                  className={`btn-save-inline ${isDirty ? 'btn-save-inline--dirty' : ''}`}
-                  onClick={handleSave}
-                  disabled={isSaving || !isDirty}
-                  title={isDirty ? 'Save project (Ctrl+S)' : 'No unsaved changes'}
-                >
-                  <FontAwesomeIcon icon={faFloppyDisk} />
-                </button>
-              )}
+              {saveStatus}
             </>
           )}
         </div>
@@ -310,7 +276,7 @@ export const MainToolbar: React.FC<MainToolbarProps> = observer(({
               disabled={!onSaveProject || isSaving}
             >
               <FontAwesomeIcon icon={faFloppyDisk} />
-              <span>{isSaving ? 'Saving...' : 'Save'}</span>
+              <span>{isSaving ? 'Saving...' : 'Save now'}</span>
               <span className="shortcut">Ctrl+S</span>
             </button>
             {showSaveAsInput ? (
@@ -339,15 +305,6 @@ export const MainToolbar: React.FC<MainToolbarProps> = observer(({
                 <span>Save As...</span>
               </button>
             )}
-            <button
-              className="file-menu-item"
-              onClick={handleReloadProject}
-              disabled={!onReloadProject || isReloading || !isDirty}
-              title={!isDirty ? 'No unsaved changes to discard' : 'Discard changes and reload from last save'}
-            >
-              <FontAwesomeIcon icon={faRotate} />
-              <span>{isReloading ? 'Reloading...' : 'Reload Project'}</span>
-            </button>
             <div className="file-menu-divider" />
             <button
               className="file-menu-item"

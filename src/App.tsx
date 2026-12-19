@@ -1,11 +1,14 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import MainLayout from './components/MainLayout'
 import { ProjectBrowser } from './components/ProjectBrowser'
 import { ProjectNameModal } from './components/ProjectNameModal'
-import { ProjectDB } from './services/project-db'
 import { Project } from './entities/project'
-import { loadProject, getIsDirty, getProject } from './store/project-store'
+import { loadProject, getProject } from './store/project-store'
 import { SessionStore } from './services/session-store'
+import { useStore, workspace } from './services/storage/workspace'
+import { createProject, openProject } from './services/storage/project-storage'
+import type { OpenDocument } from './docstore/browser/workspace.ts'
+import { SignInScreen } from './components/storage/StorageUi'
 import { HelpLabelsOverlay } from './components/HelpLabels/HelpLabelsOverlay'
 import { ViteConnectionStatus } from './components/ViteConnectionStatus'
 import './styles/rotera.css'
@@ -15,87 +18,66 @@ import './styles/project-browser.css'
 import './styles/about-modal.css'
 import './styles/help-labels.css'
 
-type AppView = 'browser' | 'editor'
-
 function App() {
-  const [view, setView] = useState<AppView>('browser')
+  const status = useStore(workspace.status)
+  const [doc, setDoc] = useState<OpenDocument | null>(null)
   const [isInitializing, setIsInitializing] = useState(true)
   const [showNameModal, setShowNameModal] = useState(false)
 
+  const showDocument = useCallback((next: OpenDocument, project: Project) => {
+    loadProject(project)
+    SessionStore.setProjectPath(next.path)
+    setDoc(next)
+  }, [])
+
   useEffect(() => {
     const init = async () => {
-      try {
-        // Migration from localStorage
-        const migratedId = await ProjectDB.migrateFromLocalStorage()
-        if (migratedId) {
-          console.log('Migrated project from localStorage, id:', migratedId)
-        }
-
-        // Session restore
-        const sessionProjectId = SessionStore.getProjectId()
-        if (sessionProjectId) {
-          try {
-            const project = await ProjectDB.loadProject(sessionProjectId)
-            loadProject(project)
-            setView('editor')
-          } catch (error) {
-            console.warn('Failed to restore session project:', error)
-            SessionStore.clear()
-          }
-        }
-      } catch (error) {
-        console.error('Init error:', error)
-      } finally {
-        setIsInitializing(false)
+      await workspace.start()
+      const path = SessionStore.getProjectPath()
+      if (path && workspace.status.get().user) {
+        const opened = await openProject(workspace, path).catch(() => null)
+        if (opened) showDocument(opened.doc, opened.project)
+        else SessionStore.setProjectPath(null)
       }
+      setIsInitializing(false)
     }
-    init()
+    void init()
+    return () => workspace.stop()
+  }, [showDocument])
+
+  // Signing out closes whatever was open.
+  useEffect(() => {
+    if (!status.user) setDoc(null)
+  }, [status.user])
+
+  // Pull what other devices changed when the tab comes back.
+  useEffect(() => {
+    const onFocus = () => { void workspace.refresh() }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
   }, [])
 
-  const handleOpenProject = useCallback((project: Project) => {
-    loadProject(project)
-    // Save session
-    if (project._dbId) {
-      SessionStore.setProjectId(project._dbId)
-    }
-    setView('editor')
-  }, [])
-
-  const handleCreateProject = useCallback(() => {
-    setShowNameModal(true)
-  }, [])
+  const handleOpenProject = useCallback(async (path: string) => {
+    const opened = await openProject(workspace, path)
+    if (opened) showDocument(opened.doc, opened.project)
+  }, [showDocument])
 
   const handleNameModalSubmit = useCallback(async (name: string) => {
-    const newProject = Project.create(name)
-    // Save immediately to IndexedDB
-    const currentFolderId = SessionStore.getCurrentFolderId()
-    await ProjectDB.saveProject(newProject, currentFolderId)
-    loadProject(newProject)
-    // Save session
-    if (newProject._dbId) {
-      SessionStore.setProjectId(newProject._dbId)
-    }
+    const project = Project.create(name)
+    const created = await createProject(workspace, workspace.folder.get(), project)
     setShowNameModal(false)
-    setView('editor')
-  }, [])
-
-  const handleNameModalCancel = useCallback(() => {
-    setShowNameModal(false)
-  }, [])
+    showDocument(created.doc, project)
+  }, [showDocument])
 
   const handleReturnToBrowser = useCallback(() => {
-    SessionStore.clear()
-    setView('browser')
+    SessionStore.setProjectPath(null)
+    setDoc(null)
+    void workspace.refresh()
   }, [])
 
-  // Update document title based on view and project
   useEffect(() => {
-    if (view === 'editor') {
-      document.title = `Rotera: ${getProject().name}`
-    } else {
-      document.title = 'Rotera'
-    }
-  }, [view])
+    document.title = doc ? `Rotera: ${getProject().name}` : 'Rotera'
+  }, [doc])
 
   if (isInitializing) {
     return (
@@ -112,19 +94,23 @@ function App() {
     )
   }
 
-  if (view === 'browser') {
+  if (!status.user) {
+    return <SignInScreen />
+  }
+
+  if (!doc) {
     return (
       <>
         <ViteConnectionStatus />
         <ProjectBrowser
           onOpenProject={handleOpenProject}
-          onCreateProject={handleCreateProject}
+          onCreateProject={() => setShowNameModal(true)}
         />
         {showNameModal && (
           <ProjectNameModal
             isOpen={showNameModal}
             onSubmit={handleNameModalSubmit}
-            onCancel={handleNameModalCancel}
+            onCancel={() => setShowNameModal(false)}
           />
         )}
         <HelpLabelsOverlay />
@@ -135,7 +121,11 @@ function App() {
   return (
     <>
       <ViteConnectionStatus />
-      <MainLayout onReturnToBrowser={handleReturnToBrowser} />
+      <MainLayout
+        document={doc}
+        onDocumentChange={showDocument}
+        onReturnToBrowser={handleReturnToBrowser}
+      />
       <HelpLabelsOverlay />
     </>
   )

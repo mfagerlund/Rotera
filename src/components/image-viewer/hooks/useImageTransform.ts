@@ -2,6 +2,7 @@ import { useCallback, useEffect, RefObject } from 'react'
 import { CanvasOffset, CanvasPoint, CanvasToImage, ImageCoords, ImageToCanvas } from '../types'
 import { WorldPoint } from '../../../entities/world-point'
 import { Viewpoint } from '../../../entities/viewpoint'
+import { loadImageUrl } from '../../../services/storage/images'
 
 export interface UseImageTransformParams {
   canvasRef: RefObject<HTMLCanvasElement>
@@ -189,7 +190,11 @@ export function useImageTransform({
       setImageLoaded(true)
       fitImageToCanvas()
     }
-    img.src = image.url
+    let cancelled = false
+    void loadImageUrl(image.imageHash).then(url => {
+      if (!cancelled && url) img.src = url
+    })
+    return () => { cancelled = true }
   }, [image, fitImageToCanvas, setImageLoaded, imageRef])
 
   useEffect(() => {
