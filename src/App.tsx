@@ -8,7 +8,6 @@ import { SessionStore } from './services/session-store'
 import { useStore, workspace } from './services/storage/workspace'
 import { createProject, openProject } from './services/storage/project-storage'
 import type { OpenDocument } from './docstore/browser/workspace.ts'
-import { SignInScreen } from './components/storage/StorageUi'
 import { HelpLabelsOverlay } from './components/HelpLabels/HelpLabelsOverlay'
 import { ViteConnectionStatus } from './components/ViteConnectionStatus'
 import './styles/rotera.css'
@@ -45,10 +44,10 @@ function App() {
     return () => workspace.stop()
   }, [showDocument])
 
-  // Signing out closes whatever was open.
+  // A session that ended (expired, signed out in another tab) falls back to this device's projects.
   useEffect(() => {
-    if (!status.user) setDoc(null)
-  }, [status.user])
+    if (!isInitializing && !status.user) location.reload()
+  }, [isInitializing, status.user])
 
   // Pull what other devices changed when the tab comes back.
   useEffect(() => {
@@ -92,10 +91,6 @@ function App() {
         Loading...
       </div>
     )
-  }
-
-  if (!status.user) {
-    return <SignInScreen />
   }
 
   if (!doc) {

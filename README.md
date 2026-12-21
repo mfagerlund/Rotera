@@ -64,14 +64,17 @@ See [BLENDER.md](BLENDER.md) for detailed instructions.
 
 ## Data Storage
 
-Projects are stored **locally in your browser** (IndexedDB). They do not sync to the cloud.
+Without signing in, projects are stored **locally in your browser** (IndexedDB) and the whole app
+works. "Sign in with Google" (project browser toolbar) saves projects to your account at
+docs.yoshimi.se so they follow you between browsers; after signing in you are offered to copy this
+browser's projects up.
 
-**To avoid data loss:**
+**To avoid data loss when signed out:**
 - **Export Folder**: In the project browser, click "Export Folder" to download all projects as a ZIP
 - **Export Project**: Open a project, then use File menu → Export to save a single `.rotera` file
 - **Import**: Use "Import Folder" (ZIP) or "Import Project" (single file) to restore
 
-Clearing browser data or switching browsers will lose your projects unless exported.
+Clearing browser data or switching browsers will lose signed-out projects unless exported.
 
 ## Example Projects
 

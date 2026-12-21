@@ -7,8 +7,16 @@
   extensions; its own node:test suite is excluded from jest, lint and jscpd).
 - Privacy policy and terms pages (`public/privacy.html`, `public/terms.html`), linked from the
   Google sign-in consent screen.
+- Optional "Sign in with Google" in the project browser toolbar. Signed in, projects live in your
+  docstore account (app `rotera`, kind `rotera.project`) and follow you between browsers; a
+  "Copy N projects from this device to my account" button moves the signed-out work up.
 
 ### Changed
+- No sign-in wall: signed out, the whole app works on projects stored in this browser
+  (`services/storage/local-client.ts`, an in-browser docstore behind the same workspace).
+- The email/password form is gone; Google is the only sign-in.
+- `src/docstore` pinned to 5327bba (app mode: `new DocstoreClient({ url, app: "rotera" })`, no
+  fixed project slug).
 - The camera model is right-handed, OpenCV style (x right, y down, z forward): `v = cy + fy·Y/Z`.
   One projection (`projectPointToPixel`) and one inverse (`pixelToCameraRay`) in
   `optimization/analytical/project-point-plain.ts`; `utils/projection.ts` wraps them for viewpoints.

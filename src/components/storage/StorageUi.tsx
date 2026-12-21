@@ -1,57 +1,66 @@
-// Docstore UI: sign-in screen, account control, save status and the conflict dialog.
+// Docstore UI: the account control, save status and the conflict dialog.
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import type { OpenDocument } from '../../docstore/browser/workspace.ts'
 import type { WriteConflict } from '../../docstore/core/types.ts'
 import type { ProjectDto } from '../../entities/project/ProjectDto'
-import { useStore, workspace } from '../../services/storage/workspace'
+import {
+  countDeviceProjects, signedIn, signInWithGoogle, signOut, uploadDeviceProjects, useStore, workspace,
+} from '../../services/storage/workspace'
 import type { SaveState } from '../../hooks/useProjectDocument'
 import '../../styles/storage.css'
 
-export const SignInScreen: React.FC = () => {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
+/**
+ * Signed out: an optional "Sign in with Google" (the app works without it; projects stay on this
+ * device). Signed in: the account, sign-out, and an offer to copy this device's projects into it.
+ */
+export const AccountControl: React.FC = () => {
+  const status = useStore(workspace.status)
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState<string | null>(null)
+  const [deviceCount, setDeviceCount] = useState(0)
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  useEffect(() => {
+    if (signedIn) countDeviceProjects().then(setDeviceCount, () => setDeviceCount(0))
+  }, [])
+
+  // Straight from the click: the popup must open before anything is awaited, or the browser blocks it.
+  const signIn = () => {
     setBusy(true)
-    setFailed(null)
+    void signInWithGoogle().finally(() => setBusy(false))
+  }
+
+  const upload = async () => {
+    setBusy(true)
     try {
-      if (!(await workspace.signIn(email.trim(), password))) setFailed('Wrong email or password.')
-    } catch (error) {
-      setFailed(error instanceof Error ? error.message : String(error))
+      await uploadDeviceProjects()
+      setDeviceCount(await countDeviceProjects())
+      await workspace.refresh()
     } finally {
       setBusy(false)
     }
   }
 
-  return (
-    <div className="storage-signin">
-      <form className="storage-signin__card" onSubmit={submit}>
-        <h1>Rotera</h1>
-        <p>Sign in to open your projects.</p>
-        <input className="modal-input" type="email" autoComplete="username" placeholder="Email"
-          value={email} onChange={e => setEmail(e.target.value)} autoFocus />
-        <input className="modal-input" type="password" autoComplete="current-password" placeholder="Password"
-          value={password} onChange={e => setPassword(e.target.value)} />
-        {failed && <div className="storage-signin__error">{failed}</div>}
-        <button type="submit" className="btn-primary" disabled={busy || !email.trim() || !password}>
-          {busy ? 'Signing in...' : 'Sign in'}
+  if (!signedIn) {
+    return (
+      <div className="storage-account">
+        <span title="Projects are kept in this browser. Sign in to keep them in your account and reach them anywhere.">On this device</span>
+        <button type="button" className="storage-account__google" disabled={busy} onClick={signIn}>
+          {busy ? 'Signing in...' : 'Sign in with Google'}
         </button>
-      </form>
-    </div>
-  )
-}
-
-export const AccountControl: React.FC = () => {
-  const status = useStore(workspace.status)
-  if (!status.user) return null
+        <a href="privacy.html" target="_blank" rel="noreferrer">Privacy</a>
+      </div>
+    )
+  }
   return (
     <div className="storage-account">
-      <span className="storage-account__email" title="Signed in">{status.user.email}</span>
-      <button className="btn-secondary" onClick={() => void workspace.signOut()}>Sign out</button>
+      {status.error && <span className="storage-account__error">{status.error.message}</span>}
+      {deviceCount > 0 && (
+        <button className="btn-secondary" disabled={busy} onClick={() => void upload()}>
+          {busy ? 'Copying...' : `Copy ${deviceCount} projects from this device to my account`}
+        </button>
+      )}
+      <span className="storage-account__email" title="Signed in">{status.user?.email}</span>
+      <button className="btn-secondary" onClick={() => void signOut()}>Sign out</button>
     </div>
   )
 }

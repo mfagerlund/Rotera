@@ -3,22 +3,24 @@
  * images (same hashes, same bytes), a .rotera file survives an import and an export, and a save the
  * server refused can be settled either way.
  */
-import { createHash } from 'crypto'
+import { webcrypto } from 'crypto'
 import { TextEncoder as NodeTextEncoder } from 'util'
 import { DocstoreSync } from '../../../docstore/browser/sync.ts'
 import { DocstoreWorkspace } from '../../../docstore/browser/workspace.ts'
-import type { DocstoreClient } from '../../../docstore/core/client.ts'
-import type { BlobInfo, DocEntry, MoveResult, WriteOptions, WriteResult } from '../../../docstore/core/types.ts'
 import { Project } from '../../../entities/project'
 import { Viewpoint } from '../../../entities/viewpoint/Viewpoint'
 import { WorldPoint } from '../../../entities/world-point/WorldPoint'
 import { setImageStore, storeImage, imageBlob, blobToDataUrl } from '../images'
 import { createProject, openProject, projectFromContent, saveProject } from '../project-storage'
 import { exportRoteraText, importRoteraText } from '../rotera-file'
+import { LocalClient } from '../local-client'
 
 if (typeof globalThis.TextEncoder === 'undefined') {
   Object.assign(globalThis, { TextEncoder: NodeTextEncoder })
 }
+// setup.ts replaces crypto with a randomUUID stub, and jsdom's Blob cannot hand out its bytes.
+Object.assign(globalThis.crypto, { subtle: webcrypto.subtle })
+Blob.prototype.arrayBuffer = function (this: Blob) { return bytesOf(this).then(b => b.buffer) }
 Object.assign(URL, { createObjectURL: () => 'blob:test', revokeObjectURL: () => undefined })
 
 function bytesOf(blob: Blob): Promise<Uint8Array<ArrayBuffer>> {
@@ -30,78 +32,18 @@ function bytesOf(blob: Blob): Promise<Uint8Array<ArrayBuffer>> {
   })
 }
 
-interface Row { entry: DocEntry; content: string }
-
-/** One docstore project in memory, with the server's version check. */
-class FakeServer {
-  readonly rows = new Map<string, Row>()
-  /** Blobs by SHA-256, as the server keeps them. */
-  readonly blobs = new Map<string, Uint8Array<ArrayBuffer>>()
-
-  client(): DocstoreClient {
-    const rows = this.rows
-    const blobs = this.blobs
-    const entry = (path: string, version: number, size: number): DocEntry => ({
-      id: path, path, name: path.slice(path.lastIndexOf('/') + 1), kind: 'rotera.project', version,
-      hash: `h${version}`, size, thumb: '', deleted: false,
-      updated: '2026-12-19 00:00:00.000Z', created: '2026-12-19 00:00:00.000Z',
-    })
-    const fake = {
-      project: 'rotera',
-      url: 'http://docstore.test',
-      signedIn: true,
-      refresh: async () => ({ id: 'u1' }),
-      manifest: async () => Array.from(rows.values()).map(r => r.entry),
-      stat: async (path: string) => rows.get(path)?.entry ?? null,
-      read: async (path: string) => {
-        const row = rows.get(path)
-        return row ? { entry: row.entry, content: row.content } : null
-      },
-      async write(path: string, content: string, options: WriteOptions): Promise<WriteResult> {
-        const row = rows.get(path)
-        const current = row?.entry.version ?? 0
-        if (options.base !== current) {
-          return {
-            ok: false, reason: 'stale', serverVersion: current, serverHash: row?.entry.hash ?? '',
-            serverUpdated: row?.entry.updated ?? '', serverContent: row?.content ?? null,
-            yourContent: content, yourBase: options.base,
-          }
-        }
-        const unchanged = row?.content === content
-        const version = unchanged ? current : current + 1
-        rows.set(path, { entry: entry(path, version, content.length), content })
-        return { ok: true, id: path, version, hash: `h${version}`, size: content.length, unchanged }
-      },
-      async putBlob(blob: Blob): Promise<BlobInfo> {
-        const bytes = await bytesOf(blob)
-        const hash = createHash('sha256').update(bytes).digest('hex')
-        blobs.set(hash, bytes)
-        return { hash, size: bytes.length, mimeType: 'image/png' }
-      },
-      hasBlob: async (hash: string): Promise<BlobInfo | null> => {
-        const bytes = blobs.get(hash)
-        return bytes ? { hash, size: bytes.length, mimeType: 'image/png' } : null
-      },
-      getBlob: async (hash: string): Promise<Blob> => {
-        const bytes = blobs.get(hash)
-        if (!bytes) throw new Error(`no blob ${hash}`)
-        return new Blob([bytes], { type: 'image/png' })
-      },
-      move: async (): Promise<MoveResult> => { throw new Error('not used') },
-      remove: async () => undefined,
-      logout: () => undefined,
-    }
-    return fake as unknown as DocstoreClient
-  }
+/** The signed-out device store, memory only: one docstore project with the server's version check. */
+class TestServer extends LocalClient {
+  constructor() { super({ persist: false }) }
 
   workspace(): DocstoreWorkspace {
-    const client = this.client()
+    const client = this.asClient()
     const sync = new DocstoreSync({ client, autoFlush: false })
     return new DocstoreWorkspace({ client, sync, kind: 'rotera.project' })
   }
 }
 
-const PIXELS = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 3, 254, 255])
+const PIXELS = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 1, 2, 3, 254, 255])
 
 async function projectWithImage(): Promise<Project> {
   const project = Project.create('House')
@@ -111,10 +53,10 @@ async function projectWithImage(): Promise<Project> {
   return project
 }
 
-let server: FakeServer
+let server: TestServer
 
 beforeEach(() => {
-  server = new FakeServer()
+  server = new TestServer()
   setImageStore(server.workspace())
 })
 
