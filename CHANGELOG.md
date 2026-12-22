@@ -14,6 +14,8 @@
   "Copy N projects from this device to my account" button moves the signed-out work up.
 
 ### Changed
+- The solver factors the normal equations with one dense Cholesky (`analytical/damped-cholesky.ts`).
+  The sparse matrix, conjugate gradient and solver-switch code is gone.
 - No sign-in wall: signed out, the whole app works on projects stored in this browser
   (`services/storage/local-client.ts`, an in-browser docstore behind the same workspace).
 - The email/password form is gone; Google is the only sign-in.

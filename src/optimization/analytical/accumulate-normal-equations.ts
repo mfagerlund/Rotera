@@ -9,15 +9,14 @@
  * vs O(M × N²) for dense Jacobian approach.
  */
 
-import { SparseMatrix, Triplet } from '../sparse/SparseMatrix';
 import { AnalyticalResidualProvider } from './types';
 
 /**
  * Result of accumulating normal equations from all providers.
  */
 export interface NormalEquations {
-  /** J^T J as sparse matrix (N×N where N = numVariables) */
-  JtJ: SparseMatrix;
+  /** Lower triangle of J^T J, row-major N×N (N = numVariables); the upper triangle stays zero */
+  JtJ: Float64Array;
 
   /** -J^T r: negative gradient of cost function (descent direction) */
   negJtr: Float64Array;
@@ -34,7 +33,7 @@ export interface NormalEquations {
  * Never materializes the full Jacobian.
  *
  * For each provider with residual r and gradient g (length k):
- * - Contributes g[i] * g[j] to JtJ[vi, vj] for all i,j in variableIndices
+ * - Contributes g[i] * g[j] to JtJ[vi, vj] for all i,j in variableIndices with vj <= vi
  * - Contributes g[i] * r to Jtr[vi] for all i in variableIndices
  *
  * @param variables Current variable values
@@ -49,7 +48,7 @@ export function accumulateNormalEquations(
 ): NormalEquations {
   const m = providers.length;
 
-  const triplets: Triplet[] = [];
+  const JtJ = new Float64Array(numVariables * numVariables);
   const negJtr = new Float64Array(numVariables);
   const residuals = new Float64Array(m);
   let cost = 0;
@@ -63,28 +62,22 @@ export function accumulateNormalEquations(
     residuals[p] = r;
     cost += r * r;
 
-    // Accumulate into J^T J (symmetric, so store both (i,j) and (j,i))
     for (let i = 0; i < idx.length; i++) {
       const vi = idx[i];
       if (vi < 0) continue; // Locked variable
+      const gi = grad[i];
 
-      for (let j = i; j < idx.length; j++) {
+      // Each pair once, except a variable listed twice, whose cross terms both land on the diagonal
+      for (let j = 0; j < idx.length; j++) {
         const vj = idx[j];
-        if (vj < 0) continue; // Locked variable
-
-        const contrib = grad[i] * grad[j];
-        triplets.push({ row: vi, col: vj, value: contrib });
-        if (vi !== vj) {
-          triplets.push({ row: vj, col: vi, value: contrib }); // Symmetric
-        }
+        if (vj < 0 || vj > vi) continue;
+        JtJ[vi * numVariables + vj] += gi * grad[j];
       }
 
       // Accumulate into -J^T r (negative for descent direction)
-      negJtr[vi] -= grad[i] * r;
+      negJtr[vi] -= gi * r;
     }
   }
-
-  const JtJ = SparseMatrix.fromTriplets(numVariables, numVariables, triplets);
 
   return { JtJ, negJtr, cost, residuals };
 }

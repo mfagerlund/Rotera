@@ -7,7 +7,7 @@
  * This system orchestrates entity-driven optimization:
  * - VariableLayoutBuilder collects entities and builds variable indices
  * - Analytical providers compute residuals and gradients directly
- * - Solver uses sparse conjugate gradient for efficiency
+ * - Normal equations are solved by dense Cholesky
  */
 
 import { transparentLM } from '../autodiff-dense-lm';
@@ -241,7 +241,7 @@ export class ConstraintSystem {
         };
       }
 
-      // Solve using Levenberg-Marquardt with analytical gradients and sparse CG
+      // Solve using Levenberg-Marquardt with analytical gradients
       // Use gradientTolerance for early stopping when progress stalls.
       // This helps with weakly-constrained points (e.g., single-view coplanar)
       // where the cost decreases very slowly but the solution is already good.
@@ -259,16 +259,13 @@ export class ConstraintSystem {
         console.log(`[ConstraintSystem] Built ${providers.length} analytical providers, ${numVariables} variables`);
       }
 
-      const result = transparentLM(layout.initialValues, null, {
+      const result = transparentLM(layout.initialValues, {
         costTolerance: this.tolerance,
         gradientTolerance: this.tolerance * 10, // Stop when gradient is small
         maxIterations: this.maxIterations,
         initialDamping: this.damping,
-        adaptiveDamping: true,
         verbose: this.verbose,
-        useSparseLinearSolve: true,  // Always use sparse CG
         analyticalProviders: providers,
-        useAnalyticalSolve: true,    // Always use analytical gradients
         // Pass quaternion indices for explicit renormalization after each step.
         // This prevents numerical drift from causing quaternion magnitude to diverge
         // from 1.0, which can lead to convergence to reflected local minima.

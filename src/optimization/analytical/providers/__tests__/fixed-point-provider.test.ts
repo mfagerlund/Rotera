@@ -125,10 +125,7 @@ describe('Fixed Point Providers', () => {
       expect(result.residuals[2]).toBe(4);
 
       // J^T J is identity (each residual depends on one variable with gradient 1)
-      expect(result.JtJ.get(0, 0)).toBe(1);
-      expect(result.JtJ.get(1, 1)).toBe(1);
-      expect(result.JtJ.get(2, 2)).toBe(1);
-      expect(result.JtJ.get(0, 1)).toBe(0);
+      expect(Array.from(result.JtJ)).toEqual([1, 0, 0, 0, 1, 0, 0, 0, 1]);
 
       // -J^T r = [-4, -4, -4] (descent direction)
       expect(result.negJtr[0]).toBe(-4);

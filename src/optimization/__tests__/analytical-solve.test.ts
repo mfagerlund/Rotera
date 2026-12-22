@@ -25,7 +25,7 @@ describe('Analytical Solve', () => {
         computeGradient: (v) => new Float64Array([scale / (1 + v[0] * v[0])]),
       };
 
-      const result = transparentLM(new Float64Array([1000]), null, {
+      const result = transparentLM(new Float64Array([1000]), {
         analyticalProviders: [flatTail],
         initialDamping: 1e-10,
       });
@@ -51,7 +51,7 @@ describe('Analytical Solve', () => {
 
       const { providers, layout } = system.buildAnalyticalProviders();
 
-      const result = transparentLM(layout.initialValues, null, {
+      const result = transparentLM(layout.initialValues, {
         analyticalProviders: providers,
         maxIterations: 100,
         verbose: false,
@@ -88,7 +88,7 @@ describe('Analytical Solve', () => {
 
       const { providers, layout } = system.buildAnalyticalProviders();
 
-      const result = transparentLM(layout.initialValues, null, {
+      const result = transparentLM(layout.initialValues, {
         analyticalProviders: providers,
         maxIterations: 100,
       });
@@ -127,7 +127,7 @@ describe('Analytical Solve', () => {
 
       const { providers, layout } = system.buildAnalyticalProviders();
 
-      const result = transparentLM(layout.initialValues, null, {
+      const result = transparentLM(layout.initialValues, {
         analyticalProviders: providers,
         maxIterations: 100,
       });
@@ -176,7 +176,7 @@ describe('Analytical Solve', () => {
 
       const { providers, layout } = system.buildAnalyticalProviders();
 
-      const result = transparentLM(layout.initialValues, null, {
+      const result = transparentLM(layout.initialValues, {
         analyticalProviders: providers,
         maxIterations: 100,
       });
@@ -195,41 +195,10 @@ describe('Analytical Solve', () => {
   describe('error handling', () => {
     it('throws when no providers given', () => {
       expect(() => {
-        transparentLM(new Float64Array([1, 2]), null, {
+        transparentLM(new Float64Array([1, 2]), {
           analyticalProviders: [],
         });
       }).toThrow('analyticalProviders is required and must not be empty');
-    });
-  });
-
-  describe('sparse solve with analytical', () => {
-    it('solves with sparse CG and analytical providers', () => {
-      const pointA = WorldPoint.create('A', { lockedXyz: [0, 0, 0] });
-      const pointB = WorldPoint.create('B', {
-        lockedXyz: [null, null, null],
-        optimizedXyz: [1.5, 0.5, 0.2],
-      });
-
-      const constraint = DistanceConstraint.create('dist', pointA, pointB, 2.0);
-
-      const system = new ConstraintSystem();
-      system.addPoint(pointA);
-      system.addPoint(pointB);
-      system.addConstraint(constraint);
-
-      const { providers, layout } = system.buildAnalyticalProviders();
-
-      const result = transparentLM(layout.initialValues, null, {
-        analyticalProviders: providers,
-        useSparseLinearSolve: true, // Use sparse CG
-        maxIterations: 100,
-        costTolerance: 1e-10,
-        paramTolerance: 1e-10,
-        gradientTolerance: 1e-10,
-      });
-
-      expect(result.success).toBe(true);
-      expect(result.finalCost).toBeLessThan(1e-8);
     });
   });
 });
