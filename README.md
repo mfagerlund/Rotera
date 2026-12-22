@@ -10,6 +10,7 @@ Rotera is a sparse Structure-from-Motion tool that lets you reconstruct 3D geome
 
 - **Multi-camera solving** - Link multiple photos together through shared world points
 - **Constraint-based reconstruction** - Use distances, angles, axis alignments, and coplanarity constraints
+- **Crop warning** - Tells you when a photo looks cropped, since the uncropped original is easier to solve
 - **No installation required** - Runs entirely in your browser
 - **Blender integration** - Import cameras, geometry, and background images for camera mapping/projection
 - **Export formats** - Download `.rotera` project files for Blender, or raw geometry data
