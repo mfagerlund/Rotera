@@ -20,7 +20,7 @@ function createProjectionFunction(rotationMatrix: RotationMatrix, intrinsics: Pl
       return null
     }
 
-    return { u, v }
+    return { u, v, ahead: cam[2] > 0 }
   }
 }
 
@@ -49,7 +49,7 @@ export function renderCameraVanishingGeometry(params: RenderParams): void {
     z: [0, 0, 1]
   }
 
-  const cameraVps: Partial<Record<'x' | 'y' | 'z', { u: number; v: number }>> = {}
+  const cameraVps: Partial<Record<'x' | 'y' | 'z', { u: number; v: number; ahead: boolean }>> = {}
 
   const axes: Array<'x' | 'y' | 'z'> = ['x', 'y', 'z']
   axes.forEach(axis => {
@@ -107,13 +107,14 @@ export function renderCameraVanishingGeometry(params: RenderParams): void {
     ctx.stroke()
   }
 
-  const drawDirectionArrow = (vpX: number, vpY: number, color: string, axisLabel: string) => {
+  const drawDirectionArrow = (vpX: number, vpY: number, ahead: boolean, color: string, axisLabel: string) => {
     const ppX = cx * scale + offset.x
     const ppY = cy * scale + offset.y
 
-    // Direction from PP toward VP (this is the positive axis direction)
-    const dx = vpX - ppX
-    const dy = vpY - ppY
+    // The positive axis runs toward its VP when that lies ahead of the camera, away from it when behind
+    const sign = ahead ? 1 : -1
+    const dx = sign * (vpX - ppX)
+    const dy = sign * (vpY - ppY)
     const len = Math.sqrt(dx * dx + dy * dy)
 
     if (len < 50) return
@@ -121,7 +122,7 @@ export function renderCameraVanishingGeometry(params: RenderParams): void {
     const nx = dx / len
     const ny = dy / len
 
-    // Draw a large arrow starting from near the PP, pointing toward the VP
+    // Draw a large arrow starting from near the PP, pointing along the positive axis
     // Position it offset from center so arrows don't overlap
     const arrowLen = 80
     const startDist = 60
@@ -192,12 +193,12 @@ export function renderCameraVanishingGeometry(params: RenderParams): void {
     }
   })
 
-  // Draw large direction arrows from center toward each VP
+  // Draw large direction arrows from center along each positive axis
   axes.forEach(axis => {
     const vp = cameraVps[axis]
     if (vp) {
       const { x, y } = toCanvas(vp)
-      drawDirectionArrow(x, y, AXIS_COLORS[axis], axis.toUpperCase())
+      drawDirectionArrow(x, y, vp.ahead, AXIS_COLORS[axis], axis.toUpperCase())
     }
   })
 

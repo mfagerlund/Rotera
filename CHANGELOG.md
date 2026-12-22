@@ -77,6 +77,8 @@
   coplanar, collinear, fixed-point); several were wrong.
 
 ### Fixed
+- The +X, +Y and +Z arrows in the image view point along the positive axis also when its vanishing point lies
+  behind the camera. They used to point the opposite way there.
 - Deleting a line, point, image or constraint removes every reference to it. A line deleted with a
   parallel or perpendicular constraint used to make every later save fail; an image point deleted from
   the panel stayed on its image and world point.
