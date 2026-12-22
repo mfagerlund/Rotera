@@ -163,6 +163,14 @@ describe('.rotera files', () => {
     expect(await exportRoteraText(imported)).toBe(text)
   })
 
+  it('refuses an old format before it uploads any image', async () => {
+    const upload = jest.fn()
+    setImageStore({ putBlob: upload, getBlob: jest.fn() })
+    const text = JSON.stringify({ formatVersion: 1, viewpoints: [{ url: 'data:image/png;base64,AAAA' }] })
+    await expect(importRoteraText(text)).rejects.toThrow('convert-to-format-2.ts')
+    expect(upload).not.toHaveBeenCalled()
+  })
+
   it('exports without images when asked, and imports that as an empty hash', async () => {
     const text = await exportRoteraText(await projectWithImage(), false)
     const imported = await importRoteraText(text)

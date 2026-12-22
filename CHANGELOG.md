@@ -28,19 +28,31 @@
   or returns a non-unit quaternion (`optimize-project/invariants.ts`).
 - Candidate testing probes every sign sibling (inference branch, alignment) of a start before it
   accepts a good-enough result, so the sign is chosen on full cost instead of by queue order.
-- Five calibration fixtures (Full Solve, Fixture With 2-1 Image 2, Fixture With 2 Image 2,
-  No Vanisining Lines .json/.rotera) were converted once by `scripts/convert-left-handed-fixtures.ts`:
-  they locked up as Y = -10, a left-handed frame that only the old mirrored camera could fit
-  (by silently breaking the Z lock). World Y is mirrored in locks, inferred and optimized points
-  and stored poses.
+- Project format 2: a stored solution belongs to the right-handed camera. The app opens format 2 only
+  and says so for older files. `npx tsx scripts/convert-to-format-2.ts [--dry-run] <file or folder>`
+  rewrites older projects in place; for a project in the account, `docstore cat <path>` it to a file,
+  convert, and `docstore put <path> --file <file>`. The script rewrites stored poses and optimized
+  points; coordinate locks change only when signed locks on all three axes form a left-handed frame.
+  The examples and test fixtures are converted.
 
 ### Removed
+- The load-time migration of old line directions (`entities/migrations`), now part of the converter.
+- Unused functions of `store/project-store.ts` and leftover debug files in the root.
 - Handedness patches: `isZReflected`, `checkHandedness`, `applyAxisFlips`, the post-solve handedness
   phase, `forceRightHanded`, `rightHandedBonus`, the sign-preservation provider, the WorldView LH/RH badge.
 - Thirteen unused generated gradient files (quat-rotate, world-to-camera, perspective, distortion,
   coplanar, collinear, fixed-point); several were wrong.
 
 ### Fixed
+- Deleting a line, point, image or constraint removes every reference to it. A line deleted with a
+  parallel or perpendicular constraint used to make every later save fail; an image point deleted from
+  the panel stayed on its image and world point.
+- Copying device projects to the account deletes the device copy only once the server has the project.
+- Closing or hiding the tab saves pending edits, and a failed save is tried again.
+- Signed-out project cards show their own counts instead of sharing one cache entry.
+- Blender export and the Blender add-on use one mapping: the lens-shift sign and the focal length of
+  portrait images were wrong. `scripts/check-blender.ts` checks both in headless Blender.
+- Projects solved before the right-handed camera no longer open mirrored (format 2).
 - Saving offline, or through a failed request, no longer opens a conflict between two of your own
   saves, and an older queued save can no longer come back over a newer one (docstore e3f02c7).
 - Signing out sends what is waiting first. If something cannot be sent it asks before losing it;
@@ -61,6 +73,8 @@
   then with it free; freed from the start it could run far outside the image and stay there.
 
 ### Tests
+- `format-2.test.ts`: every shipped example opens with its solution on its image points, and the
+  converter handles each kind of old solution.
 - `right-handed-box.test.ts`: a synthetic +Y-up box, two cameras, exact image points and VLs,
   solved with O/X/Y/Z, O/X/Z and O/X/Y locked and with the camera order reversed; +Y up, every
   signed lock held, focal within 1 %, reprojection under 0.5 px. Plus a pixel -> ray -> pixel
