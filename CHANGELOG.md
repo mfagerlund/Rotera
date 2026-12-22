@@ -17,7 +17,7 @@
 - No sign-in wall: signed out, the whole app works on projects stored in this browser
   (`services/storage/local-client.ts`, an in-browser docstore behind the same workspace).
 - The email/password form is gone; Google is the only sign-in.
-- `src/docstore` pinned to 5327bba (app mode: `new DocstoreClient({ url, app: "rotera" })`, no
+- `src/docstore` pinned to e3f02c7 (app mode: `new DocstoreClient({ url, app: "rotera" })`, no
   fixed project slug).
 - The camera model is right-handed, OpenCV style (x right, y down, z forward): `v = cy + fy·Y/Z`.
   One projection (`projectPointToPixel`) and one inverse (`pixelToCameraRay`) in
@@ -41,6 +41,11 @@
   coplanar, collinear, fixed-point); several were wrong.
 
 ### Fixed
+- Saving offline, or through a failed request, no longer opens a conflict between two of your own
+  saves, and an older queued save can no longer come back over a newer one (docstore e3f02c7).
+- Signing out sends what is waiting first. If something cannot be sent it asks before losing it;
+  it used to be dropped silently.
+- The save status leaves "Offline, N pending" once the queued save has been sent.
 - Collinear, coincident-point and angle gradients: the generator had dropped parentheses
   (`-(a - b)` emitted as `-a - b`), so Lines with coincident points had a wrong Jacobian and
   converged slowly or stalled. `gradient-verification.test.ts` now checks every gradient the

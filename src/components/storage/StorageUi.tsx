@@ -8,6 +8,8 @@ import {
   countDeviceProjects, signedIn, signInWithGoogle, signOut, uploadDeviceProjects, useStore, workspace,
 } from '../../services/storage/workspace'
 import type { SaveState } from '../../hooks/useProjectDocument'
+import { useConfirm } from '../ConfirmDialog'
+import { saveStatusText, unsentWarning } from './status-text'
 import '../../styles/storage.css'
 
 /**
@@ -18,6 +20,7 @@ export const AccountControl: React.FC = () => {
   const status = useStore(workspace.status)
   const [busy, setBusy] = useState(false)
   const [deviceCount, setDeviceCount] = useState(0)
+  const { confirm, dialog } = useConfirm()
 
   useEffect(() => {
     if (signedIn) countDeviceProjects().then(setDeviceCount, () => setDeviceCount(0))
@@ -35,6 +38,20 @@ export const AccountControl: React.FC = () => {
       await uploadDeviceProjects()
       setDeviceCount(await countDeviceProjects())
       await workspace.refresh()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const leave = async () => {
+    setBusy(true)
+    try {
+      const result = await signOut()
+      if (result.ok) return
+      const lose = await confirm(unsentWarning(result.writes.length, result.blobs.length), {
+        showMessage: true, confirmLabel: 'Sign out and lose them', cancelLabel: 'Stay signed in',
+      })
+      if (lose) await signOut({ discard: true })
     } finally {
       setBusy(false)
     }
@@ -60,21 +77,16 @@ export const AccountControl: React.FC = () => {
         </button>
       )}
       <span className="storage-account__email" title="Signed in">{status.user?.email}</span>
-      <button className="btn-secondary" onClick={() => void signOut()}>Sign out</button>
+      <button className="btn-secondary" disabled={busy} onClick={() => void leave()}>Sign out</button>
+      {dialog}
     </div>
   )
 }
 
-/** "saving... / saved / offline, N pending", from the editor's save state and the sync engine. */
+/** Where the open project's saves stand, from the editor's save state and the sync engine. */
 export const SaveStatus: React.FC<{ state: SaveState; error: string | null }> = ({ state, error }) => {
   const status = useStore(workspace.status)
-  let text: string
-  let tone = 'ok'
-  if (state === 'conflict') { text = 'Conflict'; tone = 'bad' }
-  else if (state === 'error') { text = 'Save failed'; tone = 'bad' }
-  else if (status.state === 'offline' || state === 'queued') { text = `Offline, ${status.pending} pending`; tone = 'warn' }
-  else if (state === 'saving' || state === 'unsaved' || status.state === 'syncing') text = 'Saving...'
-  else text = 'Saved'
+  const { text, tone } = saveStatusText(state, status)
   return (
     <span className={`storage-save-status storage-save-status--${tone}`} title={error ?? undefined} data-testid="save-status">
       {text}
