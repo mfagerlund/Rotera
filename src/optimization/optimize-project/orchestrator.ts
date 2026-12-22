@@ -384,28 +384,32 @@ export async function optimizeProject(
     log(`[Lock] ${camerasInitializedViaVP.size} VP camera(s) pose-locked for final solve`);
   }
 
-  const system = new ConstraintSystem({
-    tolerance,
-    maxIterations,
-    damping,
-    verbose,
-    optimizeCameraIntrinsics: shouldOptimizeIntrinsics,
-    regularizationWeight: hasSingleAxisConstraint ? 0.1 : 0,
-  });
-
-  project.worldPoints.forEach(p => system.addPoint(p as WorldPoint));
-  project.lines.forEach(l => system.addLine(l));
-  // Only add enabled viewpoints to the solver
-  viewpointArray.forEach(v => system.addCamera(v));
-  // Only add image points from enabled viewpoints
-  project.imagePoints.forEach(ip => {
-    const ipConcrete = ip as ImagePoint;
-    const vp = ipConcrete.viewpoint as Viewpoint;
-    if (vp.enabledInSolve && !excludedCameras.has(vp)) {
-      system.addImagePoint(ipConcrete);
-    }
-  });
-  project.constraints.forEach(c => system.addConstraint(c));
+  const buildSystem = (
+    optimizeCameraIntrinsics: (camera: IOptimizableCamera) => boolean,
+    regularizationWeight: number
+  ): ConstraintSystem => {
+    const system = new ConstraintSystem({
+      tolerance,
+      maxIterations,
+      damping,
+      verbose,
+      optimizeCameraIntrinsics,
+      regularizationWeight,
+    });
+    project.worldPoints.forEach(p => system.addPoint(p as WorldPoint));
+    project.lines.forEach(l => system.addLine(l));
+    // Only enabled viewpoints and their image points take part
+    viewpointArray.forEach(v => system.addCamera(v));
+    project.imagePoints.forEach(ip => {
+      const ipConcrete = ip as ImagePoint;
+      if ((ipConcrete.viewpoint as Viewpoint).enabledInSolve) {
+        system.addImagePoint(ipConcrete);
+      }
+    });
+    project.constraints.forEach(c => system.addConstraint(c));
+    return system;
+  };
+  const system = buildSystem(shouldOptimizeIntrinsics, hasSingleAxisConstraint ? 0.1 : 0);
 
   // A free principal point trades off against rotation and focal length. Freed from a rough start it
   // can run far outside the image and stay there, so it is first held at the image center.
@@ -415,6 +419,13 @@ export async function optimizeProject(
   }
 
   let result: SolverResult = system.solve();
+
+  // The solve above holds the intrinsics of cameras whose start is too rough to free them (vanishing
+  // lines, single axis). From its solution they are safe to free, and so is the regularization to drop.
+  if (!options._isProbe && optimizeCameraIntrinsics === 'auto' && viewpointArray.some(v => !shouldOptimizeIntrinsics(v))) {
+    result = buildSystem(() => true, 0).solve();
+    log(`[Solve] Intrinsics freed: residual=${result.residual.toFixed(3)} iter=${result.iterations}`);
+  }
 
   // PHASE 7: Outlier Detection
   await yieldToUI?.('Phase 7: Detecting outliers...');

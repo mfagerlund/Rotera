@@ -345,6 +345,7 @@ function buildProbeOptions(
     _perturbCameras: candidate.perturbCameras,
     _initStrategy: candidate.initStrategy,
     _attempt: 1,
+    _isProbe: true,
   };
 }
 

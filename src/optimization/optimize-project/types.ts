@@ -62,6 +62,8 @@ export interface OptimizeProjectOptions extends Omit<SolverOptions, 'optimizeCam
   _perturbCameras?: number;
   /** @internal Skip candidate testing (used during recursive calls) */
   _skipCandidateTesting?: boolean;
+  /** @internal Set on candidate probes, which are only compared; the winner is solved again in full */
+  _isProbe?: boolean;
   /** @internal Force specific alignment sign (used during candidate testing) */
   _alignmentSign?: 'positive' | 'negative';
   /** @internal Initialization strategy (from candidate testing) */

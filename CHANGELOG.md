@@ -16,6 +16,8 @@
 ### Changed
 - The solver factors the normal equations with one dense Cholesky (`analytical/damped-cholesky.ts`).
   The sparse matrix, conjugate gradient and solver-switch code is gone.
+- The final solve ends by freeing the intrinsics of cameras that were held (vanishing lines, single
+  axis) and dropping the single-axis regularization. Candidate probes skip this step.
 - No sign-in wall: signed out, the whole app works on projects stored in this browser
   (`services/storage/local-client.ts`, an in-browser docstore behind the same workspace).
 - The email/password form is gone; Google is the only sign-in.
