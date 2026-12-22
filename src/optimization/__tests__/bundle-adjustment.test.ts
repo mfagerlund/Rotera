@@ -1,21 +1,16 @@
 /**
- * Tests for projection constraints and bundle adjustment.
- *
- * ProjectionConstraint is the fundamental constraint in photogrammetry that:
- * - Projects a 3D world point through a camera to predict a pixel location
- * - Compares predicted pixel to observed pixel
- * - Residual should be [0, 0] when camera pose and point position are correct
+ * Bundle adjustment on image points: each one compares the projection of its world point
+ * with the observed pixel, a residual of [0, 0] when the camera pose and the point are correct.
  */
 
 import { describe, it, expect } from '@jest/globals';
 import { WorldPoint } from '../../entities/world-point/WorldPoint';
 import { Viewpoint } from '../../entities/viewpoint/Viewpoint';
-import { ProjectionConstraint } from '../../entities/constraints/projection-constraint';
 import { Project } from '../../entities/project';
 import { ImagePoint } from '../../entities/imagePoint';
 import { optimizeProject } from '../optimize-project';
 
-describe('ProjectionConstraint - Camera Bundle Adjustment', () => {
+describe('Image points - Camera Bundle Adjustment', () => {
 
   describe('Simple Projection', () => {
     it('should optimize camera pose to match multiple observed pixels', async () => {

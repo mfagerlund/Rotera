@@ -34,11 +34,7 @@ const CONSTRAINT_DISPLAY_NAMES: Record<string, string> = {
   'equal_distances': 'Equal Dist',
   'equal-distances': 'Equal Distances',
   'equal_angles': 'Equal Angles',
-  'equal-angles': 'Equal Angles',
-
-  // Projection constraint
-  'projection': 'Projection Constraint',
-  'projection_point_camera': 'Projection Constraint'
+  'equal-angles': 'Equal Angles'
 }
 
 /**

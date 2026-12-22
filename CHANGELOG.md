@@ -83,6 +83,8 @@
   The examples and test fixtures are converted.
 
 ### Removed
+- `ProjectionConstraint`: the solver never used it, the app never created one, and image points do its job.
+  No example, fixture or stored project contains one.
 - The load-time migration of old line directions (`entities/migrations`), now part of the converter.
 - Unused functions of `store/project-store.ts` and leftover debug files in the root.
 - Handedness patches: `isZReflected`, `checkHandedness`, `applyAxisFlips`, the post-solve handedness

@@ -75,14 +75,6 @@ export interface EqualAnglesConstraintDto extends BaseConstraintDto {
   tolerance: number
 }
 
-export interface ProjectionConstraintDto extends BaseConstraintDto {
-  type: 'projection'
-  pointId: string
-  imagePointId: string
-  viewpointId: string
-  tolerance: number
-}
-
 export type ConstraintDto =
   | DistanceConstraintDto
   | AngleConstraintDto
@@ -93,4 +85,3 @@ export type ConstraintDto =
   | CoplanarPointsConstraintDto
   | EqualDistancesConstraintDto
   | EqualAnglesConstraintDto
-  | ProjectionConstraintDto
