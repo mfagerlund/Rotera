@@ -56,3 +56,5 @@ export {
 export { createEqualDistancesProviders } from './equal-distances-provider';
 
 export { createEqualAnglesProviders } from './equal-angles-provider';
+
+export { createParallelLinesProviders, createPerpendicularLinesProvider } from './line-relationship-provider';

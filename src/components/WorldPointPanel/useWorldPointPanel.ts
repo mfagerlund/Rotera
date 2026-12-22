@@ -2,18 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import type { WorldPoint } from '../../entities/world-point'
 import type { Viewpoint } from '../../entities/viewpoint'
 import type { Constraint } from '../../entities/constraints/base-constraint'
-import {
-  isDistanceConstraint,
-  isAngleConstraint,
-  isCollinearPointsConstraint,
-  isCoplanarPointsConstraint,
-  isParallelLinesConstraint,
-  isPerpendicularLinesConstraint,
-  isFixedPointConstraint,
-  isEqualDistancesConstraint,
-  isEqualAnglesConstraint,
-  isProjectionConstraint
-} from '../../entities/constraints'
+import { getConstraintPoints } from '../../entities/constraints'
 
 interface UseWorldPointPanelProps {
   worldPoints: Set<WorldPoint>
@@ -83,48 +72,6 @@ export function useWorldPointPanel({
   // Helper: Check if world point is in current image
   const isWorldPointInImage = (worldPoint: WorldPoint, viewpoint: Viewpoint): boolean => {
     return Array.from(viewpoint.imagePoints).some(ip => ip.worldPoint === worldPoint)
-  }
-
-  // Helper: Get all points from a constraint
-  const getConstraintPoints = (constraint: Constraint): WorldPoint[] => {
-    if (isDistanceConstraint(constraint)) {
-      return [constraint.pointA, constraint.pointB]
-    } else if (isAngleConstraint(constraint)) {
-      return [constraint.pointA, constraint.vertex, constraint.pointC]
-    } else if (isCollinearPointsConstraint(constraint) || isCoplanarPointsConstraint(constraint)) {
-      return constraint.points || []
-    } else if (isParallelLinesConstraint(constraint) || isPerpendicularLinesConstraint(constraint)) {
-      const points: WorldPoint[] = []
-      if (constraint.lineA) {
-        points.push(constraint.lineA.pointA, constraint.lineA.pointB)
-      }
-      if (constraint.lineB) {
-        points.push(constraint.lineB.pointA, constraint.lineB.pointB)
-      }
-      return points
-    } else if (isFixedPointConstraint(constraint)) {
-      return [constraint.point]
-    } else if (isEqualDistancesConstraint(constraint)) {
-      const points: WorldPoint[] = []
-      if (constraint.distancePairs) {
-        constraint.distancePairs.forEach((pair: [WorldPoint, WorldPoint]) => {
-          points.push(pair[0], pair[1])
-        })
-      }
-      return points
-    } else if (isEqualAnglesConstraint(constraint)) {
-      const points: WorldPoint[] = []
-      if (constraint.angleTriplets) {
-        constraint.angleTriplets.forEach((triplet: [WorldPoint, WorldPoint, WorldPoint]) => {
-          points.push(triplet[0], triplet[1], triplet[2])
-        })
-      }
-      return points
-    } else if (isProjectionConstraint(constraint)) {
-      return [constraint.worldPoint]
-    }
-
-    return []
   }
 
   // Find constraints involving a world point
@@ -216,7 +163,6 @@ export function useWorldPointPanel({
     latestMissingWP,
     getImagePointCount,
     isWorldPointInImage,
-    getConstraintPoints,
     getConstraintsForWorldPoint,
     hasBrokenConstraints,
     isWorldPointMissingFromImage,

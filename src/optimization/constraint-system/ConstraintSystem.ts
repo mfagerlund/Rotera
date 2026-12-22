@@ -44,6 +44,8 @@ import {
   createFocalLengthRegularizationProviders,
   createEqualDistancesProviders,
   createEqualAnglesProviders,
+  createParallelLinesProviders,
+  createPerpendicularLinesProvider,
   type CameraIntrinsics,
   type CameraIntrinsicsIndices,
 } from '../analytical/providers';
@@ -58,6 +60,8 @@ import { FixedPointConstraint } from '../../entities/constraints/fixed-point-con
 import { EqualDistancesConstraint } from '../../entities/constraints/equal-distances-constraint';
 import { EqualAnglesConstraint } from '../../entities/constraints/equal-angles-constraint';
 import { CollinearPointsConstraint } from '../../entities/constraints/collinear-points-constraint';
+import { ParallelLinesConstraint } from '../../entities/constraints/parallel-lines-constraint';
+import { PerpendicularLinesConstraint } from '../../entities/constraints/perpendicular-lines-constraint';
 
 export class ConstraintSystem {
   private tolerance: number;
@@ -731,9 +735,22 @@ export class ConstraintSystem {
             }
           }
         }
+      } else if (constraint instanceof ParallelLinesConstraint || constraint instanceof PerpendicularLinesConstraint) {
+        const { lineA, lineB } = constraint;
+        const endpoints = [
+          getPointInfo(lineA.pointA),
+          getPointInfo(lineA.pointB),
+          getPointInfo(lineB.pointA),
+          getPointInfo(lineB.pointB),
+        ] as const;
+
+        const lineProviders = constraint instanceof ParallelLinesConstraint
+          ? createParallelLinesProviders(endpoints, GEOMETRIC_SCALE)
+          : [createPerpendicularLinesProvider(endpoints, GEOMETRIC_SCALE)];
+        for (const p of lineProviders) {
+          providers.push(addOwner(p, constraint, constraintResidualIndex++));
+        }
       }
-      // Note: Other constraint types (ParallelLines, PerpendicularLines, etc.)
-      // can be added here as needed
     }
 
     // 7. Add regularization providers (if enabled)

@@ -7,11 +7,6 @@ import { Project } from '../entities/project';
 import { WorldPoint } from '../entities/world-point';
 import type { ValidationResult } from './initialization-types';
 
-// Type guard to check if constraint has points field
-export function hasPointsField(c: unknown): c is { points: WorldPoint[] } {
-  return typeof c === 'object' && c !== null && 'points' in c && Array.isArray((c as { points: unknown }).points);
-}
-
 /**
  * Validate that the project has the minimum requirements for optimization.
  *

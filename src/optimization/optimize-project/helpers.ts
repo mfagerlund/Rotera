@@ -16,7 +16,7 @@ import type { IOptimizableCamera } from '../IOptimizable';
 import { log, logProgress } from '../optimization-logger';
 import type { OutlierInfo } from '../outlier-detection';
 import { worldPointSavedInferredXyz } from '../state-reset';
-import { hasPointsField } from '../validation';
+import { getConstraintPoints } from '../../entities/constraints';
 import { canInitializeWithVanishingPoints } from '../vanishing-points';
 import { applyScaleFromAxisLines, translateToAnchorPoint } from '../initialization-phases';
 
@@ -75,25 +75,6 @@ export function restoreSolverState(snapshot: SolverStateSnapshot): void {
     vp.rotation = [...state.rotation] as [number, number, number, number];
     vp.focalLength = state.focalLength;
   }
-}
-
-/**
- * Get all WorldPoints referenced by a constraint.
- * Handles both `points` array (coplanar, collinear) and individual point properties (distance, angle).
- */
-function getConstraintPoints(constraint: Constraint): WorldPoint[] {
-  // Check for points array (coplanar, collinear)
-  if (hasPointsField(constraint)) {
-    return constraint.points;
-  }
-  // Check for individual point properties (distance: pointA/pointB, angle: pointA/vertex/pointC)
-  const points: WorldPoint[] = [];
-  const c = constraint as unknown as Record<string, unknown>;
-  if (c.pointA && typeof c.pointA === 'object') points.push(c.pointA as WorldPoint);
-  if (c.pointB && typeof c.pointB === 'object') points.push(c.pointB as WorldPoint);
-  if (c.pointC && typeof c.pointC === 'object') points.push(c.pointC as WorldPoint);
-  if (c.vertex && typeof c.vertex === 'object') points.push(c.vertex as WorldPoint);
-  return points;
 }
 
 /**
@@ -268,9 +249,7 @@ export function runLatePnPInitialization(
 
     // Only add constraints whose points are all in prelimPoints
     for (const c of project.constraints) {
-      const constraintPoints = getConstraintPoints(c as Constraint);
-      const allPointsInPrelim = constraintPoints.length === 0 || constraintPoints.every(p => prelimPoints.has(p));
-      if (allPointsInPrelim) {
+      if (getConstraintPoints(c).every(p => prelimPoints.has(p))) {
         prelimSystem.addConstraint(c);
       }
     }
@@ -384,8 +363,7 @@ export function runStage1Optimization(
   });
 
   project.constraints.forEach(c => {
-    const constraintPoints = getConstraintPoints(c as Constraint);
-    if (constraintPoints.length === 0 || constraintPoints.every(p => multiCameraPoints.has(p))) {
+    if (getConstraintPoints(c).every(p => multiCameraPoints.has(p))) {
       stage1System.addConstraint(c);
     }
   });

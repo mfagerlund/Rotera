@@ -8,6 +8,7 @@ import { ImagePoint } from '../../entities/imagePoint'
 import { CoplanarPointsConstraint } from '../../entities/constraints/coplanar-points-constraint'
 import { OutlierInfo, SolveQuality, formatRmsError } from '../../optimization/optimize-project'
 import { describeCropInSolve } from '../../utils/cropDetection'
+import { getConstraintDisplayName } from '../../utils/constraintDisplay'
 import { getEntityKey } from '../../utils/entityKeys'
 import { formatXyz } from '../../utils/formatters'
 
@@ -502,6 +503,33 @@ export const OptimizationResults: React.FC<OptimizationResultsProps> = observer(
                   </CollapsibleSection>
                 )
               })()}
+
+              {project.nonCoplanarConstraints.length > 0 && (
+                <CollapsibleSection
+                  title="Other Constraints"
+                  count={project.nonCoplanarConstraints.length}
+                  defaultExpanded={false}
+                >
+                  <table className="entity-table">
+                    <thead>
+                      <tr>
+                        <th>Name</th>
+                        <th>Type</th>
+                        <th>RMS</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {project.nonCoplanarConstraints.map(constraint => (
+                        <tr key={getEntityKey(constraint)}>
+                          <td>{constraint.getName()}</td>
+                          <td>{getConstraintDisplayName(constraint)}</td>
+                          <td>{formatNumber(constraint.getOptimizationInfo().rmsResidual)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </CollapsibleSection>
+              )}
             </div>
           )}
         </div>

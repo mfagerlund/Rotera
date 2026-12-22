@@ -17,47 +17,15 @@ import { fineTuneProject, FineTuneResult } from '../../optimization/fine-tune'
  * and compute a results object from them.
  */
 function loadStoredResults(project: Project): any | null {
-  // Check if any world points have lastResiduals populated
-  const worldPointsWithResiduals = Array.from(project.worldPoints.values()).filter(
-    (wp: WorldPoint) => wp.lastResiduals && wp.lastResiduals.length > 0
-  )
+  // The entities the solver writes residuals to
+  const residuals = [...project.imagePoints, ...project.lines, ...project.constraints]
+    .flatMap(entity => entity.lastResiduals)
 
-  if (worldPointsWithResiduals.length === 0) {
+  if (residuals.length === 0) {
     return null
   }
 
-  // Compute total error from all entities' residuals
-  let totalSquaredError = 0
-  let residualCount = 0
-
-  for (const wp of project.worldPoints.values()) {
-    if (wp.lastResiduals && wp.lastResiduals.length > 0) {
-      for (const r of wp.lastResiduals) {
-        totalSquaredError += r * r
-        residualCount++
-      }
-    }
-  }
-
-  for (const vp of project.viewpoints.values()) {
-    if (vp.lastResiduals && vp.lastResiduals.length > 0) {
-      for (const r of vp.lastResiduals) {
-        totalSquaredError += r * r
-        residualCount++
-      }
-    }
-  }
-
-  for (const ip of project.imagePoints.values()) {
-    if (ip.lastResiduals && ip.lastResiduals.length > 0) {
-      for (const r of ip.lastResiduals) {
-        totalSquaredError += r * r
-        residualCount++
-      }
-    }
-  }
-
-  const totalError = residualCount > 0 ? Math.sqrt(totalSquaredError) : 0
+  const totalError = Math.hypot(...residuals)
 
   // Compute RMS from stored image point residuals if not already on project
   let rmsReprojectionError = project.lastRmsReprojectionError

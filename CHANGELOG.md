@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Added
+- The solve results list the remaining constraints (distance, angle, parallel, perpendicular and so on) with the
+  RMS of each, under "Other Constraints".
 - ArUco markers are entities (`ArucoMarker`): printed number, size and four corner points by reference.
   Project format 3 stores them; `scripts/convert-project-format.ts` turns points named `Marker_<id>_TL`...
   into a marker.
@@ -89,6 +91,11 @@
   coplanar, collinear, fixed-point); several were wrong.
 
 ### Fixed
+- Parallel and perpendicular line constraints take part in the solve; they used to be ignored without a warning.
+  Residuals are 100 times the sine (parallel) or cosine (perpendicular) of the angle between the lines.
+- The first solve stages leave out fixed-point, equal-distance, equal-angle, parallel and perpendicular constraints
+  whose points are not in that stage. One such constraint used to make the whole stage fail without a message.
+- Opening the solve panel on a solved project shows the stored result again.
 - Deleting a line, point, image or constraint removes every reference to it. A line deleted with a
   parallel or perpendicular constraint used to make every later save fail; an image point deleted from
   the panel stayed on its image and world point.

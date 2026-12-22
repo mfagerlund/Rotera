@@ -85,6 +85,7 @@ side is not the same corner as the outline seen from another.
 - **Axis alignment** - Line parallel to X, Y, or Z axis
 - **Coplanarity** - Points on a shared plane
 - **Angles** - Angles between lines
+- **Parallel and perpendicular lines** - Two lines in any direction, not tied to an axis
 
 ## Example Workflow
 
