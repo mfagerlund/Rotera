@@ -1,5 +1,5 @@
 {
-  "formatVersion": 3,
+  "formatVersion": 4,
   "name": "Balcony House Full House",
   "worldPoints": [
     {
@@ -1619,5 +1619,6 @@
   "leftSidebarWidth": 180,
   "imageHeights": {},
   "lockCameraPoses": false,
-  "arucoMarkers": []
+  "arucoMarkers": [],
+  "circles": []
 }

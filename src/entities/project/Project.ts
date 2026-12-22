@@ -4,6 +4,7 @@ import type {Viewpoint} from '../viewpoint'
 import type {ImagePoint} from '../imagePoint'
 import type {Constraint} from '../constraints'
 import type {ArucoMarker} from '../aruco-marker'
+import type {Circle} from '../circle'
 import { CoplanarPointsConstraint } from '../constraints/coplanar-points-constraint'
 import {makeAutoObservable} from 'mobx'
 import { propagateCoordinateInferences, type InferenceConflict } from '../world-point/coordinate-inference'
@@ -43,6 +44,7 @@ export class Project {
     imagePoints: Set<ImagePoint>
     constraints: Set<Constraint>
     arucoMarkers: Set<ArucoMarker>
+    circles: Set<Circle>
     inferenceConflicts: InferenceConflict[] = []
 
     showPointNames: boolean
@@ -77,6 +79,7 @@ export class Project {
         imagePoints: Set<ImagePoint>,
         constraints: Set<Constraint>,
         arucoMarkers: Set<ArucoMarker>,
+        circles: Set<Circle>,
         showPointNames: boolean,
         autoSave: boolean,
         theme: Theme,
@@ -108,6 +111,7 @@ export class Project {
         this.imagePoints = imagePoints
         this.constraints = constraints
         this.arucoMarkers = arucoMarkers
+        this.circles = circles
         this.showPointNames = showPointNames
         this.autoSave = autoSave
         this.theme = theme
@@ -145,6 +149,7 @@ export class Project {
             new Set<ImagePoint>(),
             new Set<Constraint>(),
             new Set<ArucoMarker>(),
+            new Set<Circle>(),
             true,
             true,
             'dark',
@@ -177,6 +182,7 @@ export class Project {
         imagePoints: Set<ImagePoint>,
         constraints: Set<Constraint>,
         arucoMarkers: Set<ArucoMarker>,
+        circles: Set<Circle>,
         showPointNames: boolean,
         autoSave: boolean,
         theme: Theme,
@@ -209,6 +215,7 @@ export class Project {
             imagePoints,
             constraints,
             arucoMarkers,
+            circles,
             showPointNames,
             autoSave,
             theme,
@@ -245,6 +252,9 @@ export class Project {
         for (const marker of this.arucoMarkers) {
             if (marker.corners.includes(point)) this.removeArucoMarker(marker)
         }
+        for (const circle of this.circles) {
+            if (circle.center === point) this.removeCircle(circle)
+        }
     }
 
     addLine(line: Line): void {
@@ -253,6 +263,9 @@ export class Project {
 
     removeLine(line: Line): void {
         this.lines.delete(line)
+        for (const circle of this.circles) {
+            if (circle.normalAlong === line) circle.setNormalAlong(null)
+        }
     }
 
     addViewpoint(viewpoint: Viewpoint): void {
@@ -261,6 +274,9 @@ export class Project {
 
     removeViewpoint(viewpoint: Viewpoint): void {
         this.viewpoints.delete(viewpoint)
+        for (const circle of this.circles) {
+            circle.clicksIn(viewpoint).forEach(click => circle.removeClick(click))
+        }
     }
 
     addImagePoint(imagePoint: ImagePoint): void {
@@ -288,6 +304,21 @@ export class Project {
         this.arucoMarkers.delete(marker)
     }
 
+    addCircle(circle: Circle): void {
+        this.circles.add(circle)
+    }
+
+    /** Removes the circle with its clicks; the center stays. Circles that shared its radius go on sharing one. */
+    removeCircle(circle: Circle): void {
+        this.circles.delete(circle)
+        const [heir, ...others] = Array.from(this.circles).filter(other => other.sameRadiusAs === circle)
+        if (!heir) return
+        heir.setSameRadiusAs(null)
+        heir.setKnownRadius(circle.knownRadius)
+        heir.setOptimized(heir.optimizedNormal, circle.optimizedRadius)
+        others.forEach(other => other.setSameRadiusAs(heir))
+    }
+
     clear(): void {
         // Clear nested collections first (in case UI holds stale references)
         for (const viewpoint of this.viewpoints) {
@@ -311,6 +342,7 @@ export class Project {
         this.imagePoints.clear()
         this.constraints.clear()
         this.arucoMarkers.clear()
+        this.circles.clear()
         this.inferenceConflicts = []
     }
 
@@ -321,7 +353,8 @@ export class Project {
             viewpoints: this.viewpoints.size,
             imagePoints: this.imagePoints.size,
             constraints: this.constraints.size,
-            arucoMarkers: this.arucoMarkers.size
+            arucoMarkers: this.arucoMarkers.size,
+            circles: this.circles.size
         }
     }
 

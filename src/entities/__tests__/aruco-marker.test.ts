@@ -2,6 +2,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { convertToFormat3 } from '../../../scripts/format-3'
+import { convertToFormat4 } from '../../../scripts/format-4'
 import { createMarker, placeMarkerCorners, suggestMarkers } from '../../calibration/apply-marker'
 import type { MarkerCorners } from '../../calibration/detect-markers'
 import { ArucoMarker, type MarkerCornerPoints } from '../aruco-marker'
@@ -99,7 +100,7 @@ describe('convertToFormat3', () => {
   it('makes the named points of Battery Holder a marker', () => {
     const before = source()
     const { project: dto } = convertToFormat3(before)
-    const project = Serialization.deserialize(JSON.stringify(dto))
+    const project = Serialization.deserialize(JSON.stringify(convertToFormat4(dto)))
     const [marker] = project.arucoMarkers
     expect(project.arucoMarkers.size).toBe(1)
     expect(marker).toMatchObject({ name: 'Marker_1', markerId: 1, size: 5, unit: 'cm', isAnchored: true })

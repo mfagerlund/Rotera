@@ -1,5 +1,5 @@
 {
-  "formatVersion": 3,
+  "formatVersion": 4,
   "name": "Tower 2 With Roof",
   "worldPoints": [
     {
@@ -1625,5 +1625,6 @@
     "house1": 400
   },
   "lockCameraPoses": false,
-  "arucoMarkers": []
+  "arucoMarkers": [],
+  "circles": []
 }

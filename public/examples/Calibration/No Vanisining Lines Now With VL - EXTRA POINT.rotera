@@ -1,5 +1,5 @@
 {
-  "formatVersion": 3,
+  "formatVersion": 4,
   "name": "No Vanisining Lines Now With VL - EXTRA POINT",
   "worldPoints": [
     {
@@ -780,5 +780,6 @@
   "leftSidebarWidth": 180,
   "imageHeights": {},
   "lockCameraPoses": false,
-  "arucoMarkers": []
+  "arucoMarkers": [],
+  "circles": []
 }

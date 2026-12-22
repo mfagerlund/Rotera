@@ -1,5 +1,5 @@
 {
-  "formatVersion": 3,
+  "formatVersion": 4,
   "name": "Crossing",
   "worldPoints": [
     {
@@ -1080,5 +1080,6 @@
   "lockCameraPoses": false,
   "lastMedianReprojectionError": 18.323687,
   "lastRmsReprojectionError": 33.67451,
-  "arucoMarkers": []
+  "arucoMarkers": [],
+  "circles": []
 }

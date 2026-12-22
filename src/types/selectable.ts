@@ -1,6 +1,6 @@
 // Unified selection interface for co-selecting entities like points, lines, planes
 
-export type SelectableType = 'point' | 'line' | 'plane' | 'viewpoint' | 'camera' | 'image' | 'constraint' | 'vanishingLine' | 'arucoMarker'
+export type SelectableType = 'point' | 'line' | 'plane' | 'viewpoint' | 'camera' | 'image' | 'constraint' | 'vanishingLine' | 'arucoMarker' | 'circle'
 
 export interface ISelectable {
   // Core identification
@@ -209,7 +209,8 @@ export function getSelectionStats(selection: EntitySelection): Record<Selectable
     image: 0,
     constraint: 0,
     vanishingLine: 0,
-    arucoMarker: 0
+    arucoMarker: 0,
+    circle: 0
   }
 
   for (const item of selection.items) {
