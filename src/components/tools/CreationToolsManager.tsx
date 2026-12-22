@@ -21,6 +21,7 @@ import { VanishingLine } from '../../entities/vanishing-line'
 import { ConstructionPreview } from '../image-viewer/types'
 import type { ISelectable } from '../../types/selectable'
 import { getEntityKey } from '../../utils/entityKeys'
+import { getSelectionPoints, MIN_COPLANAR_POINTS } from '../../utils/selectionPoints'
 import { CoplanarPointsConstraint } from '../../entities/constraints/coplanar-points-constraint'
 import { Constraint } from '../../entities/constraints/base-constraint'
 import '../../styles/tools.css'
@@ -208,19 +209,8 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
     return selectedPoints.length >= 0 && selectedPoints.length <= 2
   }
 
-  // Collect unique points from selected lines + selected points
-  const getPlanePoints = (): WorldPoint[] => {
-    const pointSet = new Set<WorldPoint>(selectedPoints)
-    selectedLines.forEach(line => {
-      pointSet.add(line.pointA)
-      pointSet.add(line.pointB)
-    })
-    return Array.from(pointSet)
-  }
-
   const canCreatePlane = () => {
-    // Need at least 4 unique points for a coplanar constraint
-    return getPlanePoints().length >= 4
+    return getSelectionPoints(selectedPoints, selectedLines).length >= MIN_COPLANAR_POINTS
   }
 
   // Coincident action: exactly 1 line + 1 or more points selected
@@ -258,7 +248,7 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
   }
 
   const getPlaneButtonTooltip = () => {
-    const planePoints = getPlanePoints()
+    const planePoints = getSelectionPoints(selectedPoints, selectedLines)
     if (canCreatePlane()) {
       return `Create coplanar constraint with ${planePoints.length} points`
     }

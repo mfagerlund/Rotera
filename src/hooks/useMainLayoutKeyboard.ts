@@ -7,8 +7,10 @@ import type { ArucoMarker } from '../entities/aruco-marker'
 import { Viewpoint } from '../entities/viewpoint'
 import { Plane } from '../entities/plane'
 import { Constraint } from '../entities/constraint'
+import { CoplanarPointsConstraint } from '../entities/constraints/coplanar-points-constraint'
 import { ActiveTool } from './useMainLayoutState'
 import { ISelectable, SelectableType } from '../types/selectable'
+import { getSelectionPoints, MIN_COPLANAR_POINTS } from '../utils/selectionPoints'
 
 interface ConfirmOptions {
   variant?: 'danger' | 'primary'
@@ -37,6 +39,7 @@ interface UseMainLayoutKeyboardParams {
   deleteVanishingLine: (vanishingLine: VanishingLine) => void
   clearSelection: () => void
   setEditingLine: (line: LineEntity | null) => void
+  setEditingCoplanarConstraint: (constraint: CoplanarPointsConstraint | null) => void
   currentVanishingLineAxis: 'x' | 'y' | 'z'
   setCurrentVanishingLineAxis: (axis: 'x' | 'y' | 'z') => void
   currentViewpoint: Viewpoint | null
@@ -62,6 +65,7 @@ export function useMainLayoutKeyboard({
   deleteVanishingLine,
   clearSelection,
   setEditingLine,
+  setEditingCoplanarConstraint,
   currentVanishingLineAxis,
   setCurrentVanishingLineAxis,
   currentViewpoint
@@ -144,6 +148,9 @@ export function useMainLayoutKeyboard({
         return
       }
 
+      // Ctrl+C, Ctrl+P and the like belong to the browser
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+
       // Tool activation shortcuts (only if no input is focused)
       if (document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
         switch (event.key.toLowerCase()) {
@@ -166,6 +173,18 @@ export function useMainLayoutKeyboard({
             break
           case 'e':
             setActiveTool(activeTool === 'edgeCorner' ? 'select' : 'edgeCorner')
+            break
+          case 'c':
+            setActiveTool(activeTool === 'circle' ? 'select' : 'circle')
+            break
+          case 'p':
+            if (activeTool === 'plane') {
+              setActiveTool('select')
+              setEditingCoplanarConstraint(null)
+            } else if (getSelectionPoints(selectedPointEntities, selectedLineEntities).length >= MIN_COPLANAR_POINTS) {
+              setEditingCoplanarConstraint(null)
+              setActiveTool('plane')
+            }
             break
           case 'v':
             setActiveTool(activeTool === 'vanishing' ? 'select' : 'vanishing')
@@ -214,6 +233,7 @@ export function useMainLayoutKeyboard({
     cancelPlacementMode,
     setActiveTool,
     setEditingLine,
+    setEditingCoplanarConstraint,
     currentVanishingLineAxis,
     setCurrentVanishingLineAxis,
     currentViewpoint

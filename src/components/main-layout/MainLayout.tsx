@@ -647,6 +647,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     deleteVanishingLine,
     clearSelection,
     setEditingLine,
+    setEditingCoplanarConstraint,
     currentVanishingLineAxis,
     setCurrentVanishingLineAxis,
     currentViewpoint: currentViewpoint || null

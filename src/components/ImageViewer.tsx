@@ -167,25 +167,6 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
     getMousePosition: () => transform.getMousePosition(imageViewerState.currentMousePos)
   }), [transform, imageViewerState.scale, imageViewerState.currentMousePos])
 
-  useEffect(() => {
-    const canvas = canvasRef.current
-    const container = containerRef.current
-    if (!canvas || !container) return
-
-    const updateCanvasSize = () => {
-      const rect = container.getBoundingClientRect()
-      canvas.width = rect.width
-      canvas.height = rect.height
-    }
-
-    updateCanvasSize()
-
-    const resizeObserver = new ResizeObserver(updateCanvasSize)
-    resizeObserver.observe(container)
-
-    return () => resizeObserver.disconnect()
-  }, [])
-
   const placementModeActive = placementMode?.active ?? false
   const isEdgeCornerActive = !!onEdgeStroke
 

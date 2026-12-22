@@ -1,4 +1,4 @@
-import { useCallback, useEffect, RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, RefObject } from 'react'
 import { CanvasOffset, CanvasPoint, CanvasToImage, ImageCoords, ImageToCanvas } from '../types'
 import { WorldPoint } from '../../../entities/world-point'
 import { Viewpoint } from '../../../entities/viewpoint'
@@ -77,6 +77,13 @@ export function useImageTransform({
     y: v * scale + offset.y
   }), [offset.x, offset.y, scale])
 
+  // The view is fitted while its offset is still the object the last fit made; any zoom or pan replaces it
+  const fittedOffsetRef = useRef<CanvasOffset | null>(null)
+  const isFittedRef = useRef(false)
+  useLayoutEffect(() => {
+    isFittedRef.current = offset === fittedOffsetRef.current
+  }, [offset])
+
   const fitImageToCanvas = useCallback(() => {
     const canvas = canvasRef.current
     const container = containerRef.current
@@ -92,11 +99,15 @@ export function useImageTransform({
     const scaleY = cssHeight / img.height
     const newScale = Math.min(scaleX, scaleY, 1)
 
-    setScale(newScale)
-    setOffset({
+    const newOffset = {
       x: (cssWidth - img.width * newScale) / 2,
       y: (cssHeight - img.height * newScale) / 2
-    })
+    }
+
+    fittedOffsetRef.current = newOffset
+    isFittedRef.current = true
+    setScale(newScale)
+    setOffset(newOffset)
   }, [canvasRef, containerRef, imageRef, setScale, setOffset])
 
   const zoomToSelection = useCallback(() => {
@@ -198,15 +209,27 @@ export function useImageTransform({
   }, [image, fitImageToCanvas, setImageLoaded, imageRef])
 
   useEffect(() => {
+    const canvas = canvasRef.current
+    const container = containerRef.current
+    if (!canvas || !container) return
+
     const handleResize = () => {
-      if (imageLoaded) {
+      const { width, height } = container.getBoundingClientRect()
+      canvas.width = width
+      canvas.height = height
+
+      const isVisible = width > 0 && height > 0
+      if (imageLoaded && isVisible && isFittedRef.current) {
         fitImageToCanvas()
       }
     }
 
-    window.addEventListener('resize', handleResize)
-    return () => window.removeEventListener('resize', handleResize)
-  }, [imageLoaded, fitImageToCanvas])
+    handleResize()
+
+    const resizeObserver = new ResizeObserver(handleResize)
+    resizeObserver.observe(container)
+    return () => resizeObserver.disconnect()
+  }, [canvasRef, containerRef, imageLoaded, fitImageToCanvas])
 
   useEffect(() => {
     if (onScaleChange) {

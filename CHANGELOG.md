@@ -95,6 +95,10 @@
   coplanar, collinear, fixed-point); several were wrong.
 
 ### Fixed
+- The C and P keys shown on the Circle and Coplanar buttons work. P needs four selected points, like its button.
+  Tool keys no longer react to Ctrl, Cmd or Alt combinations such as Ctrl+C.
+- The photo stays fitted and centred when the image view changes size, for example by dragging the sidebar edge. A zoom or
+  pan of your own is kept, also when the browser window is resized.
 - The About window named keys that do nothing: Space to pan and S to optimize. It now lists Ctrl + drag and the
   tool keys.
 - The +X, +Y and +Z arrows in the image view point along the positive axis also when its vanishing point lies

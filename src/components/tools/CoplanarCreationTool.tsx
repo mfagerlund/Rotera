@@ -8,6 +8,7 @@ import { WorldPoint } from '../../entities/world-point'
 import { Line } from '../../entities/line'
 import { CoplanarPointsConstraint } from '../../entities/constraints/coplanar-points-constraint'
 import { getEntityKey } from '../../utils/entityKeys'
+import { getSelectionPoints } from '../../utils/selectionPoints'
 
 interface CoplanarCreationToolProps {
   selectedPoints: WorldPoint[]
@@ -60,13 +61,9 @@ export const CoplanarCreationTool: React.FC<CoplanarCreationToolProps> = observe
       setIsInitialized(true)
     } else if (!editMode && isActive && !isInitialized) {
       // Creation mode - collect unique points from captured initial selection
-      const pointSet = new Set<WorldPoint>(initialSelectedPointsRef.current)
-      initialSelectedLinesRef.current.forEach(line => {
-        pointSet.add(line.pointA)
-        pointSet.add(line.pointB)
-      })
-      setPoints(Array.from(pointSet))
-      setConstraintName(`Coplanar ${pointSet.size}pts`)
+      const initialPoints = getSelectionPoints(initialSelectedPointsRef.current, initialSelectedLinesRef.current)
+      setPoints(initialPoints)
+      setConstraintName(`Coplanar ${initialPoints.length}pts`)
       setHasChanges(false)
       setIsInitialized(true)
     }

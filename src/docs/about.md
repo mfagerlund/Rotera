@@ -235,6 +235,7 @@ Export your project as a `.rotera` file and import it into Blender using the add
 | **E** | Corner tool |
 | **V** | Vanishing line tool |
 | **D** | Orient tool |
+| **P** | Coplanar tool, with four or more points selected |
 | **+** / **-** / **0** | Zoom in, zoom out, fit the image |
 
 ---
