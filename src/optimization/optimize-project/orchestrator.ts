@@ -379,11 +379,19 @@ export async function optimizeProject(
   // the points found the cameras, the points settle them (focal lengths included) first.
   if (project.circles.size > 0) {
     const placed = buildInitializedViewpointSet();
-    const { multiCameraPoints: shared } = splitByCameraCount(worldPointArray, placed);
-    if (shared.size >= 4) {
-      settlePoints(project, shared, placed, shouldOptimizeIntrinsics, tolerance, maxIterations, damping);
+    const { multiCameraPoints: shared, singleCameraPoints: single } = splitByCameraCount(worldPointArray, placed);
+    // In a single photo, marker corners and points of known place still tell where the camera is
+    const markerCorners = new Set(Array.from(project.arucoMarkers).flatMap(marker => marker.corners));
+    const settling = shared.size >= 4
+      ? shared
+      : new Set([...shared, ...Array.from(single).filter(wp => markerCorners.has(wp) || wp.isFullyConstrained())]);
+    if (settling.size >= 4) {
+      const settle = (): void =>
+        settlePoints(project, settling, placed, shouldOptimizeIntrinsics, tolerance, maxIterations, damping);
+      settle();
+      if (settling !== shared && correctMarkerTilts(freeMarkers, placed)) settle();
       const lockedPoints = worldPointArray.filter(wp => wp.isFullyConstrained());
-      if (lockedPoints.length >= 3 && lockedPoints.filter(wp => shared.has(wp)).length < 3) {
+      if (lockedPoints.length >= 3 && lockedPoints.filter(wp => settling.has(wp)).length < 3) {
         // The locked points took no part, so nothing held the scene to the world while it settled
         alignToLockedPoints(lockedPoints, placed);
       }

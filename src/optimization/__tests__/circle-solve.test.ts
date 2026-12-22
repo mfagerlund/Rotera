@@ -117,6 +117,19 @@ describe('optimizeProject with circles', () => {
     expect(Math.abs((top.optimizedXyz?.[1] ?? NaN) / HEIGHT - 1)).toBeLessThan(0.03)
   })
 
+  it('finds it when only the top has a known diameter and only the bottom a known place', async () => {
+    const { project, bottomRim, topRim, top, photos } = canProject(EYES.slice(0, 1), () => 0)
+    topRim.setSameRadiusAs(null)
+    topRim.setKnownRadius(RADIUS)
+    bottomRim.setKnownRadius(null)
+    clickPoint(project, addPoint(project, 'Mark', [...MARK]), MARK, photos[0], () => 0)
+    const result = await optimizeProject(project, OPTIMIZE_PROJECT_DEFAULTS)
+    expect(result.rmsReprojectionError).toBeLessThan(0.01)
+    expectCamera(photos[0], 1e-3)
+    expect(top.optimizedXyz?.[1]).toBeCloseTo(HEIGHT, 2)
+    expect(bottomRim.radius).toBeCloseTo(RADIUS, 2)
+  })
+
   it('finds the cameras of three photos of a can and two marks on its label', async () => {
     const noise = noiseOf(0.3)
     const { project, top, photos } = canProject(EYES, noise)
