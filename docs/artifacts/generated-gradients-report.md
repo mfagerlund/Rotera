@@ -27,3 +27,7 @@ The time difference is within the spread between runs (5.8 to 6.6 s).
 - `vanishing-line-gradient.ts`: the exception documented in `THINGS-TO-IMPROVE.md`.
 - `regularization-provider.ts` and `focal-length-regularization-provider.ts`: constant slopes (`weight`,
   `±weight / maxDim`), not part of this work.
+
+## Inbox
+
+inbox: none
