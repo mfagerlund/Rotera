@@ -10,6 +10,8 @@ import { createAngleProvider } from '../angle-provider';
 import { createCoplanarProvider, createCoplanarProviders } from '../coplanar-provider';
 import { createCoincidentPointProviders } from '../coincident-point-provider';
 import { createReprojectionUProvider, createReprojectionVProvider, createReprojectionProviders } from '../reprojection-provider';
+import { createEqualAnglesProviders } from '../equal-angles-provider';
+import { createEqualDistancesProviders } from '../equal-distances-provider';
 import { AnalyticalResidualProvider } from '../../types';
 
 /**
@@ -576,5 +578,78 @@ describe('Reprojection Providers', () => {
 
     const variables = new Float64Array([0, 0, 5, 1, 0, 0, 0]);
     verifyGradient(provider, variables);
+  });
+});
+
+type Indices = readonly [number, number, number];
+
+/** The point at the given variable indices; a locked coordinate (-1) is 0.5 */
+const pointAt = ([x, y, z]: Indices) => (vars: Float64Array) => ({
+  x: x >= 0 ? vars[x] : 0.5,
+  y: y >= 0 ? vars[y] : 0.5,
+  z: z >= 0 ? vars[z] : 0.5,
+});
+
+/** The provider's gradient by variable index */
+function globalGradient(provider: AnalyticalResidualProvider, variables: Float64Array): number[] {
+  const result = Array.from(variables, () => 0);
+  provider.computeGradient(variables).forEach((value, i) => { result[provider.variableIndices[i]] += value; });
+  return result;
+}
+
+describe('Equal Angles Providers', () => {
+  const triplet = (a: Indices, v: Indices, c: Indices) => ({
+    pointAIndices: a, vertexIndices: v, pointCIndices: c,
+    getPointA: pointAt(a), getVertex: pointAt(v), getPointC: pointAt(c),
+  });
+  // Both angles share the vertex; the last point has a locked y
+  const providers = createEqualAnglesProviders([
+    triplet([0, 1, 2], [3, 4, 5], [6, 7, 8]),
+    triplet([6, 7, 8], [3, 4, 5], [9, -1, 10]),
+  ]);
+
+  it('is the difference of the angles', () => {
+    const variables = new Float64Array([1, 0.5, 0, 0, 0.5, 0, 0, 1.5, 0, 1, 1]);
+    expect(providers).toHaveLength(1);
+    expect(providers[0].computeResidual(variables)).toBeCloseTo(0, 12);
+  });
+
+  it('gradient matches numerical gradient with shared points and a locked coordinate', () => {
+    verifyGradient(providers[0], new Float64Array([1, 0.2, -0.3, 0.1, -0.4, 0.2, -0.7, 1.5, 0.6, 1.1, 2]));
+  });
+
+  it('an angle of 0 or pi, or a point on the vertex, contributes no gradient', () => {
+    for (const x of [-2, 0, 2]) {
+      const gradient = globalGradient(providers[0], new Float64Array([x, 0.5, 0, 0, 0.5, 0, 1, 0.5, 0, 0, 1]));
+      expect(gradient.slice(0, 3)).toEqual([0, 0, 0]);
+      expect(gradient.every(Number.isFinite)).toBe(true);
+      expect(gradient.some(value => value !== 0)).toBe(true);
+    }
+  });
+});
+
+describe('Equal Distances Providers', () => {
+  const pair = (p1: Indices, p2: Indices) => ({
+    p1Indices: p1, p2Indices: p2, getP1: pointAt(p1), getP2: pointAt(p2),
+  });
+  // The pairs share a point; the last point has a locked y
+  const providers = createEqualDistancesProviders([
+    pair([0, 1, 2], [3, 4, 5]),
+    pair([3, 4, 5], [6, -1, 7]),
+  ]);
+
+  it('is the difference of the distances', () => {
+    const variables = new Float64Array([3, 0.5, 0, 0, 0.5, 0, 0, 1]);
+    expect(providers).toHaveLength(1);
+    expect(providers[0].computeResidual(variables)).toBeCloseTo(2, 12);
+  });
+
+  it('gradient matches numerical gradient with a shared point and a locked coordinate', () => {
+    verifyGradient(providers[0], new Float64Array([1, 0.2, -0.3, 0.1, -0.4, 0.2, -0.7, 1.5]));
+  });
+
+  it('coincident points contribute no gradient', () => {
+    const gradient = globalGradient(providers[0], new Float64Array([0, 0.5, 0, 0, 0.5, 0, 0, 1]));
+    expect(gradient).toEqual([0, 0, 0, 0, 0, 1, 0, -1]);
   });
 });

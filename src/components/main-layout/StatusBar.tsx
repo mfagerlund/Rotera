@@ -4,9 +4,8 @@ import { WorkspaceStatus } from '../WorkspaceManager'
 import { VisibilityPanel } from '../VisibilityPanel'
 import { EntityStatusBar } from './EntityStatusBar'
 import type { Project } from '../../entities/project'
+import type { EntityPopupKey } from '../../hooks/useMainLayoutState'
 import type { VisibilitySettings, LockSettings } from '../../types/visibility'
-
-type EntityPopupKey = 'showWorldPointsPopup' | 'showLinesPopup' | 'showPlanesPopup' | 'showImagePointsPopup' | 'showConstraintsPopup' | 'showCoplanarConstraintsPopup' | 'showOptimizationPanel'
 
 interface StatusBarProps {
   currentWorkspace: 'image' | 'world' | 'split'

@@ -9,6 +9,8 @@
 import * as g from '../index';
 import { reprojection_u_dcam_grad } from '../reprojection-u-dcam-gradient';
 import { reprojection_v_dcam_grad } from '../reprojection-v-dcam-gradient';
+import { rotated_dot_grad } from '../rotated-dot-gradient';
+import { pinhole_axis_grad } from '../pinhole-axis-gradient';
 import { point_to_plane_distance_grad } from '../point-to-plane-distance-gradient';
 import { vanishing_line_residual_grad } from '../vanishing-line-gradient';
 
@@ -68,6 +70,11 @@ const cases: Case[] = [
   {
     name: 'reprojection_v_dcam', fn: reprojection_v_dcam_grad,
     args: [['camX', 0.4], ['camY', -0.3], ['camZ', 2.5], ['focal', 800], ['center', 240], ['k1', 0.1], ['k2', -0.05], ['k3', 0.01], ['p1', 0.002], ['p2', -0.001], ['observedV', 200]],
+  },
+  { name: 'rotated_dot', fn: rotated_dot_grad, args: [['t', a], ['q', { w: 0.9, x: 0.3, y: -0.4, z: 0.2 }], ['g', c]] },
+  {
+    name: 'pinhole_axis', fn: pinhole_axis_grad,
+    args: [['position', a], ['point', P(0.9, 0.2, 6)], ['axisRow', P(0.96, 0, -0.28)], ['depthRow', P(0.28, 0, 0.96)], ['focal', 800], ['center', 320], ['observed', 400]],
   },
   { name: 'vanishing_line', fn: vanishing_line_residual_grad, args: [['q', q], ['axis', P(1, 0, 0)], ['obsU', 0.3], ['obsV', -0.2], ['weight', 2]] },
 ];

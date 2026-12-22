@@ -4010,6 +4010,28 @@ body {
   opacity: 0.5;
 }
 
+.entities-menu-dropdown {
+  min-width: 360px;
+}
+
+.entities-menu-detail {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.entities-menu-count {
+  margin-left: auto;
+  min-width: 28px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.entities-menu-detail + .entities-menu-count {
+  margin-left: 0;
+}
+
 .file-menu-item-danger {
   color: var(--error);
 }

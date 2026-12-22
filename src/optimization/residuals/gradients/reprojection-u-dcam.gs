@@ -4,9 +4,8 @@
 //
 // Usage:
 //   const result = reprojection_u_dcam_grad(camX, camY, camZ, focal, center, k1, k2, k3, p1, p2, observedU);
-//   // Chain rule: dworldPoint = R(q)^T * [result.dcamX, result.dcamY, result.dcamZ]
-//   //             dcameraPos = -dworldPoint
-//   //             dq = Jacobian_rotation * [result.dcamX, result.dcamY, result.dcamZ]
+//   // Chain rule through the camera transform: rotated_dot_grad (rotated-dot.gs)
+//   const { dt, dq } = rotated_dot_grad(t, q, { x: result.dcamX, y: result.dcamY, z: result.dcamZ });
 
 function reprojection_u_dcam(camX∇, camY∇, camZ∇, focal∇, center∇, k1, k2, k3, p1, p2, observedU) {
   // Perspective division

@@ -7,9 +7,7 @@ import type { Constraint } from '../../../entities/constraints'
 import type { CoplanarPointsConstraint } from '../../../entities/constraints/coplanar-points-constraint'
 import type { WorldViewRef } from '../../WorldView'
 import type { ImagePointReference } from '../../ImagePointsManager'
-import type { ActiveTool } from '../../../hooks/useMainLayoutState'
-
-type EntityPopupKey = 'showWorldPointsPopup' | 'showLinesPopup' | 'showPlanesPopup' | 'showImagePointsPopup' | 'showConstraintsPopup' | 'showCoplanarConstraintsPopup' | 'showOptimizationPanel'
+import type { ActiveTool, EntityPopupKey } from '../../../hooks/useMainLayoutState'
 
 interface UseBottomPanelHandlersProps {
   project: Project | null

@@ -4,7 +4,7 @@ import { useEntityProject } from '../../hooks/useEntityProject'
 import { useDomainOperations } from '../../hooks/useDomainOperations'
 import { useSelection, useSelectionKeyboard } from '../../hooks/useSelection'
 import { useConstraints } from '../../hooks/useConstraints'
-import { useMainLayoutState } from '../../hooks/useMainLayoutState'
+import { useMainLayoutState, type EntityPopupKey } from '../../hooks/useMainLayoutState'
 import { useMainLayoutHandlers } from '../../hooks/useMainLayoutHandlers'
 import { useMainLayoutKeyboard } from '../../hooks/useMainLayoutKeyboard'
 import { useLayoutState } from './hooks/useLayoutState'
@@ -259,10 +259,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     triggerOptimization,
     worldPointEditWindow,
     openWorldPointEdit,
-    closeWorldPointEdit,
-    showVPQualityWindow,
-    openVPQualityWindow,
-    closeVPQualityWindow
+    closeWorldPointEdit
   } = useMainLayoutState({
     project,
     onOpenWorldPointEdit: handleOpenWorldPointEdit
@@ -286,6 +283,8 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     }
   }, [project])
 
+  const openEntityPopup = useCallback((popup: EntityPopupKey) => setEntityPopup(popup, true), [setEntityPopup])
+
   const toolContext = useMemo((): ToolContext => {
     if (activeTool === 'vanishing') return VANISHING_LINE_TOOL_CONTEXT
     if (activeTool === 'loop') return LOOP_TOOL_CONTEXT
@@ -295,9 +294,9 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
 
   useEffect(() => {
     if (activeTool === 'vanishing') {
-      openVPQualityWindow()
+      setEntityPopup('showVPQualityWindow', true)
     }
-  }, [activeTool, openVPQualityWindow])
+  }, [activeTool, setEntityPopup])
 
   useEffect(() => {
     if (project) {
@@ -497,8 +496,8 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
 
   const handleVanishingLineClick = useCallback((vanishingLine: VanishingLine, ctrlKey: boolean, shiftKey: boolean) => {
     handleEntityClick(vanishingLine, ctrlKey, shiftKey)
-    openVPQualityWindow()
-  }, [handleEntityClick, openVPQualityWindow])
+    setEntityPopup('showVPQualityWindow', true)
+  }, [handleEntityClick, setEntityPopup])
 
   const handleImageClick = useCallback((u: number, v: number) => {
     if (!project) return
@@ -777,6 +776,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
               onSaveProject={flush}
               onSaveAsProject={handleSaveAsProject}
               onRenameProject={handleRenameProject}
+              onEntityPopupOpen={openEntityPopup}
               onOpenOptimization={handleTriggerOptimization}
               saveStatus={<SaveStatus state={saveState} error={saveError} />}
               onOpenCalibrationSheets={() => setShowCalibrationSheets(true)}
@@ -870,7 +870,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
               selectionStats={selectionStats}
               mousePosition={mousePosition}
               showComponentNames={showComponentNames}
-              onEntityPopupOpen={(popup) => setEntityPopup(popup, true)}
+              onEntityPopupOpen={openEntityPopup}
               onComponentOverlayToggle={handleComponentOverlayToggle}
               onVisibilityChange={handleVisibilityChange}
               onLockingChange={handleLockingChange}
@@ -932,8 +932,6 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
         onEditWorldPointFromManager={openWorldPointEdit}
         selectedWorldPoints={selectedPointEntities}
         onDeleteImagePoint={bottomPanelHandlers.handleDeleteImagePoint}
-        showVPQualityWindow={showVPQualityWindow}
-        onCloseVPQualityWindow={closeVPQualityWindow}
         currentViewpoint={currentViewpoint}
         onStartPlacement={startPlacementMode}
         onAddImagePoint={handlePlaceWorldPoint}

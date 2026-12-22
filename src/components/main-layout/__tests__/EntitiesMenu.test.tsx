@@ -1,0 +1,114 @@
+import React from 'react'
+import { webcrypto } from 'crypto'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { EntitiesMenu } from '../EntitiesMenu'
+import { EntityStatusBar } from '../EntityStatusBar'
+import { getEntitySummaries } from '../entity-summaries'
+import { Project } from '../../../entities/project'
+import { WorldPoint } from '../../../entities/world-point'
+import { Line } from '../../../entities/line'
+import { Viewpoint } from '../../../entities/viewpoint'
+import { ImagePoint } from '../../../entities/imagePoint'
+import { VanishingLine } from '../../../entities/vanishing-line'
+import { CoplanarPointsConstraint } from '../../../entities/constraints/coplanar-points-constraint'
+import { DistanceConstraint } from '../../../entities/constraints/distance-constraint'
+
+// VanishingLine ids come from nanoid, which needs getRandomValues
+Object.assign(globalThis.crypto, { getRandomValues: webcrypto.getRandomValues.bind(webcrypto) })
+
+function buildProject(): Project {
+  const project = Project.create('Counts')
+  const origin = WorldPoint.create('O', { lockedXyz: [0, 0, 0] })
+  const onX = WorldPoint.create('X', { lockedXyz: [5, null, null] })
+  const free = WorldPoint.create('A', { lockedXyz: [null, null, null] })
+  const free2 = WorldPoint.create('B', { lockedXyz: [null, null, null] })
+  const points = [origin, onX, free, free2]
+  points.forEach(point => project.addWorldPoint(point))
+
+  // Along X from the origin: y and z of onX are inferred, so it is fully constrained but not locked
+  project.addLine(Line.create('L1', origin, onX, { direction: 'x', targetLength: 5 }))
+  project.addLine(Line.create('L2', free, free2))
+
+  const viewpoints = ['V1', 'V2'].map(name => Viewpoint.create(name, `${name}.jpg`, '', 100, 100))
+  viewpoints.forEach(viewpoint => {
+    project.addViewpoint(viewpoint)
+    viewpoint.addImagePoint(ImagePoint.create(origin, viewpoint, 10, 10))
+  })
+  viewpoints[0].addImagePoint(ImagePoint.create(free, viewpoints[0], 20, 20))
+  VanishingLine.create(viewpoints[0], 'x', { u: 0, v: 0 }, { u: 50, v: 5 })
+  VanishingLine.create(viewpoints[1], 'z', { u: 0, v: 0 }, { u: 5, v: 50 })
+
+  project.addConstraint(CoplanarPointsConstraint.create('C', points))
+  project.addConstraint(DistanceConstraint.create('D', free, free2, 2))
+  return project
+}
+
+const rowTexts = () =>
+  Array.from(document.querySelectorAll('.entities-menu-dropdown button')).map(row =>
+    Array.from(row.querySelectorAll('span')).map(span => span.textContent)
+  )
+
+describe('EntitiesMenu', () => {
+  it('shows the counts per entity type', () => {
+    render(<EntitiesMenu project={buildProject()} onEntityPopupOpen={jest.fn()} />)
+    expect(rowTexts()).toEqual([])
+    fireEvent.click(screen.getByText('Entities'))
+    expect(rowTexts()).toEqual([
+      ['World Points', '1 locked, 2 fully constrained', '4'],
+      ['Image Points', 'in 2 images', '3'],
+      ['Lines', '1 with direction, 1 with length', '2'],
+      ['Vanishing Lines', 'X 1, Y 0, Z 1', '2'],
+      ['Coplanar Constraints', '1'],
+      ['Constraints', '1']
+    ])
+  })
+
+  it('updates the counts while open', () => {
+    const project = buildProject()
+    render(<EntitiesMenu project={project} onEntityPopupOpen={jest.fn()} />)
+    fireEvent.click(screen.getByText('Entities'))
+    act(() => {
+      project.addWorldPoint(WorldPoint.create('N', { lockedXyz: [1, 2, 3] }))
+      const [viewpoint] = Array.from(project.viewpoints)
+      viewpoint.addImagePoint(ImagePoint.create(Array.from(project.worldPoints)[1], viewpoint, 30, 30))
+    })
+    expect(rowTexts()[0]).toEqual(['World Points', '2 locked, 3 fully constrained', '5'])
+    expect(rowTexts()[1]).toEqual(['Image Points', 'in 2 images', '4'])
+  })
+
+  it('opens the list of the clicked row and closes', () => {
+    const project = buildProject()
+    const onEntityPopupOpen = jest.fn()
+    render(<EntitiesMenu project={project} onEntityPopupOpen={onEntityPopupOpen} />)
+    const summaries = getEntitySummaries(project)
+    summaries.forEach(({ label }) => {
+      fireEvent.click(screen.getByText('Entities'))
+      fireEvent.click(screen.getByText(label))
+      expect(rowTexts()).toEqual([])
+    })
+    expect(onEntityPopupOpen.mock.calls.map(([popup]) => popup)).toEqual(summaries.map(({ popup }) => popup))
+  })
+
+  it('closes on a click outside', () => {
+    render(<EntitiesMenu project={buildProject()} onEntityPopupOpen={jest.fn()} />)
+    fireEvent.click(screen.getByText('Entities'))
+    fireEvent.mouseDown(document.body)
+    expect(rowTexts()).toEqual([])
+  })
+})
+
+describe('EntityStatusBar', () => {
+  it('shows the same counts as before the toolbar menu, with the selection', () => {
+    render(
+      <EntityStatusBar
+        project={buildProject()}
+        selectionStats={{ point: 2, line: 0, plane: 0, vanishingLine: 0, constraint: 0 }}
+        mousePosition={null}
+        onEntityPopupOpen={jest.fn()}
+      />
+    )
+    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
+      'WP4(2)', 'IP3', 'Lines2', 'Coplanar1', 'Constraints1'
+    ])
+  })
+})
