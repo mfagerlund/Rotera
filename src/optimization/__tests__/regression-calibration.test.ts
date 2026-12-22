@@ -300,6 +300,57 @@ describe('Regression - Calibration', () => {
     expect(rms[1]).toBeCloseTo(rms[0], 6)
   })
 
+  // The next eight are variants of projects and fixtures that `npm run robustness` found: one click moved, or a click
+  // or a line removed. Each failed until the cause in its comment was fixed.
+
+  // The two images share exactly seven points, and the 7-point estimate solved a wrong equation: it threw.
+  it.concurrent('Seven Shared Points.rotera', async () => {
+    const result = await runTest('Seven Shared Points.rotera', 0.5)
+    expect(result.rmsReprojectionError!).toBeLessThan(0.5)
+  })
+
+  // After a bad step the solver raised its damping tenfold, crept on in tiny steps and hit the iteration limit.
+  it.concurrent('Slow Convergence.rotera', async () => {
+    const result = await runTest('Slow Convergence.rotera', 0.5)
+    expect(result.converged).toBe(true)
+  })
+
+  // Too few shared points for a camera pair, but the lines and locks place the images. It threw.
+  it.concurrent('Four Shared Points.rotera', async () => {
+    const result = await runTest('Four Shared Points.rotera', 0.5)
+    expect(result.rmsReprojectionError!).toBeLessThan(0.5)
+  })
+
+  // With three shared points the images are placed from guessed points, and every attempt guessed the same: 6.7 px.
+  it.concurrent('Three Shared Points.rotera', async () => {
+    const result = await runTest('Three Shared Points.rotera', 0.5)
+    expect(result.rmsReprojectionError!).toBeLessThan(0.5)
+  })
+
+  // One point's clicks fit best infinitely far away, so it moved outwards until the iteration limit.
+  it.concurrent('Point At Infinity.rotera', async () => {
+    const result = await runTest('Point At Infinity.rotera', 1)
+    expect(result.converged).toBe(true)
+  })
+
+  // The first camera pair that fitted loosely was taken instead of the best one: 14 px.
+  it.concurrent('Loose Starting Pair.rotera', async () => {
+    const result = await runTest('Loose Starting Pair.rotera', 0.5)
+    expect(result.rmsReprojectionError!).toBeLessThan(0.5)
+  })
+
+  // Every camera pair started from the same guessed focal length and led to a wrong solution: 2.3 px.
+  it.concurrent('Wrong Starting Focal Length.rotera', async () => {
+    const result = await runTest('Wrong Starting Focal Length.rotera', 1)
+    expect(result.rmsReprojectionError!).toBeLessThan(1)
+  })
+
+  // The circles' axis is known, but they started from the tilts their outlines allow: 10 px.
+  it.concurrent('Spray Can Known Axis.rotera', async () => {
+    const result = await runTest('Spray Can Known Axis.rotera', 2)
+    expect(result.rmsReprojectionError!).toBeLessThan(2)
+  })
+
   // A real photo with eight markers and three circles on one axis. Single markers have to settle along with the
   // circles before the full solve: without that this one ends at 55 px. Measured: height about 156.6 mm.
   it.concurrent('Spray Can 1 Photo.rotera', async () => {

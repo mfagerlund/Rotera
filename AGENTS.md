@@ -4,6 +4,9 @@
 - Before we're done with a task, run `bash check.sh`
 - When the UI changes visibly, rerun `npm run docs:screenshots` (headless; `-- <name>` for one shot) to remake the About window's images
 - Run `npm run duplication` frequently to check for code duplication (target: <3%)
+- After changing the solver, run `npm run robustness` (2 to 3 minutes, not part of jest). It moves clicks and removes
+  or adds clicks, lines and constraints in every example and fixture, and lists each variant that no longer solves.
+  Expect zero failures; options are at the top of `scripts/solve-robustness.ts`
 - This project should currently have NO backward compability and NO legacy code. Keep it CLEAN.
 - NEVER create multiple objects, classes, interfaces, or types that serve the same or similar purposes. Each concept gets ONE representation.
 - gogo means "Start executing and don't stop until finished. Beep when done."
@@ -41,7 +44,7 @@ A regression fixture is a pre-solve .rotera file used to test that `optimizeProj
 
 **Current focus: Code organization and maintenance**
 
-**Test suite:** 530 passed, 2 skipped (PnP minimal systems only)
+**Test suite:** 545 passed, 2 skipped (PnP minimal systems only)
 
 ### Coordinate Inference System (✓ Implemented - Phase 0)
 

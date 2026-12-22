@@ -22,6 +22,9 @@
   wrong solution. It now tries four focal lengths and starts from the two that fit best.
 - Images that share fewer than seven points no longer stop Optimize with an error when lines, locked points or other
   constraints are enough to place them. When no image can be placed, the message says what to add.
+- Images that nothing but lines and constraints can place are now tried from up to 16 random starting guesses. Every
+  attempt used to make the same guess, and a wrong solution was then final.
+- A point whose clicks fit best infinitely far away no longer keeps the solver running until the iteration limit.
 - A good final solution was sometimes thrown away for the one of the first solver stage.
 - The spray can example solves about 7 times faster (31.4 s to 4.6 s side by side on a busy machine), with the same
   result. A marker on the wrong one of its two tilts is now found after a short solve instead of after full ones that

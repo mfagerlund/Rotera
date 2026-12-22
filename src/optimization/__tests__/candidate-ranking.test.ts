@@ -11,15 +11,17 @@ describe('testAllCandidates', () => {
     const empty = await optimizeProject(Project.create('Empty'), OPTIMIZE_PROJECT_DEFAULTS)
     let probes = 0
     let final: number | undefined
-    const honestSeed = 12345
+    // The second starting guess is the honest one
+    const seeds = new Set<number | undefined>()
     await testAllCandidates(project, OPTIMIZE_PROJECT_DEFAULTS, async (_, options): Promise<OptimizeProjectResult> => {
       probes++
       final = options._seed
-      return options._seed === honestSeed
+      seeds.add(final)
+      return final === [...seeds][1]
         ? { ...empty, residual: 20, rmsReprojectionError: 9 }
         : { ...empty, residual: 5, divergedResidual: 900, rmsReprojectionError: 9 }
     })
     expect(probes).toBeGreaterThan(2)
-    expect(final).toBe(honestSeed)
+    expect(final).toBe([...seeds][1])
   })
 })

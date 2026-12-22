@@ -1,11 +1,23 @@
 import type { WorldPoint } from '../../entities/world-point'
-import type { Line } from '../../entities/line'
+import type { Line, LineDirection } from '../../entities/line'
 import type { Viewpoint } from '../../entities/viewpoint'
 import type { ImagePoint } from '../../entities/imagePoint'
 import { log } from '../optimization-logger'
 import { randomUnitVector } from './helpers'
 import { pixelToWorldRay } from '../../utils/projection'
-import { createRng } from '../seeded-random'
+import { createRng, type SeededRng } from '../seeded-random'
+import * as vec3 from '../../utils/vec3'
+
+/**
+ * A direction that obeys the line's constraint: along the positive axes, or anywhere the constraint
+ * allows when `vary` is set. A free line always gets a random one.
+ */
+function guessDirection(constraint: LineDirection, rng: SeededRng, vary: boolean): [number, number, number] {
+  if (constraint === 'free') return randomUnitVector(rng)
+  const allowed = (['x', 'y', 'z'] as const).map(axis => (constraint.includes(axis) ? 1 : 0))
+  const direction = vary ? randomUnitVector(rng) : [1, 1, 1]
+  return vec3.normalize([direction[0] * allowed[0], direction[1] * allowed[1], direction[2] * allowed[2]])
+}
 
 /**
  * Phase 4: Propagate positions through the line graph
@@ -19,7 +31,8 @@ export function step4_propagateThroughLineGraph(
   sceneScale: number,
   verbose: boolean,
   initializedViewpoints?: Set<Viewpoint>,
-  vpInitializedViewpoints?: Set<Viewpoint>
+  vpInitializedViewpoints?: Set<Viewpoint>,
+  varyDirections: boolean = false
 ): void {
   const rng = createRng(500)
   const startSize = initialized.size
@@ -56,38 +69,12 @@ export function step4_propagateThroughLineGraph(
       {
         const distance = line.targetLength ?? sceneScale * 0.5
         const currentXyz = currentPoint.optimizedXyz!
-        let newPos: [number, number, number]
-
-        // For direction-constrained lines, propagate along the constrained direction
-        // For free lines, use a random direction
-        switch (line.direction) {
-          case 'x':
-            newPos = [currentXyz[0] + distance, currentXyz[1], currentXyz[2]]
-            break
-          case 'y':
-            newPos = [currentXyz[0], currentXyz[1] + distance, currentXyz[2]]
-            break
-          case 'z':
-            newPos = [currentXyz[0], currentXyz[1], currentXyz[2] + distance]
-            break
-          case 'xy':
-            newPos = [currentXyz[0] + distance * 0.707, currentXyz[1] + distance * 0.707, currentXyz[2]]
-            break
-          case 'xz':
-            newPos = [currentXyz[0] + distance * 0.707, currentXyz[1], currentXyz[2] + distance * 0.707]
-            break
-          case 'yz':
-            newPos = [currentXyz[0], currentXyz[1] + distance * 0.707, currentXyz[2] + distance * 0.707]
-            break
-          default: {
-            const dir = randomUnitVector(rng)
-            newPos = [
-              currentXyz[0] + dir[0] * distance,
-              currentXyz[1] + dir[1] * distance,
-              currentXyz[2] + dir[2] * distance
-            ]
-          }
-        }
+        const direction = guessDirection(line.direction, rng, varyDirections)
+        let newPos: [number, number, number] = [
+          currentXyz[0] + direction[0] * distance,
+          currentXyz[1] + direction[1] * distance,
+          currentXyz[2] + direction[2] * distance
+        ]
 
         // For axis-aligned lines with VP-initialized camera, compute actual position by ray-line intersection
         // This gives BOTH the correct sign AND the correct distance (not just default sceneScale/2)

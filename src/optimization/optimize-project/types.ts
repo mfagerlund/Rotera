@@ -62,6 +62,8 @@ export interface OptimizeProjectOptions extends Omit<SolverOptions, 'optimizeCam
   _perturbCameras?: number;
   /** @internal Which starting camera pair to take: 0 is the one that fits the shared points best */
   _pairRank?: number;
+  /** @internal Guess points along random directions that their lines allow */
+  _varyDirections?: boolean;
   /** @internal Skip candidate testing (used during recursive calls) */
   _skipCandidateTesting?: boolean;
   /** @internal Set on candidate probes, which are only compared; the winner is solved again in full */

@@ -17,6 +17,7 @@ import { QUALITY_THRESHOLDS } from '../quality-thresholds';
 import { log, logDebug, setCandidateProgress } from '../optimization-logger';
 import { OPTIMIZE_PROJECT_DEFAULTS, type OptimizeProjectOptions, type OptimizeProjectResult } from './types';
 import { findClickBehindCamera } from './invariants';
+import { canCirclesPlace } from '../circle-camera';
 import { getViableStrategies, STRATEGIES, type InitStrategyId } from '../camera-initialization/init-strategy';
 
 /**
@@ -34,6 +35,8 @@ export interface OptimizationCandidate {
   perturbCameras: number | undefined;
   /** Which starting camera pair to take: 0 is the one that fits the shared points best */
   pairRank: number | undefined;
+  /** Guess points along random directions that their lines allow */
+  varyDirections: boolean | undefined;
   description: string;
 }
 
@@ -52,13 +55,25 @@ interface Attempt {
   /** Scale of the random moves of the starting cameras */
   perturbCameras: number | undefined;
   pairRank: number;
+  varyDirections: boolean;
 }
 
 /** The camera pair that fits best, the next best with another focal length, and the best one moved at random. */
 const ATTEMPTS: Attempt[] = [
-  { seed: 42, perturbCameras: undefined, pairRank: 0 },
-  { seed: 12345, perturbCameras: undefined, pairRank: 1 },
-  { seed: 98768, perturbCameras: 1.5, pairRank: 0 },
+  { seed: 42, perturbCameras: undefined, pairRank: 0, varyDirections: false },
+  { seed: 12345, perturbCameras: undefined, pairRank: 1, varyDirections: false },
+  { seed: 98768, perturbCameras: 1.5, pairRank: 0, varyDirections: false },
+];
+
+/**
+ * Without anything to place a first camera by, the cameras follow from guessed points. About one random
+ * guess in four leads to the right solution, and one such solve takes some 20 ms.
+ */
+const GUESSED_START_ATTEMPTS: Attempt[] = [
+  ATTEMPTS[0],
+  ...Array.from({ length: 16 }, (_, i) => ({
+    seed: 1000 + i * 7919, perturbCameras: undefined, pairRank: 0, varyDirections: true,
+  })),
 ];
 
 /** Residuals this close are the same solution or its mirror image: only rounding tells them apart. */
@@ -104,6 +119,7 @@ export function generateAllCandidates(
       alignmentSign: options._alignmentSign,
       perturbCameras: options._perturbCameras,
       pairRank: options._pairRank,
+      varyDirections: options._varyDirections,
       description: 'single-candidate',
     }];
   }
@@ -114,9 +130,6 @@ export function generateAllCandidates(
   const branches = generateAllInferenceBranches(project);
   const hasMultipleBranches = branches.length > 1;
   const branchesToTest: (InferenceBranch | null)[] = hasMultipleBranches ? branches : [null];
-
-  // Seed attempts
-  const attempts = maxAttempts > 1 ? ATTEMPTS : ATTEMPTS.slice(0, 1);
 
   // Compute viable strategies from project state
   const viewpointArray = (Array.from(project.viewpoints) as Viewpoint[]).filter(vp => vp.enabledInSolve);
@@ -155,6 +168,11 @@ export function generateAllCandidates(
       canAnyUseVPRelaxed,
     });
   }
+
+  const startsFromGuesses = uninitializedCameras.length >= 2 && viableStrategies.length === 0 &&
+    !uninitializedCameras.some(vp => canCirclesPlace(vp, project.circles));
+  const allAttempts = startsFromGuesses ? GUESSED_START_ATTEMPTS : ATTEMPTS;
+  const attempts = maxAttempts > 1 ? allAttempts : allAttempts.slice(0, 1);
 
   // If we have multiple viable strategies, generate candidates per strategy
   if (viableStrategies.length > 1) {
@@ -199,7 +217,7 @@ export function generateAllCandidates(
   } else {
     // Single or no viable strategy - fall back to old behavior (no strategy dimension)
     // The legacy orchestrator cascade handles strategy selection
-    const mightUseEssentialMatrix = viewpointArray.length === 2;
+    const mightUseEssentialMatrix = viewpointArray.length === 2 && !startsFromGuesses;
 
     for (const attempt of attempts) {
       for (const branch of branchesToTest) {
@@ -389,6 +407,7 @@ function buildProbeOptions(
     _alignmentSign: candidate.alignmentSign,
     _perturbCameras: candidate.perturbCameras,
     _pairRank: candidate.pairRank,
+    _varyDirections: candidate.varyDirections,
     _initStrategy: candidate.initStrategy,
     _attempt: 1,
     _isProbe: true,
@@ -555,6 +574,7 @@ export async function testAllCandidates(
       _alignmentSign: candidate.alignmentSign,
       _perturbCameras: candidate.perturbCameras,
       _pairRank: candidate.pairRank,
+      _varyDirections: candidate.varyDirections,
       _initStrategy: candidate.initStrategy,
       _attempt: 1,
     });

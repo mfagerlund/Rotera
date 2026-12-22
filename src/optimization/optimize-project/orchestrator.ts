@@ -87,6 +87,9 @@ export async function optimizeProject(
   // Recursive calls (probes, re-runs) skip this because they manage their own state.
   const isTopLevel = !options._skipCandidateTesting && !options._skipBranching && options._attempt === undefined;
 
+  // The candidates are chosen by which points have a known place, so that must be current
+  if (isTopLevel) project.propagateInferences();
+
   // Before the logs are cleared, because this may solve a copy of the project first
   const anchorScale = isTopLevel ? await setAnchorScale(project, options, optimizeProject) : null;
 
@@ -109,11 +112,9 @@ export async function optimizeProject(
     return candidateResult;
   }
 
-  // The seed is module state and every await lets another solve run, so each phase sets it again
-  const startPhase = async (name: string): Promise<void> => {
-    await yieldToUI?.(name);
-    setAttemptSeed(options._seed, options._attempt ?? 0);
-  };
+  // The seed is module state and every await lets another solve run, so each phase sets it again. It is set
+  // after the await, not inside an async helper: returning from one is another await.
+  const startPhase = (): void => setAttemptSeed(options._seed, options._attempt ?? 0);
 
   const {
     autoInitializeCameras = true,
@@ -162,7 +163,8 @@ export async function optimizeProject(
   let camerasFailedToStart = false;
 
   // PHASE 1: Camera Initialization
-  await startPhase('Phase 1: Camera Initialization');
+  await yieldToUI?.('Phase 1: Camera Initialization');
+  startPhase();
   if (autoInitializeCameras || autoInitializeWorldPoints) {
     if (autoInitializeCameras) {
       resetCamerasForInitialization(project);
@@ -246,7 +248,8 @@ export async function optimizeProject(
   };
 
   // PHASE 2: World Point Initialization
-  await startPhase('Phase 2: World Point Initialization');
+  await yieldToUI?.('Phase 2: World Point Initialization');
+  startPhase();
   if (autoInitializeWorldPoints) {
     const initializedViewpointSet = buildInitializedViewpointSet();
 
@@ -274,6 +277,7 @@ export async function optimizeProject(
       initializedViewpoints: initializedViewpointSet,
       vpInitializedViewpoints: camerasInitializedViaVP,
       skipLockedPoints: useFreeSolve,
+      varyDirections: options._varyDirections,
     });
 
     if (axisConstrainedLines.length > 0) {
@@ -361,7 +365,8 @@ export async function optimizeProject(
   }
 
   // PHASE 3: Late PnP Initialization
-  await startPhase('Phase 3: Late PnP Initialization');
+  await yieldToUI?.('Phase 3: Late PnP Initialization');
+  startPhase();
   if (autoInitializeCameras) {
     for (const vp of runLatePnPInitialization(project, buildInitializedViewpointSet())) {
       camerasInitialized.push(vp.name);
@@ -436,7 +441,8 @@ export async function optimizeProject(
   const initializedViewpointSet = buildInitializedViewpointSet();
 
   // PHASE 4: Stage1 Multi-camera Optimization
-  await startPhase('Phase 4: Stage1 Multi-camera Optimization');
+  await yieldToUI?.('Phase 4: Stage1 Multi-camera Optimization');
+  startPhase();
   const { multiCameraPoints, singleCameraPoints } = splitByCameraCount(worldPointArray, initializedViewpointSet);
 
   const needsStage1 = (singleCameraPoints.size > 0 || usedEssentialMatrix) && multiCameraPoints.size >= 4;
@@ -460,7 +466,8 @@ export async function optimizeProject(
   }
 
   // PHASE 5: Full Optimization (LM Solver)
-  await startPhase('Phase 5: Running Levenberg-Marquardt solver...');
+  await yieldToUI?.('Phase 5: Running Levenberg-Marquardt solver...');
+  startPhase();
   const excludedCameras = new Set<Viewpoint>();
   const excludedCameraNames: string[] = [];
 
@@ -543,7 +550,8 @@ export async function optimizeProject(
   }
 
   // PHASE 7: Outlier Detection
-  await startPhase('Phase 7: Detecting outliers...');
+  await yieldToUI?.('Phase 7: Detecting outliers...');
+  startPhase();
   let outliers: OutlierInfo[] | undefined;
   let rmsReprojectionError: number | undefined;
   let medianReprojectionError: number | undefined;

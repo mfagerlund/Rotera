@@ -21,7 +21,7 @@ export function initializeWorldPoints(
   constraints: Constraint[],
   options: import('./types').InitializationOptions = {}
 ): void {
-  const { sceneScale = 10.0, verbose = false, initializedViewpoints, vpInitializedViewpoints, skipLockedPoints = false } = options
+  const { sceneScale = 10.0, verbose = false, initializedViewpoints, vpInitializedViewpoints, skipLockedPoints = false, varyDirections = false } = options
 
   const initialized = new Set<WorldPoint>()
 
@@ -39,7 +39,7 @@ export function initializeWorldPoints(
 
   step3_triangulateFromImages(points, initialized, sceneScale, verbose, initializedViewpoints)
 
-  step4_propagateThroughLineGraph(points, lines, initialized, sceneScale, verbose, initializedViewpoints, vpInitializedViewpoints)
+  step4_propagateThroughLineGraph(points, lines, initialized, sceneScale, verbose, initializedViewpoints, vpInitializedViewpoints, varyDirections)
 
   step5_coplanarGroups(points, constraints, initialized, sceneScale, verbose)
 

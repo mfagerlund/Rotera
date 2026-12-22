@@ -240,8 +240,9 @@ export function transparentLM(
       break;
     }
 
-    // Check cost tolerance (relative change)
-    if (Math.abs(prevCost - cost) < costTolerance) {
+    // Check cost tolerance, relative to the cost above 1: a point whose clicks fit best infinitely far
+    // away moves outwards forever, gaining less and less
+    if (Math.abs(prevCost - cost) < costTolerance * Math.max(cost, 1)) {
       converged = true;
       convergenceReason = 'Cost tolerance reached';
       break;
