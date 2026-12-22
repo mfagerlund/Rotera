@@ -4318,6 +4318,7 @@ body {
 }
 
 .entity-table .length-cell {
+  white-space: nowrap;
   text-align: right;
   font-family: monospace;
   font-size: 11px;
