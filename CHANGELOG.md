@@ -24,7 +24,17 @@
   constraints are enough to place them. When no image can be placed, the message says what to add.
 - Images that nothing but lines and constraints can place are now tried from up to 16 random starting guesses. Every
   attempt used to make the same guess, and a wrong solution was then final.
-- A point whose clicks fit best infinitely far away no longer keeps the solver running until the iteration limit.
+- When no start fits two images, the solver now tries up to 60 starts moved far from the first camera pairs. All the
+  near ones could end in the same wrong solution.
+- A starting camera pair keeps the focal length that fits its shared points. A far vanishing point could replace it
+  with a poor one.
+- Vanishing points give the line of an axis but not its positive end. The starting camera pair could put the scene
+  upside down against its locked points. It now takes the directions that agree with the known coordinates.
+- A point on a line that is clicked in one image only no longer stops the first solver stage.
+- Optimize no longer starts from places inferred before the last change, and two solves running at the same time no
+  longer change each other's result.
+- A point whose clicks fit best infinitely far away no longer keeps the solver running until the iteration limit. The
+  solver stops once 50 iterations together lower the cost by less than a thousandth.
 - A good final solution was sometimes thrown away for the one of the first solver stage.
 - The spray can example solves about 7 times faster (31.4 s to 4.6 s side by side on a busy machine), with the same
   result. A marker on the wrong one of its two tilts is now found after a short solve instead of after full ones that

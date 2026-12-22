@@ -76,6 +76,15 @@ const GUESSED_START_ATTEMPTS: Attempt[] = [
   })),
 ];
 
+/**
+ * For when no start fits and a camera pair does best: the starting pairs moved far. The pairs themselves and small
+ * moves can all lead to the same wrong solution, and a fair share of these leads to the right one.
+ */
+const FAR_ATTEMPTS: Attempt[] = Array.from({ length: 12 }, (_, i) => ({
+  seed: 2000 + i * 7919, perturbCameras: 8, pairRank: i % 4, varyDirections: false,
+}));
+const MAX_FAR_CANDIDATES = 60;
+
 /** Residuals this close are the same solution or its mirror image: only rounding tells them apart. */
 const SAME_RESIDUAL_RATIO = 1.01;
 
@@ -252,6 +261,18 @@ export function generateAllCandidates(
   }
 
   return candidates;
+}
+
+/** The candidates that start from a camera pair (they come in both alignments), started from far around it instead. */
+function farCandidates(candidates: OptimizationCandidate[]): OptimizationCandidate[] {
+  const signs = candidates.filter(c => c.alignmentSign !== undefined && c.seed === ATTEMPTS[0].seed);
+  const hasFurtherAttempts = candidates.some(c => c.alignmentSign !== undefined && c.seed !== ATTEMPTS[0].seed);
+  if (!hasFurtherAttempts) return [];
+  return FAR_ATTEMPTS.slice(0, Math.floor(MAX_FAR_CANDIDATES / signs.length)).flatMap(attempt => signs.map(sign => ({
+    ...sign,
+    ...attempt,
+    description: makeDescription(sign.initStrategy, attempt.seed, sign.branch, sign.alignmentSign),
+  })));
 }
 
 /**
@@ -451,8 +472,8 @@ export async function testAllCandidates(
   // Candidates are ranked on the residual (norm over all residuals, constraints included).
   // It grows with the number of clicks, so whether a probe is good enough to stop the search
   // is also judged on its RMS reprojection error. When only the residual is good enough, the
-  // search goes on until two start groups (strategy + seed) reach the same best residual: from
-  // then on only strategies not tried yet are probed, not further seeds of those already tried.
+  // search goes on until two start groups (strategy + seed) reach the same best residual, unless it is
+  // poor: from then on only strategies not tried yet are probed, not further seeds of those already tried.
   const GOOD_ENOUGH_RESIDUAL = 10.0;
   const isGoodEnough = (residual: number, rms: number): boolean =>
     residual < GOOD_ENOUGH_RESIDUAL && rms < QUALITY_THRESHOLDS.EXCELLENT;
@@ -512,12 +533,23 @@ export async function testAllCandidates(
   const probedStrategies = new Map<InitStrategyId | undefined, number>();
   const groupResiduals: number[] = [];
   let groupResidual = Infinity;
+  let triedFar = false;
 
-  for (let i = 0; i < candidatesToTest.length; i++) {
+  for (let i = 0; ; i++) {
+    if (i === candidatesToTest.length && !triedFar && bestRms >= QUALITY_THRESHOLDS.ACCEPTABLE) {
+      triedFar = true;
+      // Where another kind of start does best, the camera pair is not what holds the solve back
+      if (rankProbes(probes)[0]?.candidate.alignmentSign !== undefined) {
+        const far = farCandidates(candidates);
+        log(`[Candidates] No start fits: ${far.length} more from far around the camera pairs`);
+        candidatesToTest = [...candidatesToTest, ...far];
+      }
+    }
+    if (i >= candidatesToTest.length) break;
     const candidate = candidatesToTest[i];
     const probedSeed = probedStrategies.get(candidate.initStrategy);
     const agreeing = groupResiduals.filter(r => r <= bestResidual * SAME_RESIDUAL_RATIO).length;
-    if (bestResidual < GOOD_ENOUGH_RESIDUAL && agreeing >= 2 && probedSeed !== undefined && probedSeed !== candidate.seed) {
+    if (bestResidual < GOOD_ENOUGH_RESIDUAL && bestRms < QUALITY_THRESHOLDS.ACCEPTABLE && agreeing >= 2 && probedSeed !== undefined && probedSeed !== candidate.seed) {
       continue;
     }
     probedStrategies.set(candidate.initStrategy, candidate.seed);

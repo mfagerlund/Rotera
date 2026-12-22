@@ -300,7 +300,7 @@ describe('Regression - Calibration', () => {
     expect(rms[1]).toBeCloseTo(rms[0], 6)
   })
 
-  // The next eight are variants of projects and fixtures that `npm run robustness` found: one click moved, or a click
+  // The next twelve are variants of projects and fixtures that `npm run robustness` found: one click moved, or a click
   // or a line removed. Each failed until the cause in its comment was fixed.
 
   // The two images share exactly seven points, and the 7-point estimate solved a wrong equation: it threw.
@@ -337,6 +337,30 @@ describe('Regression - Calibration', () => {
   it.concurrent('Loose Starting Pair.rotera', async () => {
     const result = await runTest('Loose Starting Pair.rotera', 0.5)
     expect(result.rmsReprojectionError!).toBeLessThan(0.5)
+  })
+
+  // A point on a line, clicked in one image only, stopped the first solver stage: 33 px.
+  it.concurrent('Point On Line In One Image.rotera', async () => {
+    const result = await runTest('Point On Line In One Image.rotera', 1)
+    expect(result.rmsReprojectionError!).toBeLessThan(1)
+  })
+
+  // Every camera pair that fits, and small moves of it, end in the same wrong solution: 3.6 px.
+  it.concurrent('Far Starting Pair.rotera', async () => {
+    const result = await runTest('Far Starting Pair.rotera', 0.5)
+    expect(result.rmsReprojectionError!).toBeLessThan(0.5)
+  })
+
+  // A far vanishing point replaced the focal length of the starting pair with a poor one: 21 px.
+  it.concurrent('Vanishing Point Far Away.rotera', async () => {
+    const result = await runTest('Vanishing Point Far Away.rotera', 2)
+    expect(result.rmsReprojectionError!).toBeLessThan(2)
+  })
+
+  // The cost fell by a hair every iteration, until the iteration limit.
+  it.concurrent('Creeping Point.rotera', async () => {
+    const result = await runTest('Creeping Point.rotera', 1)
+    expect(result.converged).toBe(true)
   })
 
   // Every camera pair started from the same guessed focal length and led to a wrong solution: 2.3 px.

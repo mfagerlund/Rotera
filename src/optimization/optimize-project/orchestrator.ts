@@ -196,6 +196,7 @@ export async function optimizeProject(
         canAnyUseVPStrict: canAnyUninitCameraUseVPStrict,
         canAnyUseVPRelaxed: canAnyUninitCameraUseVPRelaxed,
         pairRank,
+        alignmentSign: options._alignmentSign,
         strategy: options._initStrategy,
         circlesCanPlaceCameras: uninitializedCameras.some(vp => canCirclesPlace(vp, project.circles)),
       });

@@ -491,6 +491,7 @@ export class ConstraintSystem {
       // Uses collinear constraint: points A, P, B should be on a line
       if (line.coincidentPoints.size > 0) {
         for (const coincidentPoint of line.coincidentPoints) {
+          if (!this.points.has(coincidentPoint)) continue;
           const pointPInfo = getPointInfo(coincidentPoint);
 
           // Create collinear providers for the 3 points (A, P, B)

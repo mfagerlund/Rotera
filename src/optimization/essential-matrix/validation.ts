@@ -6,7 +6,7 @@ import type { Correspondence, RansacResult } from './types';
 import { estimateEssentialMatrix7Point, estimateEssentialMatrix8Point } from './estimation';
 import { decomposeEssentialMatrix, checkCheirality } from './decomposition';
 import { matmul3x3 } from './matrix-utils';
-import { createRng, type SeededRng } from '../seeded-random';
+import { SeededRng } from '../seeded-random';
 
 /**
  * Compute the Sampson error for a single correspondence against an Essential Matrix.
@@ -55,7 +55,7 @@ function randomSample(rng: SeededRng, count: number, max: number): number[] {
 /**
  * RANSAC-based Essential Matrix estimation using the 7-point algorithm, plus the least-squares estimate over
  * all points. Selects the solution with the most points in front of both cameras, then the lowest error.
- * The samples follow the solve's seed, so that another attempt can find another camera pair.
+ * The samples are the same every time, because the ranking is kept for all attempts of a solve.
  *
  * @param correspondences - All point correspondences
  * @param sampleCount - Number of 7-point samples to try
@@ -72,7 +72,7 @@ export function ransacEssentialMatrix(
     return null;
   }
 
-  const rng = createRng(400);
+  const rng = new SeededRng(442);
   const estimates: number[][][] = n >= 8 ? [estimateEssentialMatrix8Point(correspondences)] : [];
   for (let i = 0; i < (n === 7 ? 1 : sampleCount); i++) {
     estimates.push(...estimateEssentialMatrix7Point(randomSample(rng, 7, n).map(index => correspondences[index])));

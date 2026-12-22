@@ -31,8 +31,8 @@ interface CameraPair extends RansacResult {
   focalScale: number;
 }
 
-/** The last ranking: every candidate of a solve asks for the same one, and it takes longer than a rough solve. */
-let lastRanking: { key: string; pairs: CameraPair[] } | null = null;
+/** The last ranking per first camera: every candidate of a solve asks for the same one, and it takes longer than a rough solve. */
+const lastRankings = new WeakMap<Viewpoint, { key: string; pairs: CameraPair[] }>();
 
 /** The best camera pair for each focal length, the one that fits the shared points best first. */
 function rankCameraPairs(vp1: Viewpoint, vp2: Viewpoint, sharedPoints: { ip1: ImagePoint; ip2: ImagePoint }[]): CameraPair[] {
@@ -47,7 +47,8 @@ function rankCameraPairs(vp1: Viewpoint, vp2: Viewpoint, sharedPoints: { ip1: Im
     return { focalScale, correspondences };
   });
   const key = JSON.stringify(rankings);
-  if (lastRanking?.key !== key) {
+  let ranking = lastRankings.get(vp1);
+  if (ranking?.key !== key) {
     const pairs = rankings.flatMap(({ focalScale, correspondences }) => {
       const pair = ransacEssentialMatrix(correspondences, SAMPLES, 0.01);
       return pair ? [{ ...pair, focalScale }] : [];
@@ -55,9 +56,10 @@ function rankCameraPairs(vp1: Viewpoint, vp2: Viewpoint, sharedPoints: { ip1: Im
     // Errors are squares of ray coordinates, and a pixel is a smaller part of a longer focal length
     const squaredPixels = (pair: CameraPair) => pair.totalError * pair.focalScale ** 2;
     pairs.sort((a, b) => b.cheiralityScore - a.cheiralityScore || squaredPixels(a) - squaredPixels(b));
-    lastRanking = { key, pairs };
+    ranking = { key, pairs };
+    lastRankings.set(vp1, ranking);
   }
-  return lastRanking.pairs;
+  return ranking.pairs;
 }
 
 /**

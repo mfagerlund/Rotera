@@ -70,6 +70,9 @@ export interface TransparentLMOptions extends NonlinearLeastSquaresOptions {
 /** Range of the adaptive damping factor lambda. */
 const MIN_DAMPING = 1e-10;
 const MAX_DAMPING = 1e10;
+/** A cost that falls by less than this share over this many iterations has stopped falling. */
+const CREEP_ITERATIONS = 50;
+const CREEP_TOLERANCE = 1e-3;
 
 /** Largest acceleration, relative to the straight step, that is still trusted (Transtrum & Sethna's alpha). */
 const MAX_ACCELERATION_RATIO = 0.75;
@@ -207,6 +210,7 @@ export function transparentLM(
 
   let pointsBehind = countBehind(variables);
   let prevCost = Infinity;
+  const costs: number[] = [];
   let lambda = Math.max(initialDamping, MIN_DAMPING);
   let converged = false;
   let convergenceReason = 'Max iterations reached';
@@ -245,6 +249,14 @@ export function transparentLM(
     if (Math.abs(prevCost - cost) < costTolerance * Math.max(cost, 1)) {
       converged = true;
       convergenceReason = 'Cost tolerance reached';
+      break;
+    }
+
+    // Such a point can also creep: every step gains more than that, and all of them together next to nothing
+    costs.push(cost);
+    if (iter >= CREEP_ITERATIONS && costs[iter - CREEP_ITERATIONS] - cost < CREEP_TOLERANCE * Math.max(cost, 1)) {
+      converged = true;
+      convergenceReason = 'Cost creeps';
       break;
     }
 

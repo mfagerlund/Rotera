@@ -45,6 +45,9 @@ export interface InitializeCamerasOptions {
   /** Which starting camera pair to take: 0 is the one that fits the shared points best */
   pairRank: number;
 
+  /** Which of the directions the scene can face to take, when the lines leave two (from candidate testing) */
+  alignmentSign?: 'positive' | 'negative';
+
   /** Explicit strategy to use (from candidate testing). If undefined, uses legacy cascade. */
   strategy?: InitStrategyId;
 }
@@ -118,7 +121,7 @@ function initializeCamerasWithStrategy(options: InitializeCamerasOptions): Camer
       const vp2 = uninitializedCameras[1];
 
       // In strategy mode, never skip VP hybrid - let it try the best it can
-      const emResult = runEssentialMatrixInitialization(vp1, vp2, false, options.pairRank);
+      const emResult = runEssentialMatrixInitialization(vp1, vp2, false, options.pairRank, options.alignmentSign);
 
       if (emResult.success) {
         camerasInitialized.push(vp1.name, vp2.name);
@@ -225,7 +228,7 @@ function initializeCamerasLegacy(options: InitializeCamerasOptions): CameraIniti
       const vp1 = uninitializedCameras[0];
       const vp2 = uninitializedCameras[1];
 
-      const emResult = runEssentialMatrixInitialization(vp1, vp2, diagnostics.steppedVPInitReverted, options.pairRank);
+      const emResult = runEssentialMatrixInitialization(vp1, vp2, diagnostics.steppedVPInitReverted, options.pairRank, options.alignmentSign);
 
       if (emResult.success) {
         camerasInitialized.push(vp1.name, vp2.name);
