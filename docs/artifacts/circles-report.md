@@ -2,7 +2,7 @@
 
 Rotera can now solve round things. Press C, click along the outline of a rim in each image, state the
 axis and the diameter if they are known, and solve. Two circles on the ends of one line are a cylinder.
-Everything below was measured on synthetic images; no real photos of round objects were available.
+The numbers below are from synthetic images; `candemo-report.md` has a spray can in real photos.
 
 ## Accuracy
 
@@ -47,7 +47,3 @@ Tests: 499 passed, 2 skipped. Duplication: 2.0 % of lines, 2.6 % of tokens. `che
 - The per-image table in the solve results lists ordinary points only. The error of circle clicks is in the
   Circles section below it.
 - The World View does not draw circles; the solved outline is drawn over the images.
-
-## Open
-
-An example project from real photos: none have been placed in `F:/scratch/rotera-circles/photos/`.

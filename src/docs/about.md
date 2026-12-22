@@ -103,6 +103,8 @@ Cans, lids and holes have no corners to click. With the **Circle** tool (**C**) 
 - **Add the other end of a cylinder** makes a second circle of the same size on the same axis
 - Mark at least one ordinary point beside the round object, so that the solver knows how it is turned
 
+The example **Spray Can With Markers** has three circles on one axis.
+
 ### Viewpoint List
 
 The left panel shows all your loaded images (viewpoints). You can:

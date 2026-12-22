@@ -148,7 +148,7 @@ Clearing browser data or switching browsers will lose signed-out projects unless
 
 ## Example Projects
 
-Example projects are available at [rotera.xyz/examples/](https://rotera.xyz/examples/). These demonstrate various workflows and can be imported directly.
+Example projects are available at [rotera.xyz/examples/](https://rotera.xyz/examples/). These demonstrate various workflows and can be imported directly. "Spray Can With Markers" shows printed markers and circles on real photos.
 
 ## Technical Details
 

@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Fixed
+- Changes made to a line in the Lines manager were dropped when you clicked Update.
+- With many markers the detection dialog grew taller than the window and its button was out of reach. It scrolls now,
+  as does the calibration sheet dialog.
 - Markers that are out of focus are found: detection also reads the image at half and quarter size and refines the
   corners back up to the full image. On three phone photos with background blur it went from 0 to 28 markers.
 - A marker seen in one photo could be solved with the wrong one of its two possible tilts, centimeters out of the
@@ -28,6 +31,8 @@
   tilts and keeps the one with the lower error.
 
 ### Added
+- Example project "Spray Can With Markers": three phone photos, 14 markers and three circles
+  (`docs/artifacts/candemo-report.md`).
 - Marker detection reads OpenCV's DICT_5X5_100 (IDs 0 to 99) as well as the original ArUco dictionary, and a size typed
   for one marker that is not from a Rotera sheet is filled in for the others in the image.
 - The size of an ArUco marker is optional. A marker without one is still a rigid square, and the solver finds its edge.
