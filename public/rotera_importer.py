@@ -11,7 +11,7 @@
 bl_info = {
     "name": "Rotera Project Importer",
     "author": "Rotera (rotera.xyz)",
-    "version": (1, 0, 0),
+    "version": (1, 1, 0),
     "blender": (2, 80, 0),
     "location": "File > Import > Rotera Project",
     "description": "Import photogrammetry projects from Rotera",
@@ -112,49 +112,24 @@ def load_image_from_data_url(data_url, name):
 # =============================================================================
 
 def rotera_to_blender_position(xyz):
-    """Convert position from Rotera (Y-up) to Blender (Z-up): [x, y, z] -> [x, z, -y]"""
+    """Convert from Rotera (Y-up) to Blender (Z-up): [x, y, z] -> [x, -z, y]"""
     x, y, z = xyz
-    return Vector((x, z, -y))
+    return Vector((x, -z, y))
 
 
 def rotera_to_blender_quaternion(quat):
     """
-    Convert camera quaternion from Rotera to Blender using direction vectors.
+    Convert a world-to-camera quaternion [w, x, y, z] to a Blender camera quaternion.
+
+    Rotera cameras have +X right, +Y down and +Z forward; Blender cameras have +X right,
+    +Y up and look along -Z. The Blender camera axes are Rotera's X, -Y and -Z.
     """
-    q = Quaternion((quat[0], quat[1], quat[2], quat[3]))
-    q_inv = q.inverted()
-
-    # Rotera camera looks at -Z, extract look and up directions
-    look_rotera = q_inv @ Vector((0, 0, -1))
-    up_rotera = q_inv @ Vector((0, 1, 0))
-
-    # Convert directions: [x, y, z] -> [x, z, -y] for look, [x, z, y] for up
-    look_blend = Vector((look_rotera.x, look_rotera.z, -look_rotera.y))
-    up_blend = Vector((up_rotera.x, up_rotera.z, up_rotera.y))
-
-    # Build rotation matrix for Blender camera
-    forward = look_blend.normalized()
-
-    # Orthogonalize: right = forward x up
-    right = forward.cross(up_blend)
-    if right.length < 0.001:
-        right = forward.cross(Vector((0, 0, 1)))
-        if right.length < 0.001:
-            right = forward.cross(Vector((0, 1, 0)))
-    right.normalize()
-
-    # Recompute up to be perpendicular
-    up = right.cross(forward)
-    up.normalize()
-
-    # Build matrix: columns are X (right), Y (up), Z (-forward)
-    rot_matrix = Matrix((
-        (right.x, up.x, -forward.x),
-        (right.y, up.y, -forward.y),
-        (right.z, up.z, -forward.z)
-    ))
-
-    return rot_matrix.to_quaternion()
+    camera_to_world = Quaternion(quat).inverted()
+    axes = [
+        rotera_to_blender_position(camera_to_world @ Vector(axis))
+        for axis in ((1, 0, 0), (0, -1, 0), (0, 0, -1))
+    ]
+    return Matrix(axes).transposed().to_quaternion()
 
 
 # =============================================================================
@@ -250,21 +225,21 @@ def create_cameras(project, collection, scale, import_bg_images, image_dir):
         pp_x = vp.get('principalPointX', image_width / 2)
         pp_y = vp.get('principalPointY', image_height / 2)
 
-        # Convert to Blender units (36mm sensor width)
+        # With sensor_fit AUTO, sensor_width spans the longer image side, and lens and
+        # both shifts are fractions of that side
         sensor_width = 36.0
-        sensor_height = sensor_width * (image_height / image_width)
-        focal_length_mm = (focal_length_px / image_width) * sensor_width
+        long_side = max(image_width, image_height)
+        focal_length_mm = (focal_length_px / long_side) * sensor_width
 
         # Create camera data
         cam_data = bpy.data.cameras.new(name)
         cam_data.lens = focal_length_mm
         cam_data.sensor_width = sensor_width
-        cam_data.sensor_height = sensor_height
         cam_data.sensor_fit = 'AUTO'
 
-        # Principal point offset (Y-flipped for image coords -> Blender)
-        cam_data.shift_x = (pp_x / image_width) - 0.5
-        cam_data.shift_y = 0.5 - (pp_y / image_height)
+        # A shift moves the frame, so the principal point moves the other way in the image
+        cam_data.shift_x = (image_width / 2 - pp_x) / long_side
+        cam_data.shift_y = (pp_y - image_height / 2) / long_side
 
         # Create camera object
         cam_obj = bpy.data.objects.new(name, cam_data)

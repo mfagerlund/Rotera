@@ -97,7 +97,7 @@ For scenes with multiple viewpoints:
 ## Coordinate System
 
 Rotera uses Y-up coordinates. The importer converts to Blender's Z-up:
-- Rotera `[x, y, z]` → Blender `[x, z, -y]`
+- Rotera `[x, y, z]` → Blender `[x, -z, y]`
 
 ## Custom Properties
 

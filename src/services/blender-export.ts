@@ -326,18 +326,16 @@ cameras_data = [
       const pos = toBlenderCoords(vp.position, scale)
       const rot = toBlenderCameraQuaternion(vp.rotation)
 
-      // Calculate sensor dimensions for Blender
-      // Blender uses sensor_width in mm and focal length in mm
-      // We'll use a standard 36mm sensor width and calculate focal length accordingly
+      // With sensor_fit AUTO, sensor_width spans the longer image side, and lens and both
+      // shifts are fractions of that side.
       const sensorWidth = 36.0  // mm (full frame equivalent)
-      const sensorHeight = sensorWidth * (vp.imageHeight / vp.imageWidth)  // Match image aspect ratio
-      const focalLengthMm = (vp.focalLength / vp.imageWidth) * sensorWidth
+      const longSide = Math.max(vp.imageWidth, vp.imageHeight)
+      const focalLengthMm = (vp.focalLength / longSide) * sensorWidth
 
-      // Principal point: convert from pixel coords to Blender shift
-      // Image Y goes down (0=top), Blender shift_y goes up (positive = up)
-      // shift = (pp / size) - 0.5, but Y needs to be flipped
-      const shiftX = (vp.principalPointX / vp.imageWidth) - 0.5
-      const shiftY = 0.5 - (vp.principalPointY / vp.imageHeight)  // Flipped for Y-down to Y-up
+      // A shift moves the frame, so the principal point moves the other way in the image:
+      // u0 = w/2 - shift_x * longSide, v0 (from the top) = h/2 + shift_y * longSide
+      const shiftX = (vp.imageWidth / 2 - vp.principalPointX) / longSide
+      const shiftY = (vp.principalPointY - vp.imageHeight / 2) / longSide
 
       scriptParts.push(`    {
         "name": "${escapeString(vp.name)}",
@@ -346,7 +344,6 @@ cameras_data = [
         "rotation": (${rot[0].toFixed(6)}, ${rot[1].toFixed(6)}, ${rot[2].toFixed(6)}, ${rot[3].toFixed(6)}),
         "focal_length": ${focalLengthMm.toFixed(4)},
         "sensor_width": ${sensorWidth.toFixed(1)},
-        "sensor_height": ${sensorHeight.toFixed(4)},
         "image_width": ${vp.imageWidth},
         "image_height": ${vp.imageHeight},
         "shift_x": ${shiftX.toFixed(6)},
@@ -365,11 +362,9 @@ def create_cameras():
         cam = bpy.data.cameras.new(cam_data["name"])
         cam.lens = cam_data["focal_length"]
         cam.sensor_width = cam_data["sensor_width"]
-        cam.sensor_height = cam_data["sensor_height"]
-        cam.sensor_fit = 'AUTO'  # Let Blender choose based on aspect ratio
+        cam.sensor_fit = 'AUTO'  # sensor_width spans the longer image side
 
-        # Set principal point offset (shift)
-        # Pre-computed with correct Y-flip for image coords -> Blender coords
+        # Principal point offset
         cam.shift_x = cam_data["shift_x"]
         cam.shift_y = cam_data["shift_y"]
 
