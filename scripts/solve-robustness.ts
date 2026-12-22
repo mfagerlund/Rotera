@@ -23,6 +23,7 @@
  *        --first-seed=N   number of the first of them (default 1)
  *        --variant=ID     only this variant, such as jitter:2
  *        --write=FOLDER   save the failing variants as .rotera files
+ *        --times=FILE     save the result and the seconds of every variant as tab-separated lines
  *        --log            print the optimizer's log of each solve (one process)
  *        --workers=N      parallel processes (default 16)
  * Exits with 1 when anything failed.
@@ -399,6 +400,11 @@ async function main() {
     for (const o of failed) {
       if (o.content) fs.writeFileSync(path.join(folder, `${o.path}, ${o.variant}.rotera`.replace(/[/:#]/g, '-')), o.content)
     }
+  }
+
+  for (const file of options('times')) {
+    fs.writeFileSync(file, outcomes.filter(o => !o.skipped)
+      .map(o => [o.path, o.variant, o.seconds.toFixed(2), o.failure ?? 'ok', o.detail].join('\t')).sort().join('\n') + '\n')
   }
 
   console.log('| Variant | Solved | Failed | Skipped |\n|---|---|---|---|')

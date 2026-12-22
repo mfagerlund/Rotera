@@ -13,6 +13,7 @@ import { WorldPoint } from '../../entities/world-point';
 import { Viewpoint } from '../../entities/viewpoint';
 import { generateAllInferenceBranches, InferenceBranch } from '../inference-branching';
 import { canInitializeWithVanishingPoints } from '../vanishing-points';
+import { knownPointsSettleScene } from '../coordinate-alignment';
 import { QUALITY_THRESHOLDS } from '../quality-thresholds';
 import { log, logDebug, setCandidateProgress } from '../optimization-logger';
 import { OPTIMIZE_PROJECT_DEFAULTS, type OptimizeProjectOptions, type OptimizeProjectResult } from './types';
@@ -87,6 +88,12 @@ const MAX_FAR_CANDIDATES = 60;
 
 /** Residuals this close are the same solution or its mirror image: only rounding tells them apart. */
 const SAME_RESIDUAL_RATIO = 1.01;
+
+/**
+ * RMS (px) below which a solution that two start groups reach is taken for the right one. Clicks that are each
+ * off by up to 3 px give about 2 px, and the wrong solutions that several camera pairs share start at 3.6 px.
+ */
+const AGREED_RMS = 2.5;
 
 /**
  * Possible solutions first, then by residual. Probes that reach the same residual keep the order
@@ -183,6 +190,13 @@ export function generateAllCandidates(
   const allAttempts = startsFromGuesses ? GUESSED_START_ATTEMPTS : ATTEMPTS;
   const attempts = maxAttempts > 1 ? allAttempts : allAttempts.slice(0, 1);
 
+  // Camera pairs are turned to vanishing points, or to axis lines unless known points settle the scene, which
+  // leaves two alignments to choose from. Without either, both would be the same start.
+  const turnsToLines = Array.from(project.lines).some(line => ['x', 'y', 'z'].includes(line.direction)) &&
+    !knownPointsSettleScene(project.worldPoints);
+  const hasAxisDirections = turnsToLines || viewpointArray.some(vp => vp.vanishingLines.size > 0);
+  const alignmentSigns = hasAxisDirections ? ['positive', 'negative'] as const : ['positive'] as const;
+
   // If we have multiple viable strategies, generate candidates per strategy
   if (viableStrategies.length > 1) {
     for (const strategy of viableStrategies) {
@@ -195,20 +209,13 @@ export function generateAllCandidates(
       for (const attempt of seedsForStrategy) {
         for (const branch of branchesToTest) {
           if (strategyDef.hasAlignmentAmbiguity) {
-            candidates.push({
+            candidates.push(...alignmentSigns.map(alignmentSign => ({
               initStrategy: strategy,
               ...attempt,
               branch,
-              alignmentSign: 'positive',
-              description: makeDescription(strategy, attempt.seed, branch, 'positive'),
-            });
-            candidates.push({
-              initStrategy: strategy,
-              ...attempt,
-              branch,
-              alignmentSign: 'negative',
-              description: makeDescription(strategy, attempt.seed, branch, 'negative'),
-            });
+              alignmentSign,
+              description: makeDescription(strategy, attempt.seed, branch, alignmentSign),
+            })));
           } else {
             candidates.push({
               initStrategy: strategy,
@@ -231,20 +238,13 @@ export function generateAllCandidates(
     for (const attempt of attempts) {
       for (const branch of branchesToTest) {
         if (mightUseEssentialMatrix) {
-          candidates.push({
+          candidates.push(...alignmentSigns.map(alignmentSign => ({
             initStrategy: undefined,
             ...attempt,
             branch,
-            alignmentSign: 'positive',
-            description: makeDescription(undefined, attempt.seed, branch, 'positive'),
-          });
-          candidates.push({
-            initStrategy: undefined,
-            ...attempt,
-            branch,
-            alignmentSign: 'negative',
-            description: makeDescription(undefined, attempt.seed, branch, 'negative'),
-          });
+            alignmentSign,
+            description: makeDescription(undefined, attempt.seed, branch, alignmentSign),
+          })));
         } else {
           candidates.push({
             initStrategy: undefined,
@@ -257,13 +257,13 @@ export function generateAllCandidates(
       }
     }
 
-    log(`[Candidates] Generated ${candidates.length} candidates (attempts=${attempts.length}, branches=${branchesToTest.length}, alignments=${mightUseEssentialMatrix ? 2 : 1})`);
+    log(`[Candidates] Generated ${candidates.length} candidates (attempts=${attempts.length}, branches=${branchesToTest.length}, alignments=${mightUseEssentialMatrix ? alignmentSigns.length : 1})`);
   }
 
   return candidates;
 }
 
-/** The candidates that start from a camera pair (they come in both alignments), started from far around it instead. */
+/** The candidates that start from a camera pair (in each alignment there is), started from far around it instead. */
 function farCandidates(candidates: OptimizationCandidate[]): OptimizationCandidate[] {
   const signs = candidates.filter(c => c.alignmentSign !== undefined && c.seed === ATTEMPTS[0].seed);
   const hasFurtherAttempts = candidates.some(c => c.alignmentSign !== undefined && c.seed !== ATTEMPTS[0].seed);
@@ -471,9 +471,9 @@ export async function testAllCandidates(
 
   // Candidates are ranked on the residual (norm over all residuals, constraints included).
   // It grows with the number of clicks, so whether a probe is good enough to stop the search
-  // is also judged on its RMS reprojection error. When only the residual is good enough, the
-  // search goes on until two start groups (strategy + seed) reach the same best residual, unless it is
-  // poor: from then on only strategies not tried yet are probed, not further seeds of those already tried.
+  // is also judged on its RMS reprojection error. Short of that, the search goes on until two start groups
+  // (strategy + seed) reach the same best residual with an RMS that clicks a little off can explain:
+  // from then on only strategies not tried yet are probed, not further seeds of those already tried.
   const GOOD_ENOUGH_RESIDUAL = 10.0;
   const isGoodEnough = (residual: number, rms: number): boolean =>
     residual < GOOD_ENOUGH_RESIDUAL && rms < QUALITY_THRESHOLDS.EXCELLENT;
@@ -534,9 +534,11 @@ export async function testAllCandidates(
   const groupResiduals: number[] = [];
   let groupResidual = Infinity;
   let triedFar = false;
+  const isAgreed = (): boolean =>
+    bestRms < AGREED_RMS && groupResiduals.filter(r => r <= bestResidual * SAME_RESIDUAL_RATIO).length >= 2;
 
   for (let i = 0; ; i++) {
-    if (i === candidatesToTest.length && !triedFar && bestRms >= QUALITY_THRESHOLDS.ACCEPTABLE) {
+    if (i === candidatesToTest.length && !triedFar && bestRms >= QUALITY_THRESHOLDS.ACCEPTABLE && !isAgreed()) {
       triedFar = true;
       // Where another kind of start does best, the camera pair is not what holds the solve back
       if (rankProbes(probes)[0]?.candidate.alignmentSign !== undefined) {
@@ -548,8 +550,7 @@ export async function testAllCandidates(
     if (i >= candidatesToTest.length) break;
     const candidate = candidatesToTest[i];
     const probedSeed = probedStrategies.get(candidate.initStrategy);
-    const agreeing = groupResiduals.filter(r => r <= bestResidual * SAME_RESIDUAL_RATIO).length;
-    if (bestResidual < GOOD_ENOUGH_RESIDUAL && bestRms < QUALITY_THRESHOLDS.ACCEPTABLE && agreeing >= 2 && probedSeed !== undefined && probedSeed !== candidate.seed) {
+    if (isAgreed() && probedSeed !== undefined && probedSeed !== candidate.seed) {
       continue;
     }
     probedStrategies.set(candidate.initStrategy, candidate.seed);
