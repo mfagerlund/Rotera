@@ -397,6 +397,29 @@ describe('Reprojection Providers', () => {
     verifyGradient(provider, variables);
   });
 
+  it.each([
+    ['in front of the camera', 5],
+    ['behind the camera', -5],
+  ])('gradients with free intrinsics match numerical, point %s', (_, z) => {
+    const camera = { ...intrinsics, fy: 1200, k1: 0.1, k2: -0.02, p1: 0.003, p2: -0.002 };
+    const providers = createReprojectionProviders(
+      [0, 1, 2],
+      [3, 4, 5],
+      [6, 7, 8, 9],
+      camera,
+      { observedU: 400, observedV: 200 },
+      getWorldPoint,
+      getCameraPos,
+      getQuat,
+      { focalLength: 10, cx: 11, cy: 12 }
+    );
+    const variables = new Float64Array([0.7, -0.4, z, 0.1, 0.2, -0.3, 0.97, 0.1, -0.15, 0.12, 900, 310, 250]);
+
+    expect(providers[0].variableIndices).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(providers[1].variableIndices).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12]);
+    providers.forEach(provider => verifyGradient(provider, variables));
+  });
+
   it('createReprojectionVProvider gradient matches numerical', () => {
     const provider = createReprojectionVProvider(
       [0, 1, 2],

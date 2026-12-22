@@ -20,6 +20,8 @@
 - The solver factors the normal equations with one dense Cholesky (`analytical/damped-cholesky.ts`).
   The sparse matrix, conjugate gradient and solver-switch code is gone. Each row is factored from its first
   nonzero column, which skips most of the work on point rows.
+- Reprojection residuals have analytic gradients for focal length and principal point (were finite
+  differences) and transform each point once per evaluation. The unused numerical gradient wrapper is gone.
 - The final solve ends by freeing the intrinsics of cameras that were held (vanishing lines, single
   axis) and dropping the single-axis regularization. Candidate probes skip this step.
 - Candidate testing stops trying new seeds when two starts reach the same residual, not at the first
