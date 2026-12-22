@@ -219,7 +219,8 @@ export function useDomainOperations(
       file.name,
       imageHash,
       imageLoadResult.imageWidth,
-      imageLoadResult.imageHeight
+      imageLoadResult.imageHeight,
+      { metadata: imageLoadResult.exifFrame ? { exif: { frame: imageLoadResult.exifFrame } } : undefined }
     )
 
     project.addViewpoint(viewpoint)

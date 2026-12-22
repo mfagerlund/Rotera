@@ -8,6 +8,13 @@
   into a marker.
 - Marker detection handles several markers per image and asks for each one whether it is a marker the
   project already has or a new one. A marker is one fixed placement; a moved print is a new marker.
+- Markers list (Entities menu and bottom bar): select, rename, delete, and detect a marker again in all its
+  images with sub-pixel corners. The image view outlines each marker with its number, highlighted when selected,
+  and thumbnails get a badge.
+- A warning when an added image looks cropped: its size does not match the full frame in the EXIF data, or its
+  shape is not one a camera produces. The image gets a crop icon on its thumbnail, and a solve below Excellent
+  names the cropped images as a possible reason. Unticking "Image may be cropped" in Edit image
+  hides the icon and the solve reason.
 - "Corner" tool (E) in the image view: stroke two edges and the image point goes where the fitted edges
   intersect, for corners that are rounded or hidden. Works for a new point and for the selected one. The two
   edges are saved with the image point, so it can be snapped again; moving the point by hand drops them.

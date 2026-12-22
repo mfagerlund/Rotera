@@ -3,8 +3,9 @@
 import React from 'react'
 import { observer } from 'mobx-react-lite'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faArrowsUpDown, faCheck, faPencil, faTrash, faCopy, faVideo, faImage, faQrcode } from '@fortawesome/free-solid-svg-icons'
+import { faArrowsUpDown, faCheck, faPencil, faTrash, faCopy, faVideo, faImage, faQrcode, faCropSimple } from '@fortawesome/free-solid-svg-icons'
 import { faCircle } from '@fortawesome/free-regular-svg-icons'
+import { CROPPED_IMAGE_HINT, looksCropped } from '../../utils/cropDetection'
 import { getEntityKey } from '../../utils/entityKeys'
 import type { ImageNavigationItemProps } from './types'
 import { useImageBounds } from './hooks/useImageBounds'
@@ -305,6 +306,25 @@ export const ImageNavigationItem: React.FC<ImageNavigationItemProps> = observer(
           onWorldPointClick={onWorldPointClick}
           onWorldPointRightClick={onWorldPointRightClick}
         />
+
+        {looksCropped(image) && (
+          <span
+            title={CROPPED_IMAGE_HINT}
+            style={{
+              position: 'absolute',
+              left: '4px',
+              bottom: '8px',
+              zIndex: 101,
+              padding: '2px 5px',
+              fontSize: '11px',
+              color: 'var(--warning-color)',
+              backgroundColor: 'rgba(0, 0, 0, 0.75)',
+              borderRadius: '3px'
+            }}
+          >
+            <FontAwesomeIcon icon={faCropSimple} />
+          </span>
+        )}
       </div>
     </div>
   )

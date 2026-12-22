@@ -5,6 +5,8 @@ import { observer } from 'mobx-react-lite'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faPlus } from '@fortawesome/free-solid-svg-icons'
 import { ImageUtils } from '../../utils/imageUtils'
+import { describeCrop } from '../../utils/cropDetection'
+import { showToast } from '../../utils/toast'
 import { useConfirm } from '../ConfirmDialog'
 import ImageEditor from '../ImageEditor'
 import { MarkerDetectionDialog } from '../MarkerDetectionDialog'
@@ -13,6 +15,8 @@ import type { ImageNavigationToolbarProps, ImageNavigationToolbarRef } from './t
 import type { Viewpoint } from '../../entities/viewpoint'
 import type { WorldPoint } from '../../entities/world-point'
 import { getEntityKey } from '../../utils/entityKeys'
+
+const CROP_WARNING_MS = 12000
 
 export const ImageNavigationToolbar = observer(forwardRef<ImageNavigationToolbarRef, ImageNavigationToolbarProps>(({
   project,
@@ -60,7 +64,7 @@ export const ImageNavigationToolbar = observer(forwardRef<ImageNavigationToolbar
     const files = event.target.files
     if (!files) return
 
-    let lastAddedViewpoint: Viewpoint | undefined
+    const addedViewpoints: Viewpoint[] = []
 
     for (const file of Array.from(files)) {
       try {
@@ -72,7 +76,7 @@ export const ImageNavigationToolbar = observer(forwardRef<ImageNavigationToolbar
 
         const newViewpoint = await onImageAdd(file)
         if (newViewpoint) {
-          lastAddedViewpoint = newViewpoint
+          addedViewpoints.push(newViewpoint)
         }
       } catch (error) {
         console.error('Failed to load image:', error)
@@ -81,9 +85,12 @@ export const ImageNavigationToolbar = observer(forwardRef<ImageNavigationToolbar
     }
 
     // Auto-select the last added viewpoint
-    if (lastAddedViewpoint) {
-      onImageSelect(lastAddedViewpoint)
+    if (addedViewpoints.length > 0) {
+      onImageSelect(addedViewpoints[addedViewpoints.length - 1])
     }
+
+    const cropWarning = describeCrop(addedViewpoints, project.viewpoints)
+    if (cropWarning) showToast(`⚠️ ${cropWarning}`, CROP_WARNING_MS)
 
     // Reset file input
     event.target.value = ''

@@ -10,6 +10,7 @@ Rotera is a sparse Structure-from-Motion tool that lets you reconstruct 3D geome
 
 - **Multi-camera solving** - Link multiple photos together through shared world points
 - **Constraint-based reconstruction** - Use distances, angles, axis alignments, and coplanarity constraints
+- **Crop warning** - Tells you when a photo looks cropped, since the uncropped original is easier to solve
 - **No installation required** - Runs entirely in your browser
 - **Blender integration** - Import cameras, geometry, and background images for camera mapping/projection
 - **Export formats** - Download `.rotera` project files for Blender, or raw geometry data
@@ -43,7 +44,21 @@ See [BLENDER.md](BLENDER.md) for detailed instructions.
 | **World Point (WP)** | A 3D point that can be observed in multiple images |
 | **Image Point (IP)** | A 2D observation linking a world point to a pixel |
 | **Viewpoint** | A camera with intrinsics and pose |
+| **ArUco Marker** | A printed square of known size, with four corner world points |
 | **Constraint** | Geometric relationships: distances, angles, alignments |
+
+## ArUco Markers
+
+Print a calibration sheet, put it next to the subject and photograph both. The marker button on an image finds
+the markers in it and places their corners with sub-pixel precision. The first marker sets origin, axes and
+scale. The solver moves every other marker as one rigid square of its known size.
+
+**A marker is one fixed placement relative to the subject.** Every image that shows it must show it in that same
+placement. If you move the sheet between photos, the moved print is a new marker, even though its number is the
+same. The detection dialog suggests an existing marker when the number matches; choose "new marker" if the sheet
+was moved.
+
+The Markers list (Entities menu) renames and deletes markers, and detects a marker again in all its images.
 
 ## Corner from Edges
 

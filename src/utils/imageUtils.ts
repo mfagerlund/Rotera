@@ -1,11 +1,15 @@
 // Image processing utilities for adding images to a project
 
+import { EXIF_SEARCH_BYTES, readExifFrame, type ExifFrame } from './exif'
+
 export interface ImageLoadResult {
   name: string
   /** The image, downscaled to at most 1920 px and re-encoded as JPEG. */
   blob: Blob
   imageWidth: number
   imageHeight: number
+  /** From the original file: re-encoding drops the EXIF data. */
+  exifFrame: ExifFrame | null
 }
 
 const MAX_IMAGE_SIZE = 1920
@@ -23,6 +27,8 @@ export class ImageUtils {
       })
 
       let { width, height } = img
+      const exifFrame = readExifFrame(await file.slice(0, EXIF_SEARCH_BYTES).arrayBuffer(), width, height)
+
       if (width > MAX_IMAGE_SIZE || height > MAX_IMAGE_SIZE) {
         const scale = MAX_IMAGE_SIZE / Math.max(width, height)
         width = Math.round(width * scale)
@@ -42,7 +48,8 @@ export class ImageUtils {
         name: file.name.replace(/\.[^/.]+$/, ''), // Remove file extension
         blob,
         imageWidth: width,
-        imageHeight: height
+        imageHeight: height,
+        exifFrame
       }
     } finally {
       URL.revokeObjectURL(sourceUrl)

@@ -7,6 +7,7 @@ import { Viewpoint } from '../../entities/viewpoint'
 import { ImagePoint } from '../../entities/imagePoint'
 import { CoplanarPointsConstraint } from '../../entities/constraints/coplanar-points-constraint'
 import { OutlierInfo, SolveQuality, formatRmsError } from '../../optimization/optimize-project'
+import { describeCropInSolve } from '../../utils/cropDetection'
 import { getEntityKey } from '../../utils/entityKeys'
 import { formatXyz } from '../../utils/formatters'
 
@@ -91,6 +92,10 @@ export const OptimizationResults: React.FC<OptimizationResultsProps> = observer(
   isLineSelected,
   isCoplanarConstraintSelected
 }) => {
+  const cropReason = results && (!results.converged || results.quality.stars < 4)
+    ? describeCropInSolve(project.viewpoints)
+    : null
+
   // Compute per-viewpoint errors
   const getViewpointErrors = (vp: Viewpoint) => {
     const imagePointErrors: Array<{imagePoint: ImagePoint, worldPointName: string, error: number, residuals: number[]}> = []
@@ -202,6 +207,20 @@ export const OptimizationResults: React.FC<OptimizationResultsProps> = observer(
               </>
             )}
           </div>
+
+          {cropReason && (
+            <p style={{
+              margin: '12px 0 0 0',
+              padding: '12px',
+              fontSize: '12px',
+              color: '#856404',
+              backgroundColor: '#fff3cd',
+              border: '2px solid #ffc107',
+              borderRadius: '4px'
+            }}>
+              ⚠️ {cropReason}
+            </p>
+          )}
 
           {/* Outlier Detection */}
           {results && results.outliers && results.outliers.length > 0 && (() => {

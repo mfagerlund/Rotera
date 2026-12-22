@@ -1,3 +1,5 @@
+import type { ExifFrame } from '../../utils/exif'
+
 /**
  * EXIF camera data that may be extracted from image metadata
  */
@@ -17,6 +19,7 @@ export interface ExifData {
   // Image info
   dateTime?: string
   orientation?: number
+  frame?: ExifFrame
 
   // GPS data
   gpsLatitude?: number
