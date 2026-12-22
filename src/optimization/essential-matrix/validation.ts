@@ -5,6 +5,7 @@
 import type { Correspondence, RansacResult } from './types';
 import { estimateEssentialMatrix7Point, estimateEssentialMatrix8Point } from './estimation';
 import { decomposeEssentialMatrix, checkCheirality } from './decomposition';
+import { matmul3x3 } from './matrix-utils';
 import { createRng, type SeededRng } from '../seeded-random';
 
 /**
@@ -34,6 +35,14 @@ function computeSampsonError(E: number[][], c: Correspondence): number {
 /** Total Sampson error of all points, where a badly misplaced point counts for no more than `maxError` */
 function computeTotalSampsonError(E: number[][], correspondences: Correspondence[], maxError: number): number {
   return correspondences.reduce((total, c) => total + Math.min(computeSampsonError(E, c), maxError), 0);
+}
+
+/**
+ * E = [t]x R. An estimate from points is only close to this form, so it can fit the points
+ * well while the camera pair taken from it does not.
+ */
+function essentialMatrixOf(R: number[][], [x, y, z]: number[]): number[][] {
+  return matmul3x3([[0, -z, y], [z, 0, -x], [-y, x, 0]], R);
 }
 
 /** `count` different indices below `max` */
@@ -70,11 +79,12 @@ export function ransacEssentialMatrix(
   }
 
   let best: RansacResult | null = null;
-  for (const E of estimates) {
-    const totalError = computeTotalSampsonError(E, correspondences, maxError);
-    for (const { R, t } of decomposeEssentialMatrix(E)) {
+  for (const estimate of estimates) {
+    for (const { R, t } of decomposeEssentialMatrix(estimate)) {
       const cheiralityScore = checkCheirality(correspondences, R, t, false);
       if (cheiralityScore < n * 0.5) continue;
+      const E = essentialMatrixOf(R, t);
+      const totalError = computeTotalSampsonError(E, correspondences, maxError);
       if (best === null || cheiralityScore > best.cheiralityScore ||
         (cheiralityScore === best.cheiralityScore && totalError < best.totalError)) {
         best = { E, R, t, cheiralityScore, totalError };
