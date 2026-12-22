@@ -1,4 +1,4 @@
-name: Deploy to GitHub Pages
+name: Deploy to rotera.xyz
 
 on:
   push:
@@ -7,15 +7,13 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: deploy
   cancel-in-progress: true
 
 jobs:
-  build:
+  deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -42,16 +40,15 @@ jobs:
 
       - run: npm run build
 
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      # The site is served by Caddy on the Hetzner VPS from /var/www/rotera (user rotera-deploy owns it).
+      - name: Upload to the VPS
+        env:
+          ROTERA_DEPLOY_KEY: ${{ secrets.ROTERA_DEPLOY_KEY }}
+          ROTERA_DEPLOY_KNOWN_HOSTS: ${{ secrets.ROTERA_DEPLOY_KNOWN_HOSTS }}
+        run: |
+          printf '%s\n' "$ROTERA_DEPLOY_KEY" > ~/.ssh/rotera_key
+          chmod 600 ~/.ssh/rotera_key
+          printf '%s\n' "$ROTERA_DEPLOY_KNOWN_HOSTS" >> ~/.ssh/known_hosts
+          rsync -rlz --delete --checksum -e "ssh -i ~/.ssh/rotera_key -o IdentitiesOnly=yes" \
+            dist/ rotera-deploy@89.167.123.78:/var/www/rotera/
+          rm ~/.ssh/rotera_key

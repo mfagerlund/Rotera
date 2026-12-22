@@ -66,7 +66,7 @@ See [BLENDER.md](BLENDER.md) for detailed instructions.
 
 Without signing in, projects are stored **locally in your browser** (IndexedDB) and the whole app
 works. "Sign in with Google" (project browser toolbar) saves projects to your account at
-docs.yoshimi.se so they follow you between browsers; after signing in you are offered to copy this
+api.rotera.xyz (the docstore server) so they follow you between browsers; after signing in you are offered to copy this
 browser's projects up.
 
 **To avoid data loss when signed out:**

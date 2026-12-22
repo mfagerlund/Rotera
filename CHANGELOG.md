@@ -18,6 +18,9 @@
   "Copy N projects from this device to my account" button moves the signed-out work up.
 
 ### Changed
+- Hosted on the Hetzner VPS behind Caddy instead of GitHub Pages: pushes to main build and rsync
+  `dist/` to `/var/www/rotera`. The docstore is reached as `https://api.rotera.xyz`, so Google
+  sign-in shows rotera.xyz.
 - The solver factors the normal equations with one dense Cholesky (`analytical/damped-cholesky.ts`).
   The sparse matrix, conjugate gradient and solver-switch code is gone. Each row is factored from its first
   nonzero column, which skips most of the work on point rows.
