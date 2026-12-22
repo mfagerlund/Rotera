@@ -2,7 +2,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { loadProjectFromJson } from '../../store/project-serialization'
 import type { Project } from '../../entities/project'
-import { optimizeProject, OptimizeProjectOptions, OPTIMIZE_PROJECT_DEFAULTS } from '../optimize-project'
+import { optimizeProject, OptimizeProjectOptions, OptimizeProjectResult, OPTIMIZE_PROJECT_DEFAULTS } from '../optimize-project'
 import { fineTuneProject } from '../fine-tune'
 import { detectOutliers } from '../outlier-detection'
 
@@ -24,6 +24,11 @@ function expectLocksHeld(project: Project) {
       expect(Math.abs(wp.optimizedXyz![axis] - locked)).toBeLessThan(1e-6 * Math.max(1, Math.abs(locked)))
     })
   }
+}
+
+// The clicks the solver reports as not fitting the rest of the project
+function suspectNames(result: OptimizeProjectResult) {
+  return result.outliers?.map(o => `${o.worldPointName}@${o.viewpointName}`)
 }
 
 // Core test function - no shared state, safe for concurrent execution
@@ -62,7 +67,8 @@ describe('Regression - Calibration', () => {
   // ============================================
 
   it.concurrent('Fixture With 2 Images.json', async () => {
-    await runTest('Fixture With 2 Images.json', 2)
+    const result = await runTest('Fixture With 2 Images.json', 2)
+    expect(suspectNames(result)).toEqual(['OZ@C2'])
   })
 
   it.concurrent('Fixture With 2 Image 2.json', async () => {
@@ -70,7 +76,8 @@ describe('Regression - Calibration', () => {
   })
 
   it.concurrent('Fixture With 2-1 Image 2.json', async () => {
-    await runTest('Fixture With 2-1 Image 2.json', 2)
+    const result = await runTest('Fixture With 2-1 Image 2.json', 2)
+    expect(suspectNames(result)).toEqual([])
   })
 
   it.concurrent('Full Solve.json', async () => {
@@ -147,7 +154,8 @@ describe('Regression - Calibration', () => {
   // This tradeoff is worthwhile: it prevents unreliable single-camera points from
   // poisoning PnP (Battery Holder: 40px→1px).
   it('Crossing.rotera', async () => {
-    await runTest('Crossing.rotera', 2.5)
+    const result = await runTest('Crossing.rotera', 2.5)
+    expect(suspectNames(result)).toEqual(['WP7@farnsworth-5', 'WP1@farnsworth-5'])
   })
 
   // ============================================

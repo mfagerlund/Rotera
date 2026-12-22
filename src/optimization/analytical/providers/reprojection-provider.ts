@@ -11,7 +11,7 @@
  *
  * Supports both fixed and optimized intrinsics:
  * - Fixed intrinsics (index = -1): uses locked values
- * - Variable intrinsics (index >= 0): reads from variable array, computes numerical gradients
+ * - Variable intrinsics (index >= 0): reads from the variable array
  *
  * Variables affected:
  * - world point (3), camera position (3), quaternion (4) = 10 base variables
@@ -20,8 +20,8 @@
 
 import { AnalyticalResidualProvider } from '../types';
 import { quatRotate } from '../quat-rotate';
-import { reprojection_u_dcam_grad } from '../../residuals/gradients/reprojection-u-dcam-gradient';
-import { reprojection_v_dcam_grad } from '../../residuals/gradients/reprojection-v-dcam-gradient';
+import { reprojection_u_dcam, reprojection_u_dcam_grad } from '../../residuals/gradients/reprojection-u-dcam-gradient';
+import { reprojection_v_dcam, reprojection_v_dcam_grad } from '../../residuals/gradients/reprojection-v-dcam-gradient';
 
 type Point3D = { x: number; y: number; z: number };
 type Quaternion = { w: number; x: number; y: number; z: number };
@@ -58,136 +58,39 @@ export interface ReprojectionObservation {
   observedV: number;
 }
 
-/**
- * Compute dcam/dt where cam = quatRotate(q, t) and t = worldPoint - cameraPos
- *
- * For the general quaternion formula:
- * cam = 2*(q_vec · t)*q_vec + (w² - |q_vec|²)*t + 2*w*(q_vec × t)
- *
- * The derivative with respect to t is:
- * dcam/dt = 2*q_vec*q_vec^T + (w² - |q_vec|²)*I + 2*w*[q_vec×]
- *
- * where [q_vec×] is the skew-symmetric cross-product matrix.
- */
-function quatRotateDerivative_dt(q: Quaternion): number[][] {
-  const { w, x: qx, y: qy, z: qz } = q;
-
-  // w² - |q_vec|²
-  const wSqMinusQVecSq = w * w - (qx * qx + qy * qy + qz * qz);
-
-  // dcam/dt = 2*q_vec*q_vec^T + (w² - |q_vec|²)*I + 2*w*[q_vec×]
-  //
-  // 2*q_vec*q_vec^T is the outer product:
-  // [2*qx*qx  2*qx*qy  2*qx*qz]
-  // [2*qy*qx  2*qy*qy  2*qy*qz]
-  // [2*qz*qx  2*qz*qy  2*qz*qz]
-  //
-  // (w² - |q_vec|²)*I:
-  // [wSqMinusQVecSq  0               0              ]
-  // [0               wSqMinusQVecSq  0              ]
-  // [0               0               wSqMinusQVecSq ]
-  //
-  // 2*w*[q_vec×]:
-  // [0         -2*w*qz    2*w*qy ]
-  // [2*w*qz    0         -2*w*qx ]
-  // [-2*w*qy   2*w*qx    0       ]
-
-  return [
-    [2 * qx * qx + wSqMinusQVecSq,     2 * qx * qy - 2 * w * qz,      2 * qx * qz + 2 * w * qy],
-    [2 * qy * qx + 2 * w * qz,         2 * qy * qy + wSqMinusQVecSq,  2 * qy * qz - 2 * w * qx],
-    [2 * qz * qx - 2 * w * qy,         2 * qz * qy + 2 * w * qx,      2 * qz * qz + wSqMinusQVecSq],
-  ];
-}
-
-/**
- * Compute dcam/dq where cam = quatRotate(q, t)
- * Returns [dcam/dw, dcam/dx, dcam/dy, dcam/dz] each as Point3D
- *
- * For the general formula:
- * cam = 2*(q_vec · t)*q_vec + (w² - |q_vec|²)*t + 2*w*(q_vec × t)
- *
- * Derivatives computed analytically for each component.
- */
-function quatRotateGradient(q: Quaternion, t: Point3D): { dw: Point3D; dx: Point3D; dy: Point3D; dz: Point3D } {
-  const { w, x: qx, y: qy, z: qz } = q;
-
-  // dot = q_vec · t
-  const dot = qx * t.x + qy * t.y + qz * t.z;
-
-  // c = q_vec × t (cross product)
-  const cx = qy * t.z - qz * t.y;
-  const cy = qz * t.x - qx * t.z;
-  const cz = qx * t.y - qy * t.x;
-
-  // d(cam)/dw = 2*w*t + 2*(q_vec × t)
-  const dw: Point3D = {
-    x: 2 * w * t.x + 2 * cx,
-    y: 2 * w * t.y + 2 * cy,
-    z: 2 * w * t.z + 2 * cz,
-  };
-
-  // d(cam)/dqx:
-  // cam.x: 2*dot
-  // cam.y: 2*t.x*qy - 2*qx*t.y - 2*w*t.z
-  // cam.z: 2*t.x*qz - 2*qx*t.z + 2*w*t.y
-  const dx: Point3D = {
-    x: 2 * dot,
-    y: 2 * t.x * qy - 2 * qx * t.y - 2 * w * t.z,
-    z: 2 * t.x * qz - 2 * qx * t.z + 2 * w * t.y,
-  };
-
-  // d(cam)/dqy:
-  // cam.x: 2*t.y*qx - 2*qy*t.x + 2*w*t.z
-  // cam.y: 2*dot
-  // cam.z: 2*t.y*qz - 2*qy*t.z - 2*w*t.x
-  const dy: Point3D = {
-    x: 2 * t.y * qx - 2 * qy * t.x + 2 * w * t.z,
-    y: 2 * dot,
-    z: 2 * t.y * qz - 2 * qy * t.z - 2 * w * t.x,
-  };
-
-  // d(cam)/dqz:
-  // cam.x: 2*t.z*qx - 2*qz*t.x - 2*w*t.y
-  // cam.y: 2*t.z*qy - 2*qz*t.y + 2*w*t.x
-  // cam.z: 2*dot
-  const dz: Point3D = {
-    x: 2 * t.z * qx - 2 * qz * t.x - 2 * w * t.y,
-    y: 2 * t.z * qy - 2 * qz * t.y + 2 * w * t.x,
-    z: 2 * dot,
-  };
-
-  return { dw, dx, dy, dz };
-}
-
-type DcamGradFn = (
+type DcamArgs = [
   camX: number,
   camY: number,
   camZ: number,
-  fx: number,
-  cx: number,
+  focal: number,
+  center: number,
   k1: number,
   k2: number,
   k3: number,
   p1: number,
   p2: number,
   observed: number
-) => { value: number; dcamX: number; dcamY: number; dcamZ: number };
+];
 
-// Numerical differentiation epsilon
-const NUM_GRAD_EPS = 1e-7;
+/** The generated projection functions of one image axis */
+interface ImageAxis {
+  readonly isU: boolean;
+  readonly residual: (...args: DcamArgs) => number;
+  readonly gradient: (...args: DcamArgs) => { value: number; dcamX: number; dcamY: number; dcamZ: number };
+}
 
-// Behind-camera penalty constants (must match autodiff in ImagePoint.ts)
+const U_AXIS: ImageAxis = { isU: true, residual: reprojection_u_dcam, gradient: reprojection_u_dcam_grad };
+const V_AXIS: ImageAxis = { isU: false, residual: reprojection_v_dcam, gradient: reprojection_v_dcam_grad };
+
+// A point closer than the near plane, or behind the camera, is pushed forward by a linear penalty
 const NEAR_PLANE = 0.1;
 const PENALTY_SCALE = 500;
 
 /**
- * Creates a single reprojection residual provider (U or V component) using chain rule.
+ * Creates the residual provider of one image axis.
  *
- * When intrinsicsIndices are provided and valid (>= 0), the provider:
- * - Reads intrinsics values from the variable array
- * - Computes numerical gradients for intrinsics parameters
- *
- * @param isUComponent - true for U residual, false for V
+ * Variable order: world point, camera position, quaternion, focal length, then the principal point
+ * coordinate of this axis. Locked variables (index -1) are left out.
  */
 function createReprojectionComponentProvider(
   worldPointIndices: readonly [number, number, number],
@@ -199,173 +102,28 @@ function createReprojectionComponentProvider(
   getWorldPoint: (variables: Float64Array) => Point3D,
   getCameraPos: (variables: Float64Array) => Point3D,
   getQuat: (variables: Float64Array) => Quaternion,
-  dcamGradFn: DcamGradFn,
-  isUComponent: boolean
+  axis: ImageAxis
 ): AnalyticalResidualProvider {
-  // Build active indices and mapping
+  const focalIdx = intrinsicsIndices?.focalLength ?? -1;
+  const centerIdx = (axis.isU ? intrinsicsIndices?.cx : intrinsicsIndices?.cy) ?? -1;
+
   const activeIndices: number[] = [];
-  const wpMap: [number, number, number] = [-1, -1, -1];
-  const cpMap: [number, number, number] = [-1, -1, -1];
-  const qMap: [number, number, number, number] = [-1, -1, -1, -1];
+  const slotOf = (index: number): number => (index >= 0 ? activeIndices.push(index) - 1 : -1);
+  const [wpX, wpY, wpZ] = worldPointIndices.map(slotOf);
+  const [cpX, cpY, cpZ] = cameraPosIndices.map(slotOf);
+  const [qW, qX, qY, qZ] = quatIndices.map(slotOf);
+  const focalSlot = slotOf(focalIdx);
+  const centerSlot = slotOf(centerIdx);
 
-  // World point indices
-  for (let i = 0; i < 3; i++) {
-    if (worldPointIndices[i] >= 0) {
-      wpMap[i] = activeIndices.length;
-      activeIndices.push(worldPointIndices[i]);
-    }
-  }
+  // The variable is the horizontal focal length; the vertical one follows by the aspect ratio
+  const focalScale = axis.isU ? 1 : intrinsics.fy / intrinsics.fx;
+  const lockedCenter = axis.isU ? intrinsics.cx : intrinsics.cy;
+  const { k1, k2, k3, p1, p2 } = intrinsics;
 
-  // Camera position indices
-  for (let i = 0; i < 3; i++) {
-    if (cameraPosIndices[i] >= 0) {
-      cpMap[i] = activeIndices.length;
-      activeIndices.push(cameraPosIndices[i]);
-    }
-  }
-
-  // Quaternion indices
-  for (let i = 0; i < 4; i++) {
-    if (quatIndices[i] >= 0) {
-      qMap[i] = activeIndices.length;
-      activeIndices.push(quatIndices[i]);
-    }
-  }
-
-  // Intrinsics indices (for numerical gradients)
-  // Only add if we're optimizing them
-  let focalLengthMap = -1;
-  let cxMap = -1;
-  let cyMap = -1;
-
-  if (intrinsicsIndices) {
-    if (intrinsicsIndices.focalLength >= 0) {
-      focalLengthMap = activeIndices.length;
-      activeIndices.push(intrinsicsIndices.focalLength);
-    }
-    // cx affects U only, cy affects V only
-    if (isUComponent && intrinsicsIndices.cx >= 0) {
-      cxMap = activeIndices.length;
-      activeIndices.push(intrinsicsIndices.cx);
-    }
-    if (!isUComponent && intrinsicsIndices.cy >= 0) {
-      cyMap = activeIndices.length;
-      activeIndices.push(intrinsicsIndices.cy);
-    }
-  }
-
-  /**
-   * Get intrinsics values, reading from variables array when optimizing
-   */
-  function getIntrinsicsValues(variables: Float64Array): CameraIntrinsics {
-    let fx = intrinsics.fx;
-    let fy = intrinsics.fy;
-    const cx = (intrinsicsIndices && intrinsicsIndices.cx >= 0)
-      ? variables[intrinsicsIndices.cx]
-      : intrinsics.cx;
-    const cy = (intrinsicsIndices && intrinsicsIndices.cy >= 0)
-      ? variables[intrinsicsIndices.cy]
-      : intrinsics.cy;
-
-    // When optimizing focal length, read it and recompute fx, fy
-    if (intrinsicsIndices && intrinsicsIndices.focalLength >= 0) {
-      const focalLength = variables[intrinsicsIndices.focalLength];
-      // fx = focalLength, fy = focalLength * aspectRatio
-      // aspectRatio = fy / fx originally
-      const aspectRatio = intrinsics.fy / intrinsics.fx;
-      fx = focalLength;
-      fy = focalLength * aspectRatio;
-    }
-
-    return {
-      fx,
-      fy,
-      cx,
-      cy,
-      k1: intrinsics.k1,
-      k2: intrinsics.k2,
-      k3: intrinsics.k3,
-      p1: intrinsics.p1,
-      p2: intrinsics.p2,
-    };
-  }
-
-  /**
-   * Compute the residual value
-   */
-  function computeResidualWithIntrinsics(
-    variables: Float64Array,
-    currentIntrinsics: CameraIntrinsics
-  ): number {
-    const wp = getWorldPoint(variables);
-    const cp = getCameraPos(variables);
-    const q = getQuat(variables);
-
-    // Transform to camera frame
-    const t = { x: wp.x - cp.x, y: wp.y - cp.y, z: wp.z - cp.z };
-    const cam = quatRotate(q, t);
-
-    const fParam = isUComponent ? currentIntrinsics.fx : currentIntrinsics.fy;
-    const cParam = isUComponent ? currentIntrinsics.cx : currentIntrinsics.cy;
-
-    const { value } = dcamGradFn(
-      cam.x,
-      cam.y,
-      cam.z,
-      fParam,
-      cParam,
-      currentIntrinsics.k1,
-      currentIntrinsics.k2,
-      currentIntrinsics.k3,
-      currentIntrinsics.p1,
-      currentIntrinsics.p2,
-      observed
-    );
-    return value;
-  }
-
-  /**
-   * Compute the behind-camera penalty gradient using chain rule.
-   * penalty = (NEAR_PLANE - camZ) * PENALTY_SCALE
-   * d(penalty)/dX = -PENALTY_SCALE * dcamZ/dX
-   */
-  function computePenaltyGradient(
-    q: Quaternion,
-    t: Point3D
-  ): Float64Array {
-    const grad = new Float64Array(activeIndices.length);
-
-    // Derivative of quatRotate with respect to t
-    const R = quatRotateDerivative_dt(q);
-
-    // dcam/dq
-    const quatGrad = quatRotateGradient(q, t);
-
-    // d(penalty)/dcamZ = -PENALTY_SCALE
-    // d(penalty)/dX = -PENALTY_SCALE * dcamZ/dX
-    const dPenalty_dcamZ = -PENALTY_SCALE;
-
-    // World point gradient: dcamZ/dwp = R[2][0..2]
-    if (wpMap[0] >= 0) grad[wpMap[0]] = dPenalty_dcamZ * R[2][0];
-    if (wpMap[1] >= 0) grad[wpMap[1]] = dPenalty_dcamZ * R[2][1];
-    if (wpMap[2] >= 0) grad[wpMap[2]] = dPenalty_dcamZ * R[2][2];
-
-    // Camera position gradient: dcamZ/dcp = -R[2][0..2]
-    if (cpMap[0] >= 0) grad[cpMap[0]] = dPenalty_dcamZ * (-R[2][0]);
-    if (cpMap[1] >= 0) grad[cpMap[1]] = dPenalty_dcamZ * (-R[2][1]);
-    if (cpMap[2] >= 0) grad[cpMap[2]] = dPenalty_dcamZ * (-R[2][2]);
-
-    // Quaternion gradient: dcamZ/dq
-    if (qMap[0] >= 0) grad[qMap[0]] = dPenalty_dcamZ * quatGrad.dw.z;
-    if (qMap[1] >= 0) grad[qMap[1]] = dPenalty_dcamZ * quatGrad.dx.z;
-    if (qMap[2] >= 0) grad[qMap[2]] = dPenalty_dcamZ * quatGrad.dy.z;
-    if (qMap[3] >= 0) grad[qMap[3]] = dPenalty_dcamZ * quatGrad.dz.z;
-
-    // Intrinsics don't affect penalty (penalty doesn't use projection)
-    // focalLengthMap, cxMap, cyMap gradients are 0
-
-    return grad;
-  }
+  const focalOf = (variables: Float64Array): number =>
+    (focalIdx >= 0 ? variables[focalIdx] : intrinsics.fx) * focalScale;
+  const centerOf = (variables: Float64Array): number =>
+    centerIdx >= 0 ? variables[centerIdx] : lockedCenter;
 
   return {
     variableIndices: activeIndices,
@@ -373,134 +131,69 @@ function createReprojectionComponentProvider(
     computeResidual(variables: Float64Array): number {
       const wp = getWorldPoint(variables);
       const cp = getCameraPos(variables);
-      const q = getQuat(variables);
+      const cam = quatRotate(getQuat(variables), { x: wp.x - cp.x, y: wp.y - cp.y, z: wp.z - cp.z });
 
-      // Transform to camera frame
-      const t = { x: wp.x - cp.x, y: wp.y - cp.y, z: wp.z - cp.z };
-      const cam = quatRotate(q, t);
+      if (cam.z < NEAR_PLANE) return (NEAR_PLANE - cam.z) * PENALTY_SCALE;
 
-      // Behind-camera check - must match autodiff behavior in ImagePoint.ts
-      if (cam.z < NEAR_PLANE) {
-        // Return penalty instead of projection residual
-        const penalty = (NEAR_PLANE - cam.z) * PENALTY_SCALE;
-        return penalty;
-      }
-
-      const currentIntrinsics = getIntrinsicsValues(variables);
-      return computeResidualWithIntrinsics(variables, currentIntrinsics);
+      return axis.residual(
+        cam.x, cam.y, cam.z, focalOf(variables), centerOf(variables), k1, k2, k3, p1, p2, observed
+      );
     },
 
     computeGradient(variables: Float64Array): Float64Array {
+      const grad = new Float64Array(activeIndices.length);
       const wp = getWorldPoint(variables);
       const cp = getCameraPos(variables);
       const q = getQuat(variables);
-
-      // Transform to camera frame
       const t = { x: wp.x - cp.x, y: wp.y - cp.y, z: wp.z - cp.z };
       const cam = quatRotate(q, t);
 
-      // Behind-camera check - use penalty gradient
-      if (cam.z < NEAR_PLANE) {
-        return computePenaltyGradient(q, t);
+      // g = dResidual/dcam
+      let gx = 0;
+      let gy = 0;
+      let gz = -PENALTY_SCALE;
+      if (cam.z >= NEAR_PLANE) {
+        const focal = focalOf(variables);
+        const center = centerOf(variables);
+        const d = axis.gradient(cam.x, cam.y, cam.z, focal, center, k1, k2, k3, p1, p2, observed);
+        gx = d.dcamX;
+        gy = d.dcamY;
+        gz = d.dcamZ;
+
+        // residual = focal * distorted + center - observed, and focal = variable * focalScale
+        if (focalSlot >= 0) grad[focalSlot] = ((d.value + observed - center) / focal) * focalScale;
+        if (centerSlot >= 0) grad[centerSlot] = 1;
       }
 
-      const currentIntrinsics = getIntrinsicsValues(variables);
+      // cam = 2(v.t)v + (w^2 - |v|^2)t + 2w(v x t), with v the vector part of q
+      const { w, x: vx, y: vy, z: vz } = q;
+      const gDotV = gx * vx + gy * vy + gz * vz;
+      const vDotT = vx * t.x + vy * t.y + vz * t.z;
+      const gDotT = gx * t.x + gy * t.y + gz * t.z;
+      const scale = w * w - (vx * vx + vy * vy + vz * vz);
 
-      const fParam = isUComponent ? currentIntrinsics.fx : currentIntrinsics.fy;
-      const cParam = isUComponent ? currentIntrinsics.cx : currentIntrinsics.cy;
+      // dResidual/dt = 2(g.v)v + (w^2 - |v|^2)g + 2w(g x v)
+      const dtX = 2 * gDotV * vx + scale * gx + 2 * w * (gy * vz - gz * vy);
+      const dtY = 2 * gDotV * vy + scale * gy + 2 * w * (gz * vx - gx * vz);
+      const dtZ = 2 * gDotV * vz + scale * gz + 2 * w * (gx * vy - gy * vx);
 
-      // Get dcam gradient
-      const { dcamX, dcamY, dcamZ } = dcamGradFn(
-        cam.x,
-        cam.y,
-        cam.z,
-        fParam,
-        cParam,
-        currentIntrinsics.k1,
-        currentIntrinsics.k2,
-        currentIntrinsics.k3,
-        currentIntrinsics.p1,
-        currentIntrinsics.p2,
-        observed
-      );
+      if (wpX >= 0) grad[wpX] = dtX;
+      if (wpY >= 0) grad[wpY] = dtY;
+      if (wpZ >= 0) grad[wpZ] = dtZ;
+      if (cpX >= 0) grad[cpX] = -dtX;
+      if (cpY >= 0) grad[cpY] = -dtY;
+      if (cpZ >= 0) grad[cpZ] = -dtZ;
 
-      // Derivative of quatRotate with respect to t
-      const R = quatRotateDerivative_dt(q);
+      // n = t x g, so that g.(v x t) = v.n
+      const nx = t.y * gz - t.z * gy;
+      const ny = t.z * gx - t.x * gz;
+      const nz = t.x * gy - t.y * gx;
 
-      // dcam/dq
-      const quatGrad = quatRotateGradient(q, t);
-
-      const grad = new Float64Array(activeIndices.length);
-
-      // World point gradient: cam = R * (wp - cp)
-      // dcam/dwp = R
-      // dResidual/dwp = [dcamX, dcamY, dcamZ] * R
-      if (wpMap[0] >= 0 || wpMap[1] >= 0 || wpMap[2] >= 0) {
-        const dwpX = (dcamX * R[0][0] + dcamY * R[1][0] + dcamZ * R[2][0]);
-        const dwpY = (dcamX * R[0][1] + dcamY * R[1][1] + dcamZ * R[2][1]);
-        const dwpZ = (dcamX * R[0][2] + dcamY * R[1][2] + dcamZ * R[2][2]);
-
-        if (wpMap[0] >= 0) grad[wpMap[0]] = dwpX;
-        if (wpMap[1] >= 0) grad[wpMap[1]] = dwpY;
-        if (wpMap[2] >= 0) grad[wpMap[2]] = dwpZ;
-      }
-
-      // Camera position gradient: dcam/dcp = -R
-      // dResidual/dcp = [dcamX, dcamY, dcamZ] * (-R)
-      if (cpMap[0] >= 0 || cpMap[1] >= 0 || cpMap[2] >= 0) {
-        const dcpX = -(dcamX * R[0][0] + dcamY * R[1][0] + dcamZ * R[2][0]);
-        const dcpY = -(dcamX * R[0][1] + dcamY * R[1][1] + dcamZ * R[2][1]);
-        const dcpZ = -(dcamX * R[0][2] + dcamY * R[1][2] + dcamZ * R[2][2]);
-
-        if (cpMap[0] >= 0) grad[cpMap[0]] = dcpX;
-        if (cpMap[1] >= 0) grad[cpMap[1]] = dcpY;
-        if (cpMap[2] >= 0) grad[cpMap[2]] = dcpZ;
-      }
-
-      // Quaternion gradient: dcam/dq = quatGrad
-      // dResidual/dq = [dcamX, dcamY, dcamZ] · dcam/dq
-      if (qMap[0] >= 0) {
-        grad[qMap[0]] = (dcamX * quatGrad.dw.x + dcamY * quatGrad.dw.y + dcamZ * quatGrad.dw.z);
-      }
-      if (qMap[1] >= 0) {
-        grad[qMap[1]] = (dcamX * quatGrad.dx.x + dcamY * quatGrad.dx.y + dcamZ * quatGrad.dx.z);
-      }
-      if (qMap[2] >= 0) {
-        grad[qMap[2]] = (dcamX * quatGrad.dy.x + dcamY * quatGrad.dy.y + dcamZ * quatGrad.dy.z);
-      }
-      if (qMap[3] >= 0) {
-        grad[qMap[3]] = (dcamX * quatGrad.dz.x + dcamY * quatGrad.dz.y + dcamZ * quatGrad.dz.z);
-      }
-
-      // Intrinsics gradients (numerical differentiation)
-      // Only compute for parameters we're actually optimizing
-      const baseResidual = computeResidualWithIntrinsics(variables, currentIntrinsics);
-
-      if (focalLengthMap >= 0 && intrinsicsIndices!.focalLength >= 0) {
-        // Perturb focalLength
-        const perturbedIntrinsics = { ...currentIntrinsics };
-        const aspectRatio = currentIntrinsics.fy / currentIntrinsics.fx;
-        perturbedIntrinsics.fx = currentIntrinsics.fx + NUM_GRAD_EPS;
-        perturbedIntrinsics.fy = perturbedIntrinsics.fx * aspectRatio;
-        const perturbedResidual = computeResidualWithIntrinsics(variables, perturbedIntrinsics);
-        grad[focalLengthMap] = (perturbedResidual - baseResidual) / NUM_GRAD_EPS;
-      }
-
-      if (cxMap >= 0 && intrinsicsIndices!.cx >= 0) {
-        // Perturb cx
-        const perturbedIntrinsics = { ...currentIntrinsics };
-        perturbedIntrinsics.cx = currentIntrinsics.cx + NUM_GRAD_EPS;
-        const perturbedResidual = computeResidualWithIntrinsics(variables, perturbedIntrinsics);
-        grad[cxMap] = (perturbedResidual - baseResidual) / NUM_GRAD_EPS;
-      }
-
-      if (cyMap >= 0 && intrinsicsIndices!.cy >= 0) {
-        // Perturb cy
-        const perturbedIntrinsics = { ...currentIntrinsics };
-        perturbedIntrinsics.cy = currentIntrinsics.cy + NUM_GRAD_EPS;
-        const perturbedResidual = computeResidualWithIntrinsics(variables, perturbedIntrinsics);
-        grad[cyMap] = (perturbedResidual - baseResidual) / NUM_GRAD_EPS;
-      }
+      // dResidual/dw = 2w(g.t) + 2v.n; dResidual/dv = 2(g.v)t + 2(v.t)g - 2(g.t)v + 2w n
+      if (qW >= 0) grad[qW] = 2 * (w * gDotT + vx * nx + vy * ny + vz * nz);
+      if (qX >= 0) grad[qX] = 2 * (gDotV * t.x + vDotT * gx - gDotT * vx + w * nx);
+      if (qY >= 0) grad[qY] = 2 * (gDotV * t.y + vDotT * gy - gDotT * vy + w * ny);
+      if (qZ >= 0) grad[qZ] = 2 * (gDotV * t.z + vDotT * gz - gDotT * vz + w * nz);
 
       return grad;
     },
@@ -531,8 +224,7 @@ export function createReprojectionUProvider(
     getWorldPoint,
     getCameraPos,
     getQuat,
-    reprojection_u_dcam_grad,
-    true // isUComponent
+    U_AXIS
   );
 }
 
@@ -560,8 +252,7 @@ export function createReprojectionVProvider(
     getWorldPoint,
     getCameraPos,
     getQuat,
-    reprojection_v_dcam_grad,
-    false // isUComponent
+    V_AXIS
   );
 }
 

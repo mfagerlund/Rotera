@@ -18,7 +18,7 @@ describe('accumulateNormalEquations', () => {
     expect(result.residuals[0]).toBe(2); // r = 5 - 3 = 2
 
     // J^T J should be [[1]]
-    expect(result.JtJ.get(0, 0)).toBe(1);
+    expect(result.JtJ[0]).toBe(1);
 
     // -J^T r should be [-2] (negative for descent)
     expect(result.negJtr[0]).toBe(-2);
@@ -48,13 +48,13 @@ describe('accumulateNormalEquations', () => {
     expect(result.residuals[1]).toBe(-2);
 
     // J^T J = [[1*1 + 1*1]] = [[2]]
-    expect(result.JtJ.get(0, 0)).toBe(2);
+    expect(result.JtJ[0]).toBe(2);
 
     // -J^T r = -[1*1 + 1*(-2)] = -[-1] = 1
     expect(result.negJtr[0]).toBe(1);
   });
 
-  it('computes correct J^T J for multi-variable residual', () => {
+  it('computes the lower triangle of J^T J for a multi-variable residual', () => {
     // Residual: r = 2x + 3y - 10
     // Gradient: [2, 3]
     // J = [[2, 3]]
@@ -72,10 +72,9 @@ describe('accumulateNormalEquations', () => {
     expect(result.residuals[0]).toBe(-2);
 
     // J^T J = [[2*2, 2*3], [3*2, 3*3]] = [[4, 6], [6, 9]]
-    expect(result.JtJ.get(0, 0)).toBe(4);
-    expect(result.JtJ.get(0, 1)).toBe(6);
-    expect(result.JtJ.get(1, 0)).toBe(6);
-    expect(result.JtJ.get(1, 1)).toBe(9);
+    expect(result.JtJ[0]).toBe(4);
+    expect(result.JtJ[2]).toBe(6);
+    expect(result.JtJ[3]).toBe(9);
 
     // -J^T r = -[[2], [3]] * (-2) = [4, 6]
     expect(result.negJtr[0]).toBe(4);
@@ -98,14 +97,13 @@ describe('accumulateNormalEquations', () => {
     expect(result.cost).toBe(9); // 3² = 9
 
     // J^T J contributions at (1,1), (1,3), (3,1), (3,3)
-    expect(result.JtJ.get(1, 1)).toBe(1); // 1*1
-    expect(result.JtJ.get(1, 3)).toBe(-1); // 1*(-1)
-    expect(result.JtJ.get(3, 1)).toBe(-1); // (-1)*1
-    expect(result.JtJ.get(3, 3)).toBe(1); // (-1)*(-1)
+    expect(result.JtJ[5]).toBe(1); // 1*1
+    expect(result.JtJ[13]).toBe(-1); // (-1)*1
+    expect(result.JtJ[15]).toBe(1); // (-1)*(-1)
 
     // No contributions at 0 or 2
-    expect(result.JtJ.get(0, 0)).toBe(0);
-    expect(result.JtJ.get(2, 2)).toBe(0);
+    expect(result.JtJ[0]).toBe(0);
+    expect(result.JtJ[10]).toBe(0);
   });
 
   it('skips locked variables (index -1)', () => {
@@ -124,7 +122,7 @@ describe('accumulateNormalEquations', () => {
     expect(result.cost).toBe(4);
 
     // Only (0,0) gets contribution from gradient[0]=1
-    expect(result.JtJ.get(0, 0)).toBe(1);
+    expect(result.JtJ[0]).toBe(1);
 
     // -J^T r = -[1 * (-2)] = 2
     expect(result.negJtr[0]).toBe(2);
@@ -136,7 +134,7 @@ describe('accumulateNormalEquations', () => {
 
     expect(result.cost).toBe(0);
     expect(result.residuals.length).toBe(0);
-    expect(result.JtJ.nonZeroCount).toBe(0);
+    expect(result.JtJ.every((v) => v === 0)).toBe(true);
     expect(result.negJtr.every((v) => v === 0)).toBe(true);
   });
 
@@ -161,10 +159,9 @@ describe('accumulateNormalEquations', () => {
     expect(result.cost).toBe(1 + 4); // 1² + 2² = 5
 
     // J^T J is diagonal: [[1, 0], [0, 1]]
-    expect(result.JtJ.get(0, 0)).toBe(1);
-    expect(result.JtJ.get(0, 1)).toBe(0);
-    expect(result.JtJ.get(1, 0)).toBe(0);
-    expect(result.JtJ.get(1, 1)).toBe(1);
+    expect(result.JtJ[0]).toBe(1);
+    expect(result.JtJ[2]).toBe(0);
+    expect(result.JtJ[3]).toBe(1);
 
     // -J^T r = [-1, -2]
     expect(result.negJtr[0]).toBe(-1);

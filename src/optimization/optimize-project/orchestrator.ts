@@ -17,6 +17,8 @@ import { log, logProgress, clearOptimizationLogs, setVerbosity, getBestResidualS
 import { initializeCameras } from '../camera-initialization';
 import { detectOutliers } from '../outlier-detection';
 import type { OutlierInfo } from '../outlier-detection';
+import { findSuspectClicks } from './suspect-clicks';
+import { QUALITY_THRESHOLDS } from '../quality-thresholds';
 import {
   resetOptimizationState,
   resetCamerasForInitialization,
@@ -92,8 +94,11 @@ export async function optimizeProject(
     return candidateResult;
   }
 
-  // Set random seed for this solve
-  setAttemptSeed(options._seed, options._attempt ?? 0);
+  // The seed is module state and every await lets another solve run, so each phase sets it again
+  const startPhase = async (name: string): Promise<void> => {
+    await yieldToUI?.(name);
+    setAttemptSeed(options._seed, options._attempt ?? 0);
+  };
 
   const {
     autoInitializeCameras = true,
@@ -140,7 +145,7 @@ export async function optimizeProject(
   let vpEmHybridApplied = false;
 
   // PHASE 1: Camera Initialization
-  await yieldToUI?.('Phase 1: Camera Initialization');
+  await startPhase('Phase 1: Camera Initialization');
   if (autoInitializeCameras || autoInitializeWorldPoints) {
     if (autoInitializeCameras) {
       resetCamerasForInitialization(project);
@@ -201,7 +206,7 @@ export async function optimizeProject(
   };
 
   // PHASE 2: World Point Initialization
-  await yieldToUI?.('Phase 2: World Point Initialization');
+  await startPhase('Phase 2: World Point Initialization');
   if (autoInitializeWorldPoints) {
     const initializedViewpointSet = buildInitializedViewpointSet();
 
@@ -303,7 +308,7 @@ export async function optimizeProject(
   }
 
   // PHASE 3: Late PnP Initialization
-  await yieldToUI?.('Phase 3: Late PnP Initialization');
+  await startPhase('Phase 3: Late PnP Initialization');
   if (autoInitializeCameras) {
     runLatePnPInitialization(
       project,
@@ -335,7 +340,7 @@ export async function optimizeProject(
   const initializedViewpointSet = buildInitializedViewpointSet();
 
   // PHASE 4: Stage1 Multi-camera Optimization
-  await yieldToUI?.('Phase 4: Stage1 Multi-camera Optimization');
+  await startPhase('Phase 4: Stage1 Multi-camera Optimization');
   const multiCameraPoints = new Set<WorldPoint>();
   const singleCameraPoints = new Set<WorldPoint>();
 
@@ -370,7 +375,7 @@ export async function optimizeProject(
   }
 
   // PHASE 5: Full Optimization (LM Solver)
-  await yieldToUI?.('Phase 5: Running Levenberg-Marquardt solver...');
+  await startPhase('Phase 5: Running Levenberg-Marquardt solver...');
   const excludedCameras = new Set<Viewpoint>();
   const excludedCameraNames: string[] = [];
 
@@ -384,28 +389,32 @@ export async function optimizeProject(
     log(`[Lock] ${camerasInitializedViaVP.size} VP camera(s) pose-locked for final solve`);
   }
 
-  const system = new ConstraintSystem({
-    tolerance,
-    maxIterations,
-    damping,
-    verbose,
-    optimizeCameraIntrinsics: shouldOptimizeIntrinsics,
-    regularizationWeight: hasSingleAxisConstraint ? 0.1 : 0,
-  });
-
-  project.worldPoints.forEach(p => system.addPoint(p as WorldPoint));
-  project.lines.forEach(l => system.addLine(l));
-  // Only add enabled viewpoints to the solver
-  viewpointArray.forEach(v => system.addCamera(v));
-  // Only add image points from enabled viewpoints
-  project.imagePoints.forEach(ip => {
-    const ipConcrete = ip as ImagePoint;
-    const vp = ipConcrete.viewpoint as Viewpoint;
-    if (vp.enabledInSolve && !excludedCameras.has(vp)) {
-      system.addImagePoint(ipConcrete);
-    }
-  });
-  project.constraints.forEach(c => system.addConstraint(c));
+  const buildSystem = (
+    optimizeCameraIntrinsics: (camera: IOptimizableCamera) => boolean,
+    regularizationWeight: number
+  ): ConstraintSystem => {
+    const system = new ConstraintSystem({
+      tolerance,
+      maxIterations,
+      damping,
+      verbose,
+      optimizeCameraIntrinsics,
+      regularizationWeight,
+    });
+    project.worldPoints.forEach(p => system.addPoint(p as WorldPoint));
+    project.lines.forEach(l => system.addLine(l));
+    // Only enabled viewpoints and their image points take part
+    viewpointArray.forEach(v => system.addCamera(v));
+    project.imagePoints.forEach(ip => {
+      const ipConcrete = ip as ImagePoint;
+      if ((ipConcrete.viewpoint as Viewpoint).enabledInSolve) {
+        system.addImagePoint(ipConcrete);
+      }
+    });
+    project.constraints.forEach(c => system.addConstraint(c));
+    return system;
+  };
+  let system = buildSystem(shouldOptimizeIntrinsics, hasSingleAxisConstraint ? 0.1 : 0);
 
   // A free principal point trades off against rotation and focal length. Freed from a rough start it
   // can run far outside the image and stay there, so it is first held at the image center.
@@ -416,8 +425,16 @@ export async function optimizeProject(
 
   let result: SolverResult = system.solve();
 
+  // The solve above holds the intrinsics of cameras whose start is too rough to free them (vanishing
+  // lines, single axis). From its solution they are safe to free, and so is the regularization to drop.
+  if (!options._isProbe && optimizeCameraIntrinsics === 'auto' && viewpointArray.some(v => !shouldOptimizeIntrinsics(v))) {
+    system = buildSystem(() => true, 0);
+    result = system.solve();
+    log(`[Solve] Intrinsics freed: residual=${result.residual.toFixed(3)} iter=${result.iterations}`);
+  }
+
   // PHASE 7: Outlier Detection
-  await yieldToUI?.('Phase 7: Detecting outliers...');
+  await startPhase('Phase 7: Detecting outliers...');
   let outliers: OutlierInfo[] | undefined;
   let rmsReprojectionError: number | undefined;
   let medianReprojectionError: number | undefined;
@@ -483,6 +500,21 @@ export async function optimizeProject(
       outliers = rerunResult.outliers;
       rmsReprojectionError = rerunResult.rmsError;
       medianReprojectionError = rerunResult.medianError;
+    }
+  }
+
+  if (!options._isProbe && outliers && rmsReprojectionError! >= QUALITY_THRESHOLDS.EXCELLENT) {
+    for (const imagePoint of findSuspectClicks(system)) {
+      if (imagePoint.isOutlier) continue;
+      imagePoint.isOutlier = true;
+      const [du, dv] = imagePoint.lastResiduals;
+      outliers.push({
+        imagePoint,
+        error: Math.hypot(du, dv),
+        worldPointName: imagePoint.worldPoint.getName(),
+        viewpointName: imagePoint.viewpoint.getName(),
+      });
+      log(`[Suspect] ${imagePoint.worldPoint.getName()}@${imagePoint.viewpoint.getName()}`);
     }
   }
 

@@ -345,6 +345,7 @@ function buildProbeOptions(
     _perturbCameras: candidate.perturbCameras,
     _initStrategy: candidate.initStrategy,
     _attempt: 1,
+    _isProbe: true,
   };
 }
 
@@ -352,7 +353,7 @@ function buildProbeOptions(
  * Test all candidates and return the best one.
  *
  * If candidate count > 24, uses two-tier probing:
- * - Tier 1 (50 iterations): All candidates, keep top 8
+ * - Tier 1 (50 iterations): All candidates until a start group holds a good enough one, keep top 8
  * - Tier 2 (200 iterations): Top 8, pick best
  *
  * @param project The project to optimize
@@ -377,8 +378,17 @@ export async function testAllCandidates(
   // Candidates are ranked on the residual (norm over all residuals, constraints included).
   // It grows with the number of clicks, so whether a probe is good enough to stop the search
   // is also judged on its RMS reprojection error. When only the residual is good enough, the
-  // strategies not tried yet are still probed, but not further seeds of those already tried.
+  // search goes on until two start groups (strategy + seed) reach the same best residual: from
+  // then on only strategies not tried yet are probed, not further seeds of those already tried.
   const GOOD_ENOUGH_RESIDUAL = 10.0;
+  const SAME_RESIDUAL_RATIO = 1.01;
+  const isGoodEnough = (residual: number, rms: number): boolean =>
+    residual < GOOD_ENOUGH_RESIDUAL && rms < QUALITY_THRESHOLDS.EXCELLENT;
+
+  // Candidates that differ only by sign (branch, alignment) are compared on full cost:
+  // the search stops early only once a whole start group (strategy + seed) has been probed.
+  const endsStartGroup = (list: OptimizationCandidate[], i: number): boolean =>
+    list[i + 1]?.initStrategy !== list[i].initStrategy || list[i + 1]?.seed !== list[i].seed;
 
   // Save original state
   const originalState = saveProjectState(project);
@@ -392,6 +402,7 @@ export async function testAllCandidates(
     log(`[Candidates] Two-tier probing: ${candidates.length} candidates, tier1=${TIER1_ITERATIONS} iter`);
 
     const tier1Results: { candidate: OptimizationCandidate; residual: number }[] = [];
+    let goodEnough = false;
 
     for (let i = 0; i < candidates.length; i++) {
       const candidate = candidates[i];
@@ -400,9 +411,16 @@ export async function testAllCandidates(
 
       try {
         const probeResult = await optimizeProject(project, buildProbeOptions(candidate, options, TIER1_ITERATIONS));
-        tier1Results.push({ candidate, residual: probeResult.residual ?? Infinity });
+        const residual = probeResult.residual ?? Infinity;
+        tier1Results.push({ candidate, residual });
+        goodEnough ||= isGoodEnough(residual, probeResult.rmsReprojectionError ?? Infinity);
       } catch {
         tier1Results.push({ candidate, residual: Infinity });
+      }
+
+      if (goodEnough && endsStartGroup(candidates, i)) {
+        log(`[Candidates] Tier 1 stopped after ${i + 1} of ${candidates.length}: good enough`);
+        break;
       }
     }
 
@@ -420,11 +438,14 @@ export async function testAllCandidates(
   let bestRms = Infinity;
   let bestCandidate: OptimizationCandidate | null = null;
   const probedStrategies = new Map<InitStrategyId | undefined, number>();
+  const groupResiduals: number[] = [];
+  let groupResidual = Infinity;
 
   for (let i = 0; i < candidatesToTest.length; i++) {
     const candidate = candidatesToTest[i];
     const probedSeed = probedStrategies.get(candidate.initStrategy);
-    if (bestResidual < GOOD_ENOUGH_RESIDUAL && probedSeed !== undefined && probedSeed !== candidate.seed) {
+    const agreeing = groupResiduals.filter(r => r <= bestResidual * SAME_RESIDUAL_RATIO).length;
+    if (bestResidual < GOOD_ENOUGH_RESIDUAL && agreeing >= 2 && probedSeed !== undefined && probedSeed !== candidate.seed) {
       continue;
     }
     probedStrategies.set(candidate.initStrategy, candidate.seed);
@@ -437,6 +458,7 @@ export async function testAllCandidates(
       const residual = probeResult.residual ?? Infinity;
       logDebug(`[Candidate] #${i + 1}/${candidatesToTest.length}: ${candidate.description} -> residual=${residual.toFixed(1)}`);
 
+      groupResidual = Math.min(groupResidual, residual);
       if (residual < bestResidual) {
         bestResidual = residual;
         bestRms = probeResult.rmsReprojectionError ?? Infinity;
@@ -447,12 +469,12 @@ export async function testAllCandidates(
       logDebug(`[Candidate] #${i + 1}/${candidatesToTest.length}: ${candidate.description} -> FAILED (exception)`);
     }
 
-    // Candidates that differ only by sign (branch, alignment) are compared on full cost:
-    // stop early only once a whole start group (strategy + seed) has been probed.
-    const next = candidatesToTest[i + 1];
-    const groupDone = !next || next.initStrategy !== candidate.initStrategy || next.seed !== candidate.seed;
-    const goodEnough = bestResidual < GOOD_ENOUGH_RESIDUAL && bestRms < QUALITY_THRESHOLDS.EXCELLENT;
-    if (groupDone && bestCandidate && goodEnough) {
+    const groupDone = endsStartGroup(candidatesToTest, i);
+    if (groupDone) {
+      groupResiduals.push(groupResidual);
+      groupResidual = Infinity;
+    }
+    if (groupDone && bestCandidate && isGoodEnough(bestResidual, bestRms)) {
       log(`[Candidate] Early winner: ${bestCandidate.description} - skipping remaining start groups`);
       break;
     }
