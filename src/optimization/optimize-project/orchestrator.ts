@@ -407,6 +407,13 @@ export async function optimizeProject(
   });
   project.constraints.forEach(c => system.addConstraint(c));
 
+  // A free principal point trades off against rotation and focal length. Freed from a rough start it
+  // can run far outside the image and stay there, so it is first held at the image center.
+  if (viewpointArray.some(v => v.isPossiblyCropped && shouldOptimizeIntrinsics(v))) {
+    const centered = system.solve({ centerPrincipalPoint: true });
+    log(`[Solve] Principal point centered: residual=${centered.residual.toFixed(3)} iter=${centered.iterations}`);
+  }
+
   let result: SolverResult = system.solve();
 
   // PHASE 7: Outlier Detection

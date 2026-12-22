@@ -130,6 +130,17 @@ describe('Regression - Calibration', () => {
     await runTest('2 Loose.json', 2)
   })
 
+  // The first start group ends in a poor local minimum (1.7px); a later one solves it.
+  it.concurrent('Minimal 2 Image 2 Axis.rotera', async () => {
+    await runTest('Minimal 2 Image 2 Axis.rotera', 0.5)
+  })
+
+  // Possibly cropped image: the principal point must not run off from a rough start (1.5px).
+  // Non-concurrent: single-camera PnP uses the seeded RNG.
+  it('Tower 1, 1 Img.rotera', async () => {
+    await runTest('Tower 1, 1 Img.rotera', 0.5)
+  })
+
   // Non-concurrent: multi-camera late PnP is sensitive to seeded RNG interleaving
   // Relaxed from 2→2.5: PnP reliable-point filter excludes 4 points visible only in
   // the PnP camera (not in initialized camera), which slightly reduces PnP accuracy.

@@ -19,6 +19,8 @@ export interface CameraLayoutOptions {
   optimizePose?: boolean;
   optimizeIntrinsics?: boolean;
   optimizeDistortion?: boolean;
+  /** Hold the principal point of a camera with optimized intrinsics at the image center, even if the image may be cropped. */
+  centerPrincipalPoint?: boolean;
 }
 
 /**
@@ -107,6 +109,7 @@ export class VariableLayoutBuilder {
     const {
       optimizePose = !camera.isPoseLocked,
       optimizeIntrinsics = false,
+      centerPrincipalPoint = false,
     } = options;
 
     // Position
@@ -142,11 +145,12 @@ export class VariableLayoutBuilder {
     const optimizeFullIntrinsics = optimizeIntrinsics && !camera.useSimpleIntrinsics;
     // Only optimize principal point if the image might be cropped
     // For uncropped images, PP should be locked to the image center
-    const optimizePrincipalPoint = optimizeIntrinsics && camera.isPossiblyCropped;
+    const isCentered = !camera.isPossiblyCropped || (optimizeIntrinsics && centerPrincipalPoint);
+    const optimizePrincipalPoint = optimizeIntrinsics && !isCentered;
 
     // Effective principal point values (same logic as autodiff)
-    const effectivePPX = camera.isPossiblyCropped ? camera.principalPointX : camera.imageWidth / 2;
-    const effectivePPY = camera.isPossiblyCropped ? camera.principalPointY : camera.imageHeight / 2;
+    const effectivePPX = isCentered ? camera.imageWidth / 2 : camera.principalPointX;
+    const effectivePPY = isCentered ? camera.imageHeight / 2 : camera.principalPointY;
 
     const intrinsicsIndices = {
       focalLength: optimizeIntrinsics ? this.allocate(camera.focalLength) : -1,

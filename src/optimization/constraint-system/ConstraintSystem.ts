@@ -18,7 +18,7 @@ import type { ImagePoint } from '../../entities/imagePoint/ImagePoint';
 import { Constraint } from '../../entities/constraints/base-constraint';
 import type { VanishingLine, VanishingLineAxis } from '../../entities/vanishing-line';
 import { computeVanishingPoint } from '../vanishing-points';
-import type { SolverResult, SolverOptions } from './types';
+import type { SolverResult, SolverOptions, SolveOptions } from './types';
 
 // Analytical providers
 import type { AnalyticalResidualProvider, VariableLayout, ResidualOwner } from '../analytical/types';
@@ -176,14 +176,14 @@ export class ConstraintSystem {
    * 4. Points extract optimized values
    * 5. Residuals are distributed back to entities from provider results
    */
-  solve(): SolverResult {
-    return this.solveWithAutodiff();
+  solve(options: SolveOptions = {}): SolverResult {
+    return this.solveWithAutodiff(options);
   }
 
   /**
    * Solve using analytical gradients (scalar-autograd removed in Phase 5).
    */
-  private solveWithAutodiff(): SolverResult {
+  private solveWithAutodiff(options: SolveOptions): SolverResult {
     // Capture initial positions for regularization BEFORE building layout
     this.initialPositions.clear();
     if (this.regularizationWeight > 0) {
@@ -196,7 +196,7 @@ export class ConstraintSystem {
 
     try {
       // Build analytical providers and layout (determines variable count)
-      const { providers, layout } = this.buildAnalyticalProviders();
+      const { providers, layout } = this.buildAnalyticalProviders(options);
       const numVariables = layout.numVariables;
 
       if (this.verbose) {
@@ -343,7 +343,7 @@ export class ConstraintSystem {
    *
    * Returns both the providers and the layout (for accessing initial values).
    */
-  buildAnalyticalProviders(): {
+  buildAnalyticalProviders(options: SolveOptions = {}): {
     providers: AnalyticalResidualProvider[];
     layout: VariableLayout;
     layoutBuilder: VariableLayoutBuilder;
@@ -366,6 +366,7 @@ export class ConstraintSystem {
         optimizePose: !camera.isPoseLocked,
         optimizeIntrinsics,
         optimizeDistortion: false,
+        centerPrincipalPoint: options.centerPrincipalPoint,
       });
     }
 

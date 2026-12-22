@@ -45,6 +45,13 @@
   solver uses against finite differences.
 - A camera with vanishing lines that was initialised by late PnP kept the default focal length
   (intrinsics were frozen for every VL camera); only VP-initialised cameras keep theirs now.
+- The solver no longer gives up with "Damping adjustment failed" far from an optimum: damping rises
+  until a step lowers the cost, instead of for ten tries.
+- Candidate testing stops early only when the probe also has an RMS reprojection error under 0.5 px;
+  a small project could pass the residual limit with a poor start. Projects that cannot reach
+  0.5 px take a few seconds longer, because every init strategy is now tried on them.
+- A camera marked as possibly cropped is first solved with its principal point at the image center,
+  then with it free; freed from the start it could run far outside the image and stay there.
 
 ### Tests
 - `right-handed-box.test.ts`: a synthetic +Y-up box, two cameras, exact image points and VLs,
@@ -52,3 +59,7 @@
   signed lock held, focal within 1 %, reprojection under 0.5 px. Plus a pixel -> ray -> pixel
   round trip.
 - The calibration regression tests assert every lock is held after the solve.
+- Regression fixtures `Minimal 2 Image 2 Axis.rotera` and `Tower 1, 1 Img.rotera`, and a unit test
+  for the damping loop.
+- `scripts/optimize-report.ts` optimizes every project in an export and prints a quality table;
+  results for the 41 imported projects are in `docs/artifacts/optimize-report.md`.

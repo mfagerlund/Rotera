@@ -7,6 +7,11 @@ export interface SolverResult {
   error: string | null;
 }
 
+export interface SolveOptions {
+  /** Hold the principal point of cameras with optimized intrinsics at the image center in this solve. */
+  centerPrincipalPoint?: boolean;
+}
+
 export interface SolverOptions {
   tolerance?: number;
   maxIterations?: number;
@@ -23,5 +28,4 @@ export interface SolverOptions {
    * Typical values: 0.01-0.1. Default: 0 (no regularization).
    */
   regularizationWeight?: number;
-
 }
