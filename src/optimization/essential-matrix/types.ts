@@ -29,7 +29,6 @@ export interface RansacResult {
   E: number[][];
   R: number[][];
   t: number[];
-  inlierCount: number;
   cheiralityScore: number;
   totalError: number;
 }
