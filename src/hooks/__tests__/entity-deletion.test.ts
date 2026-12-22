@@ -9,7 +9,6 @@ import { DistanceConstraint } from '../../entities/constraints/distance-constrai
 import { ParallelLinesConstraint } from '../../entities/constraints/parallel-lines-constraint'
 import { PerpendicularLinesConstraint } from '../../entities/constraints/perpendicular-lines-constraint'
 import { FixedPointConstraint } from '../../entities/constraints/fixed-point-constraint'
-import { ProjectionConstraint } from '../../entities/constraints/projection-constraint'
 
 describe('Entity Deletion Cleanup Tests', () => {
   let project: Project
@@ -289,35 +288,6 @@ describe('Entity Deletion Cleanup Tests', () => {
       ops.deleteWorldPoint(onLine)
 
       expect(line.coincidentPoints.size).toBe(0)
-    })
-
-    const projectedPoint = () => {
-      const wp = ops.createWorldPoint('WP1', [0, 0, 0])
-      const vp1 = Viewpoint.create('VP1', 'vp1.jpg', 'url1', 1920, 1080)
-      const vp2 = Viewpoint.create('VP2', 'vp2.jpg', 'url2', 1920, 1080)
-      ops.addImagePointToWorldPoint(wp, vp1, 100, 100)
-      ops.addImagePointToWorldPoint(wp, vp2, 100, 100)
-      ops.addConstraint(ProjectionConstraint.create('Proj', wp, vp1, 100, 100))
-      return { wp, vp1 }
-    }
-
-    test('deleting a viewpoint deletes its projection constraints', () => {
-      const { wp, vp1 } = projectedPoint()
-
-      ops.deleteImage(vp1)
-
-      expect(project.constraints.size).toBe(0)
-      expect(wp.referencingConstraints.size).toBe(0)
-      expect(() => Serialization.serialize(project)).not.toThrow()
-    })
-
-    test('deleting an image point deletes its projection constraint', () => {
-      const { wp, vp1 } = projectedPoint()
-
-      ops.deleteImagePointFromViewpoint(wp, vp1)
-
-      expect(project.constraints.size).toBe(0)
-      expect(() => Serialization.serialize(project)).not.toThrow()
     })
   })
 

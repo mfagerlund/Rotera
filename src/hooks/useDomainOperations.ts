@@ -5,7 +5,7 @@ import { Line, LineDirection } from '../entities/line'
 import { Viewpoint } from '../entities/viewpoint'
 import { ImagePoint, type CornerEdges } from '../entities/imagePoint'
 import { Constraint } from '../entities/constraints'
-import { isCoplanarPointsConstraint, isProjectionConstraint } from '../entities/constraints/type-guards'
+import { isCoplanarPointsConstraint } from '../entities/constraints/type-guards'
 import { VanishingLine } from '../entities/vanishing-line'
 import { ImageUtils } from '../utils/imageUtils'
 import { storeImage } from '../services/storage/images'
@@ -232,19 +232,8 @@ export function useDomainOperations(
     viewpoint.name = name
   }
 
-  const deleteProjectionConstraints = (viewpoint: Viewpoint, worldPoints: Iterable<WorldPoint>) => {
-    for (const worldPoint of worldPoints) {
-      Array.from(worldPoint.referencingConstraints)
-        .filter(isProjectionConstraint)
-        .filter(constraint => constraint.viewpoint === viewpoint)
-        .forEach(deleteConstraint)
-    }
-  }
-
   const deleteImage = (viewpoint: Viewpoint) => {
     if (!project) return
-
-    deleteProjectionConstraints(viewpoint, project.worldPoints)
 
     const affectedWorldPoints = new Set<WorldPoint>()
 
@@ -320,7 +309,6 @@ export function useDomainOperations(
 
     const imagePoint = imagePoints[0] as ImagePoint
 
-    deleteProjectionConstraints(viewpoint, [worldPoint])
     viewpoint.removeImagePoint(imagePoint)
     worldPoint.removeImagePoint(imagePoint)
     project.removeImagePoint(imagePoint)

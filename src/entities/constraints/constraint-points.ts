@@ -10,7 +10,6 @@ import {
   isFixedPointConstraint,
   isEqualDistancesConstraint,
   isEqualAnglesConstraint,
-  isProjectionConstraint,
 } from './type-guards'
 
 /** Every world point a constraint refers to, directly or through its lines. */
@@ -36,9 +35,6 @@ export function getConstraintPoints(constraint: Constraint): WorldPoint[] {
   }
   if (isEqualAnglesConstraint(constraint)) {
     return constraint.angleTriplets.flat()
-  }
-  if (isProjectionConstraint(constraint)) {
-    return [constraint.worldPoint]
   }
   throw new Error(`Unknown constraint type: ${constraint.getConstraintType()}`)
 }

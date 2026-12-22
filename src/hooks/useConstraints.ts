@@ -474,8 +474,6 @@ export const useConstraints = (
         return `Equal distance pairs`
       case 'equal_angles':
         return `Equal angle triplets`
-      case 'projection':
-        return `Projection constraint`
       default:
         return 'Geometric constraint'
     }

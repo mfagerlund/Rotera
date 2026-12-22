@@ -11,7 +11,6 @@ import { CollinearPointsConstraint } from './collinear-points-constraint'
 import { CoplanarPointsConstraint } from './coplanar-points-constraint'
 import { EqualDistancesConstraint } from './equal-distances-constraint'
 import { EqualAnglesConstraint } from './equal-angles-constraint'
-import { ProjectionConstraint } from './projection-constraint'
 
 export function isDistanceConstraint(c: Constraint | unknown): c is DistanceConstraint {
   return c instanceof DistanceConstraint
@@ -47,8 +46,4 @@ export function isEqualDistancesConstraint(c: Constraint | unknown): c is EqualD
 
 export function isEqualAnglesConstraint(c: Constraint | unknown): c is EqualAnglesConstraint {
   return c instanceof EqualAnglesConstraint
-}
-
-export function isProjectionConstraint(c: Constraint | unknown): c is ProjectionConstraint {
-  return c instanceof ProjectionConstraint
 }

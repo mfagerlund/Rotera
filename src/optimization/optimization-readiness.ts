@@ -20,7 +20,6 @@ export interface OptimizationReadiness {
   constraintCount: number
   lineConstraintCount: number
   pnpObservationCount: number
-  projectionConstraintCount: number
 
   // Degrees of freedom
   totalDOF: number
@@ -72,11 +71,6 @@ export function checkOptimizationReadiness(project: Project): OptimizationReadin
 
   const constraintDOF = project.constraints.size + lineConstraintCount
   const netDOF = Math.max(0, totalDOF - constraintDOF)
-
-  // Count projection constraints
-  const projectionCount = Array.from(project.constraints).filter(
-    c => c.getConstraintType() === 'projection_point_camera'
-  ).length
 
   // Count image observations from fully constrained world points (valid for PnP)
   // Use isFullyConstrained() to match what initialization actually does
@@ -308,7 +302,6 @@ export function checkOptimizationReadiness(project: Project): OptimizationReadin
     constraintCount: project.constraints.size,
     lineConstraintCount,
     pnpObservationCount,
-    projectionConstraintCount: projectionCount,
     totalDOF,
     constraintDOF,
     netDOF,

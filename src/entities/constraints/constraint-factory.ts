@@ -13,7 +13,6 @@ import { CollinearPointsConstraint } from './collinear-points-constraint'
 import { CoplanarPointsConstraint } from './coplanar-points-constraint'
 import { EqualDistancesConstraint } from './equal-distances-constraint'
 import { EqualAnglesConstraint } from './equal-angles-constraint'
-import { ProjectionConstraint } from './projection-constraint'
 
 export function deserializeConstraint(dto: ConstraintDto, context: SerializationContext): Constraint {
   switch (dto.type) {
@@ -35,8 +34,6 @@ export function deserializeConstraint(dto: ConstraintDto, context: Serialization
       return EqualDistancesConstraint.deserialize(dto, context)
     case 'equal_angles':
       return EqualAnglesConstraint.deserialize(dto, context)
-    case 'projection':
-      return ProjectionConstraint.deserialize(dto, context)
     default: {
       const exhaustiveCheck: never = dto
       throw new Error(`Unknown constraint type: ${(exhaustiveCheck as ConstraintDto).type}`)
