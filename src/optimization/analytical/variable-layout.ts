@@ -9,11 +9,14 @@
  */
 
 import type { ArucoMarker } from '../../entities/aruco-marker';
+import type { Circle, CurveClick } from '../../entities/circle';
 import type { WorldPoint } from '../../entities/world-point/WorldPoint';
 import type { IOptimizableCamera } from '../IOptimizable';
 import { fitMarkerPose, markerCornerOffsets, solvedCornerPositions } from '../marker-pose';
-import { quatRotate } from './quat-rotate';
-import type { MarkerPoseVariables, VariableLayout } from './types';
+import { cameraPoseOf } from '../camera-pose';
+import { nearestAngle, referenceFor, solvedCircleShape } from '../circle-geometry';
+import { circleCurvePoint, markerCornerPoint, type NormalSource } from './derived-points';
+import type { CircleVariables, DerivedPoint, MarkerPoseVariables, VariableLayout } from './types';
 
 /**
  * Options for adding a camera to the layout.
@@ -38,7 +41,11 @@ export class VariableLayoutBuilder {
   private pointIndices = new Map<WorldPoint, [number, number, number]>();
   private pointLockedValues = new Map<WorldPoint, [number | null, number | null, number | null]>();
 
-  private markers: Array<Pick<MarkerPoseVariables, 'marker' | 'positionIndices' | 'rotationIndices'>> = [];
+  private markers: MarkerPoseVariables[] = [];
+
+  private circles = new Map<Circle, { radiusIndex: number; normalIndices: [number, number, number] | null }>();
+  /** Starting angle and variable of every click on a circle */
+  private clickAngles = new Map<CurveClick, number>();
 
   // Camera position indices: [x, y, z], -1 for locked
   private cameraPosIndices = new Map<string, [number, number, number]>();
@@ -126,6 +133,26 @@ export class VariableLayoutBuilder {
         this.allocate(rotation[3]),
       ],
     });
+  }
+
+  /**
+   * Add a circle with a position, normal and radius to start from. Its center, and the line its normal follows,
+   * must be in the layout too. Clicks start at the angle where the circle appears closest to them.
+   */
+  addCircle(circle: Circle, clicks: Iterable<CurveClick>): void {
+    const shape = solvedCircleShape(circle);
+    if (!shape) throw new Error(`Circle "${circle.name}" has nothing to start from`);
+    const sharing = [...this.circles].find(([other]) => other.radiusOwner === circle.radiusOwner);
+    this.circles.set(circle, {
+      radiusIndex: circle.radiusIsKnown ? -1 : sharing?.[1].radiusIndex ?? this.allocate(shape.radius),
+      normalIndices: circle.normalAlong === null
+        ? [this.allocate(shape.normal[0]), this.allocate(shape.normal[1]), this.allocate(shape.normal[2])]
+        : null,
+    });
+    for (const click of clicks) {
+      const nearest = nearestAngle(shape, cameraPoseOf(click.viewpoint), [click.u, click.v]);
+      this.clickAngles.set(click, this.allocate(nearest?.angle ?? 0));
+    }
   }
 
   /**
@@ -236,50 +263,69 @@ export class VariableLayoutBuilder {
     const cameraIntrinsicsIndices = new Map(this.cameraIntrinsicsIndices);
     const cameraIntrinsicsValues = new Map(this.cameraIntrinsicsValues);
 
-    const cornerGetters = new Map<WorldPoint, ReturnType<typeof createPointGetter>>();
-    let nextCornerIndex = numVariables;
-    const markerPoses = this.markers.map((entry): MarkerPoseVariables => {
-      const getPosition = createPointGetter(entry.positionIndices, [null, null, null]);
-      const getRotation = createQuaternionGetter(entry.rotationIndices, [1, 0, 0, 0]);
-      const corners = markerCornerOffsets(entry.marker.size).map(([x, y, z], i) => {
-        const offset = { x, y, z };
-        const corner = entry.marker.corners[i];
+    let nextPlaceholder = numVariables;
+    const placeholders = (): [number, number, number] => {
+      nextPlaceholder += 3;
+      return [nextPlaceholder - 3, nextPlaceholder - 2, nextPlaceholder - 1];
+    };
+    const cornerPoints = new Map<WorldPoint, DerivedPoint>();
+    for (const { marker, positionIndices, rotationIndices } of this.markers) {
+      const position = { indices: positionIndices, get: createPointGetter(positionIndices, [null, null, null]) };
+      const rotation = { indices: rotationIndices, get: createQuaternionGetter(rotationIndices, [1, 0, 0, 0]) };
+      markerCornerOffsets(marker.size).forEach(([x, y, z], i) => {
+        const corner = marker.corners[i];
         if (pointIndices.has(corner)) {
-          throw new Error(`Corner "${corner.name}" of marker "${entry.marker.name}" is already in the layout`);
+          throw new Error(`Corner "${corner.name}" of marker "${marker.name}" is already in the layout`);
         }
-        const indices: [number, number, number] = [nextCornerIndex, nextCornerIndex + 1, nextCornerIndex + 2];
-        nextCornerIndex += 3;
-        pointIndices.set(corner, indices);
-        cornerGetters.set(corner, variables => {
-          const centre = getPosition(variables);
-          const rotation = getRotation(variables);
-          const arm = quatRotate(rotation, offset);
-          // quatRotate scales by |q|^2; a marker keeps its size at any quaternion length
-          const lengthSq = rotation.w ** 2 + rotation.x ** 2 + rotation.y ** 2 + rotation.z ** 2;
-          return { x: centre.x + arm.x / lengthSq, y: centre.y + arm.y / lengthSq, z: centre.z + arm.z / lengthSq };
-        });
-        return { offset, indices };
+        const point = markerCornerPoint(placeholders(), { x, y, z }, position, rotation);
+        pointIndices.set(corner, [...point.indices]);
+        cornerPoints.set(corner, point);
       });
-      return { ...entry, corners };
+    }
+
+    const pointSource = (point: WorldPoint) => {
+      const indices = pointIndices.get(point);
+      if (!indices) throw new Error(`WorldPoint "${point.name}" not found in layout`);
+      return {
+        indices,
+        get: cornerPoints.get(point)?.getPosition
+          ?? createPointGetter(indices, pointLockedValues.get(point) ?? [null, null, null]),
+      };
+    };
+
+    const curvePoints = new Map<CurveClick, DerivedPoint>();
+    const circles = [...this.circles].map(([circle, { radiusIndex, normalIndices }]): CircleVariables => {
+      const shape = solvedCircleShape(circle)!;
+      const normal = normalSource(circle, normalIndices, pointSource);
+      const radius = {
+        index: radiusIndex,
+        get: (variables: Float64Array) => radiusIndex >= 0 ? variables[radiusIndex] : shape.radius,
+      };
+      for (const click of circle.clicks) {
+        const angleIndex = this.clickAngles.get(click);
+        if (angleIndex === undefined) continue;
+        curvePoints.set(click, circleCurvePoint(
+          placeholders(), pointSource(circle.center), normal, referenceFor(shape.normal), radius, angleIndex));
+      }
+      return { circle, normalIndices, getNormal: normal.get, getRadius: radius.get };
     });
 
     return {
       numVariables,
       initialValues,
-      markerPoses,
+      markerPoses: [...this.markers],
+      circles,
+      derivedPoints: [...cornerPoints.values(), ...curvePoints.values()],
 
-      getWorldPointGetter(point: WorldPoint) {
-        return cornerGetters.get(point)
-          ?? createPointGetter(this.getWorldPointIndices(point), pointLockedValues.get(point) ?? [null, null, null]);
+      getCurvePoint(click: CurveClick): DerivedPoint {
+        const point = curvePoints.get(click);
+        if (!point) throw new Error(`Click on "${click.curve.name}" not found in layout`);
+        return point;
       },
 
-      getWorldPointIndices(point: WorldPoint): readonly [number, number, number] {
-        const indices = pointIndices.get(point);
-        if (!indices) {
-          throw new Error(`WorldPoint "${point.name}" not found in layout`);
-        }
-        return indices;
-      },
+      getWorldPointGetter: (point: WorldPoint) => pointSource(point).get,
+
+      getWorldPointIndices: (point: WorldPoint) => pointSource(point).indices,
 
       getCameraPosIndices(cameraId: string): readonly [number, number, number] {
         const indices = cameraPosIndices.get(cameraId);
@@ -345,6 +391,37 @@ export class VariableLayoutBuilder {
   get variableCount(): number {
     return this.nextIndex;
   }
+}
+
+/** Where the normal of a circle comes from: its own variables, the two ends of a line, or a world axis. */
+function normalSource(
+  circle: Circle,
+  normalIndices: [number, number, number] | null,
+  pointSource: (point: WorldPoint) => { indices: [number, number, number]; get: ReturnType<typeof createPointGetter> }
+): NormalSource {
+  if (normalIndices) {
+    return {
+      variableIndices: normalIndices,
+      get: createPointGetter(normalIndices, [null, null, null]),
+      pullBack: dn => [dn.x, dn.y, dn.z],
+    };
+  }
+  const along = circle.normalAlong;
+  if (along !== null && typeof along !== 'string') {
+    const a = pointSource(along.pointA);
+    const b = pointSource(along.pointB);
+    return {
+      variableIndices: [...a.indices, ...b.indices],
+      get: variables => {
+        const from = a.get(variables);
+        const to = b.get(variables);
+        return { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
+      },
+      pullBack: dn => [-dn.x, -dn.y, -dn.z, dn.x, dn.y, dn.z],
+    };
+  }
+  const axis = { x: along === 'x' ? 1 : 0, y: along === 'y' ? 1 : 0, z: along === 'z' ? 1 : 0 };
+  return { variableIndices: [], get: () => axis, pullBack: () => [] };
 }
 
 /**
