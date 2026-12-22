@@ -26,6 +26,8 @@
   axis) and dropping the single-axis regularization. Candidate probes skip this step.
 - Candidate testing stops trying new seeds when two starts reach the same residual, not at the first
   one below 10. `Minimal 2 Image 1 Axis` is green for 20 of 20 seed sets (was 11).
+- With more than 24 candidates, the first pass stops once a whole start group is probed and holds a green one.
+- Each solve phase sets its own random seed again, so solves running at the same time do not change each other.
 - No sign-in wall: signed out, the whole app works on projects stored in this browser
   (`services/storage/local-client.ts`, an in-browser docstore behind the same workspace).
 - The email/password form is gone; Google is the only sign-in.
