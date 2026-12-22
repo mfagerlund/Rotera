@@ -3,10 +3,14 @@
 ## Unreleased
 
 ### Fixed
+- Markers that are out of focus are found: detection also reads the image at half and quarter size and refines the
+  corners back up to the full image. On three phone photos with background blur it went from 0 to 28 markers.
 - Marker detection failed on rotera.xyz ("AR is undefined"): the production build lost js-aruco2's exports,
   which the library publishes through top-level `this`. `vite.config.ts` rewrites them to `exports`.
 
 ### Added
+- Marker detection reads OpenCV's DICT_5X5_100 (IDs 0 to 99) as well as the original ArUco dictionary, and a size typed
+  for one print of unknown size is filled in for the others in the image.
 - Circles: the tool behind key C and the Circle button marks a round outline with clicks along it. A circle has a
   center point, an axis (solved, a coordinate axis or a line) and a diameter that can be measured, solved or shared with
   another circle; two circles on the ends of one line are a cylinder. The solver places cameras from circles, takes the

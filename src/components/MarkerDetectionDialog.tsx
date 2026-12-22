@@ -28,8 +28,10 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
   const [markers, setMarkers] = useState<DetectedMarker[]>([])
   /** The marker each detection shows; null is a new one */
   const [choices, setChoices] = useState<(ArucoMarker | null)[]>([])
-  /** The typed edge length of each detection, used when it becomes a new marker */
-  const [sizes, setSizes] = useState<string[]>([])
+  /** The typed edge length of each detection; null when nothing is typed */
+  const [typedSizes, setTypedSizes] = useState<(string | null)[]>([])
+  /** The size typed last, taken over by other prints of unknown size: the markers of one sheet are often equal */
+  const [lastTyped, setLastTyped] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [placement, setPlacement] = useState<PlacementMode>('floor')
   const [applied, setApplied] = useState(false)
@@ -44,7 +46,8 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
     detectMarkersInViewpoint(viewpoint).then(detected => {
       setMarkers(detected)
       setChoices(suggestMarkers(project, viewpoint, detected))
-      setSizes(detected.map(({ id }) => String(getSuggestedMarkerSize(id, project.worldUnit) ?? '')))
+      setTypedSizes(detected.map(() => null))
+      setLastTyped('')
       if (detected.length === 0) {
         setError('No calibration markers detected in this image.')
       }
@@ -62,11 +65,13 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
   const chosenTwice = new Set(chosenMarkers).size !== chosenMarkers.length
   const createsAnchor = existingMarkers.length === 0
   const createsMarker = choices.includes(null)
+  const sizes = markers.map(({ id, dictionary }, i) =>
+    typedSizes[i] ?? String(getSuggestedMarkerSize(id, project.worldUnit, dictionary) ?? lastTyped))
   const sizeMissing = choices.some((choice, i) => choice === null && !isValidMarkerSize(Number(sizes[i])))
 
   const handleApply = () => {
     markers.forEach((detected, i) => {
-      const marker = choices[i] ?? createMarker(project, detected.id, Number(sizes[i]), placement)
+      const marker = choices[i] ?? createMarker(project, detected.id, Number(sizes[i]), placement, detected.dictionary)
       placeMarkerCorners(project, viewpoint, marker, detected.corners)
     })
     project.propagateInferences()
@@ -149,7 +154,11 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
                           required
                           aria-label={`Size of ArUco ${m.id}`}
                           value={sizes[i]}
-                          onChange={e => setSizes(sizes.map((size, j) => (j === i ? e.target.value : size)))}
+                          onChange={e => {
+                            const typed = e.target.value
+                            setTypedSizes(typedSizes.map((size, j) => (j === i ? typed : size)))
+                            if (getSuggestedMarkerSize(m.id, project.worldUnit, m.dictionary) === null) setLastTyped(typed)
+                          }}
                           style={{ width: '80px' }}
                         />
                         {' '}{project.worldUnit}

@@ -1,5 +1,6 @@
 import { AR } from 'js-aruco2'
 import { detectMarkers, type MarkerCorners } from '../detect-markers'
+import type { MarkerDictionary } from '../marker-dictionaries'
 
 const WIDTH = 480
 const HEIGHT = 400
@@ -25,8 +26,8 @@ function imageToMarker([p0, p1, p2, p3]: MarkerCorners): (u: number, v: number) 
 }
 
 /** Marker on white paper, averaged over each pixel in linear light, blurred, then stored as sRGB bytes. */
-function renderMarker(id: number, corners: MarkerCorners) {
-  const code = new AR.Dictionary('ARUCO').codeList[id]
+function renderMarker(id: number, corners: MarkerCorners, dictionary: MarkerDictionary = 'ARUCO', blurPasses = 1) {
+  const code = new AR.Dictionary(dictionary).codeList[id]
   const toMarker = imageToMarker(corners)
   const brightness = (x: number, y: number) => {
     const col = Math.floor(x * CELLS)
@@ -48,7 +49,7 @@ function renderMarker(id: number, corners: MarkerCorners) {
       linear[y * WIDTH + x] = sum / (SUPERSAMPLE * SUPERSAMPLE)
     }
   }
-  for (const step of [1, WIDTH]) {
+  for (const step of Array.from({ length: blurPasses }, () => [1, WIDTH]).flat()) {
     linear = linear.map((value, i) => 0.5 * value + 0.25 * ((linear[i - step] ?? value) + (linear[i + step] ?? value)))
   }
 
@@ -74,5 +75,22 @@ describe('detectMarkers', () => {
     expect(markers.map(m => m.id)).toEqual([id])
     const errors = markers[0].corners.map((c, i) => Math.hypot(c.u - corners[i].u, c.v - corners[i].v))
     expect(Math.max(...errors)).toBeLessThan(0.1)
+  })
+
+  const FRONTAL = poses[0].corners
+
+  it('reads the 5x5 dictionary of OpenCV and tells it apart from its own', () => {
+    // Id 1 also exists on Rotera's sheets
+    expect(detectMarkers(renderMarker(1, FRONTAL, 'DICT_5X5_100'))).toMatchObject([{ id: 1, dictionary: 'DICT_5X5_100' }])
+    expect(detectMarkers(renderMarker(1, FRONTAL))).toMatchObject([{ id: 1, dictionary: 'ARUCO' }])
+  })
+
+  it('finds a marker out of focus once, with corners within 0.5 px', () => {
+    // 60 passes blur with a standard deviation of 5.5 px, which leaves no edge sharp enough at full size
+    const markers = detectMarkers(renderMarker(12, FRONTAL, 'DICT_5X5_100', 60))
+
+    expect(markers.map(m => m.id)).toEqual([12])
+    const errors = markers[0].corners.map((c, i) => Math.hypot(c.u - FRONTAL[i].u, c.v - FRONTAL[i].v))
+    expect(Math.max(...errors)).toBeLessThan(0.5)
   })
 })

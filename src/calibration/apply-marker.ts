@@ -4,6 +4,7 @@ import { ImagePoint } from '../entities/imagePoint'
 import type { Viewpoint } from '../entities/viewpoint'
 import { ArucoMarker, MARKER_CORNER_LABELS } from '../entities/aruco-marker'
 import type { DetectedMarker, MarkerCorners } from './detect-markers'
+import type { MarkerDictionary } from './marker-dictionaries'
 import { getMarkerCornerPositions, getMarkerGap } from './marker-registry'
 import { round6 } from '../utils/round6'
 
@@ -49,10 +50,16 @@ function uniqueMarkerName(project: Project, markerId: number): string {
  * world unit. The first marker of a project is the world anchor: its corners are locked at the places
  * `placement` gives them. Later markers are placed by the solver, and `placement` does not apply to them.
  */
-export function createMarker(project: Project, markerId: number, size: number, placement: PlacementMode): ArucoMarker {
+export function createMarker(
+  project: Project,
+  markerId: number,
+  size: number,
+  placement: PlacementMode,
+  dictionary: MarkerDictionary = 'ARUCO'
+): ArucoMarker {
   const isAnchor = project.arucoMarkers.size === 0
   const name = uniqueMarkerName(project, markerId)
-  const positions = getMarkerCornerPositions(size, getMarkerGap(markerId, project.worldUnit), placement)
+  const positions = getMarkerCornerPositions(size, getMarkerGap(markerId, project.worldUnit, dictionary), placement)
 
   const [tl, tr, br, bl] = MARKER_CORNER_LABELS.map((label, i) => {
     const [x, y, z] = positions[i]

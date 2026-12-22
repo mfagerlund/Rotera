@@ -38,6 +38,9 @@ declare module 'js-aruco2' {
   export const AR: {
     Detector: typeof Detector
     Dictionary: typeof Dictionary
-    DICTIONARIES: Record<string, { nBits: number; tau: number; codeList: number[] }>
+    DICTIONARIES: Record<string, { nBits: number; tau: number | null; codeList: (number | number[])[] }>
   }
 }
+
+/** Adds ARUCO_5X5_1000 to AR.DICTIONARIES */
+declare module 'js-aruco2/src/dictionaries/aruco_5x5_1000.js'

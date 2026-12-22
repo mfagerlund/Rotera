@@ -21,8 +21,8 @@ it('takes the nearest detection with the same print and reports the images witho
 
   const result = await redetectMarker(project, marker, async viewpoint =>
     viewpoint === both
-      ? [{ id: 1, corners: square(501, 10) }, { id: 1, corners: square(11, 10) }, { id: 7, corners: square(10, 10) }]
-      : [{ id: 7, corners: square(10, 10) }])
+      ? [{ id: 1, dictionary: 'ARUCO' as const, corners: square(501, 10) }, { id: 1, dictionary: 'ARUCO' as const, corners: square(11, 10) }, { id: 7, dictionary: 'ARUCO' as const, corners: square(10, 10) }]
+      : [{ id: 7, dictionary: 'ARUCO' as const, corners: square(10, 10) }])
 
   expect(result).toEqual({ updated: [both], missed: [missing] })
   expect(markerDistance(both, marker, square(11, 10))).toBeCloseTo(0)

@@ -61,7 +61,10 @@ was moved.
 
 **Measure your print.** Printers scale pages, so the size of a marker is the edge of its black square on paper, and
 that length sets the scale of the project. The detection dialog suggests the nominal size for the sheets Rotera prints
-(ArUco 0 to 3); for any other ArUco number, type the size yourself.
+(ArUco 0 to 3); for any other print, type the size yourself.
+
+Rotera reads two dictionaries: the original ArUco one (IDs 0 to 1023), which its own sheets use, and OpenCV's
+DICT_5X5_100 (IDs 0 to 99).
 
 The Markers list (Entities menu) renames, resizes and deletes markers, and detects a marker again in all its images.
 After a size change, solve again.
