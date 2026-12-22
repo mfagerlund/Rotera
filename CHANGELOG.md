@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Added
+- "Entities" menu in the top toolbar: the number of world points (with locked and fully constrained), image
+  points, lines, vanishing lines and constraints. Each row opens the same list as the bottom bar; vanishing
+  lines open the Vanishing Point Quality window.
 - When the final RMS is 0.5 px or more, the solver names the clicks that do not fit the rest of the project
   (`optimize-project/suspect-clicks.ts`). They appear under Outliers and get the red mark; the solution
   still uses every click.

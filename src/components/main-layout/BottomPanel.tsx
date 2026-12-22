@@ -7,6 +7,7 @@ import { Project } from '../../entities/project'
 import { CoplanarPointsConstraint } from '../../entities/constraints/coplanar-points-constraint'
 import { Constraint } from '../../entities/constraints'
 import { Plane } from '../../entities/plane'
+import type { EntityPopupKey, EntityPopups } from '../../hooks/useMainLayoutState'
 import WorldPointsManager from '../WorldPointsManager'
 import LinesManager from '../LinesManager'
 import PlanesManager from '../PlanesManager'
@@ -28,16 +29,8 @@ interface LineConstraints {
 }
 
 interface BottomPanelProps {
-  entityPopups: {
-    showWorldPointsPopup: boolean
-    showLinesPopup: boolean
-    showPlanesPopup: boolean
-    showImagePointsPopup: boolean
-    showConstraintsPopup: boolean
-    showCoplanarConstraintsPopup: boolean
-    showOptimizationPanel: boolean
-  }
-  onClosePopup: (popup: keyof BottomPanelProps['entityPopups']) => void
+  entityPopups: EntityPopups
+  onClosePopup: (popup: EntityPopupKey) => void
   optimizeTrigger?: number
   linesMap: Map<string, LineEntity>
   allWorldPoints: WorldPoint[]
@@ -89,8 +82,6 @@ interface BottomPanelProps {
   onDeleteAllWorldPoints?: () => void
   onEditWorldPointFromManager?: (worldPoint: WorldPoint) => void
   selectedWorldPoints?: WorldPoint[]
-  showVPQualityWindow: boolean
-  onCloseVPQualityWindow: () => void
   currentViewpoint: Viewpoint | null
   onStartPlacement?: (worldPoint: WorldPoint) => void
   onAddImagePoint?: (worldPoint: WorldPoint, viewpoint: Viewpoint, u: number, v: number) => void
@@ -150,8 +141,6 @@ export const BottomPanel: React.FC<BottomPanelProps> = observer(({
   onDeleteAllWorldPoints,
   onEditWorldPointFromManager,
   selectedWorldPoints = [],
-  showVPQualityWindow,
-  onCloseVPQualityWindow,
   currentViewpoint,
   onStartPlacement,
   onAddImagePoint
@@ -273,8 +262,8 @@ export const BottomPanel: React.FC<BottomPanelProps> = observer(({
       )}
 
       <VanishingPointQualityWindow
-        isOpen={showVPQualityWindow}
-        onClose={onCloseVPQualityWindow}
+        isOpen={entityPopups.showVPQualityWindow}
+        onClose={() => onClosePopup('showVPQualityWindow')}
         currentViewpoint={currentViewpoint}
       />
     </>

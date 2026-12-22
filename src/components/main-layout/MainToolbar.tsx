@@ -1,7 +1,7 @@
 // Main application toolbar component
 // Extracted from MainLayout for better maintainability
 
-import React, { useRef, useEffect } from 'react'
+import React from 'react'
 import { observer } from 'mobx-react-lite'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
@@ -25,6 +25,9 @@ import { AppBranding } from '../AppBranding'
 import type { Project } from '../../entities/project'
 import { checkOptimizationReadiness, getOptimizationStatusSummary } from '../../optimization/optimization-readiness'
 import { AboutModal } from '../AboutModal'
+import { EntitiesMenu } from './EntitiesMenu'
+import { useToolbarMenu } from '../../hooks/useToolbarMenu'
+import type { EntityPopupKey } from '../../hooks/useMainLayoutState'
 import { helpLabelsStore } from '../../store/help-labels-store'
 
 interface MainToolbarProps {
@@ -47,6 +50,7 @@ interface MainToolbarProps {
   onSaveAsProject?: (newName: string) => Promise<void>
   onRenameProject?: (newName: string) => Promise<void>
   onOpenOptimization?: () => void
+  onEntityPopupOpen: (popup: EntityPopupKey) => void
 
   // "Saving... / Saved / Offline" indicator
   saveStatus?: React.ReactNode
@@ -68,6 +72,7 @@ export const MainToolbar: React.FC<MainToolbarProps> = observer(({
   onSaveAsProject,
   onRenameProject,
   onOpenOptimization,
+  onEntityPopupOpen,
   saveStatus,
   onOpenCalibrationSheets
 }) => {
@@ -89,23 +94,8 @@ export const MainToolbar: React.FC<MainToolbarProps> = observer(({
   const [saveAsName, setSaveAsName] = React.useState('')
   const [isEditingName, setIsEditingName] = React.useState(false)
   const [editedName, setEditedName] = React.useState(project?.name || '')
-  const [fileMenuOpen, setFileMenuOpen] = React.useState(false)
+  const { isOpen: fileMenuOpen, setIsOpen: setFileMenuOpen, menuRef: fileMenuRef } = useToolbarMenu()
   const [showAboutModal, setShowAboutModal] = React.useState(false)
-  const fileMenuRef = useRef<HTMLDivElement>(null)
-
-  // Close file menu when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (fileMenuRef.current && !fileMenuRef.current.contains(event.target as Node)) {
-        setFileMenuOpen(false)
-        setShowSaveAsInput(false)
-      }
-    }
-    if (fileMenuOpen) {
-      document.addEventListener('mousedown', handleClickOutside)
-    }
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [fileMenuOpen])
 
   const handleNameSubmit = (e?: React.FormEvent) => {
     e?.preventDefault()
@@ -258,10 +248,15 @@ export const MainToolbar: React.FC<MainToolbarProps> = observer(({
         )
       })()}
 
+      {project && <EntitiesMenu project={project} onEntityPopupOpen={onEntityPopupOpen} />}
+
       <div className="file-menu-container" ref={fileMenuRef}>
         <button
           className="btn-file-menu"
-          onClick={() => setFileMenuOpen(!fileMenuOpen)}
+          onClick={() => {
+            setShowSaveAsInput(false)
+            setFileMenuOpen(!fileMenuOpen)
+          }}
           title="File menu"
         >
           <FontAwesomeIcon icon={faFile} />

@@ -45,16 +45,8 @@ export interface MainLayoutState {
   setEditingCoplanarConstraint: (constraint: CoplanarPointsConstraint | null) => void
 
   // Entity popup states
-  entityPopups: {
-    showWorldPointsPopup: boolean
-    showLinesPopup: boolean
-    showPlanesPopup: boolean
-    showImagePointsPopup: boolean
-    showConstraintsPopup: boolean
-    showCoplanarConstraintsPopup: boolean
-    showOptimizationPanel: boolean
-  }
-  setEntityPopup: (popup: keyof MainLayoutState['entityPopups'], value: boolean) => void
+  entityPopups: EntityPopups
+  setEntityPopup: (popup: EntityPopupKey, value: boolean) => void
 
   // Optimization trigger - increments to signal OptimizationPanel to run
   optimizeTrigger: number
@@ -64,12 +56,21 @@ export interface MainLayoutState {
   worldPointEditWindow: { isOpen: boolean; worldPoint: WorldPoint | null }
   openWorldPointEdit: (worldPoint: WorldPoint) => void
   closeWorldPointEdit: () => void
-
-  // Vanishing point quality window
-  showVPQualityWindow: boolean
-  openVPQualityWindow: () => void
-  closeVPQualityWindow: () => void
 }
+
+const CLOSED_ENTITY_POPUPS = {
+  showWorldPointsPopup: false,
+  showLinesPopup: false,
+  showPlanesPopup: false,
+  showImagePointsPopup: false,
+  showConstraintsPopup: false,
+  showCoplanarConstraintsPopup: false,
+  showVPQualityWindow: false,
+  showOptimizationPanel: false
+}
+
+export type EntityPopupKey = keyof typeof CLOSED_ENTITY_POPUPS
+export type EntityPopups = Record<EntityPopupKey, boolean>
 
 export interface UseMainLayoutStateOptions {
   project: Project | null
@@ -145,17 +146,9 @@ export function useMainLayoutState(options: UseMainLayoutStateOptions = { projec
   const [editingCoplanarConstraint, setEditingCoplanarConstraint] = useState<CoplanarPointsConstraint | null>(null)
 
   // Entity popups
-  const [entityPopups, setEntityPopups] = useState({
-    showWorldPointsPopup: false,
-    showLinesPopup: false,
-    showPlanesPopup: false,
-    showImagePointsPopup: false,
-    showConstraintsPopup: false,
-    showCoplanarConstraintsPopup: false,
-    showOptimizationPanel: false
-  })
+  const [entityPopups, setEntityPopups] = useState<EntityPopups>(CLOSED_ENTITY_POPUPS)
 
-  const setEntityPopup = useCallback((popup: keyof typeof entityPopups, value: boolean) => {
+  const setEntityPopup = useCallback((popup: EntityPopupKey, value: boolean) => {
     setEntityPopups(prev => ({ ...prev, [popup]: value }))
   }, [])
 
@@ -179,17 +172,6 @@ export function useMainLayoutState(options: UseMainLayoutStateOptions = { projec
 
   const closeWorldPointEdit = useCallback(() => {
     setWorldPointEditWindow({ isOpen: false, worldPoint: null })
-  }, [])
-
-  // Vanishing point quality window
-  const [showVPQualityWindow, setShowVPQualityWindow] = useState(false)
-
-  const openVPQualityWindow = useCallback(() => {
-    setShowVPQualityWindow(true)
-  }, [])
-
-  const closeVPQualityWindow = useCallback(() => {
-    setShowVPQualityWindow(false)
   }, [])
 
   return {
@@ -218,9 +200,6 @@ export function useMainLayoutState(options: UseMainLayoutStateOptions = { projec
     triggerOptimization,
     worldPointEditWindow,
     openWorldPointEdit,
-    closeWorldPointEdit,
-    showVPQualityWindow,
-    openVPQualityWindow,
-    closeVPQualityWindow
+    closeWorldPointEdit
   }
 }
