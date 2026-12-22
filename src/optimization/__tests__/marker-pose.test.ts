@@ -64,6 +64,12 @@ function noiseOf(amplitude: number): () => number {
   }
 }
 
+function centimetreProject(): Project {
+  const project = Project.create('P')
+  project.worldUnit = 'cm'
+  return project
+}
+
 function markerTruth(marker: ArucoMarker, pose: MarkerPose): Array<[WorldPoint, Vec3]> {
   const positions = markerCornerPositions(pose, marker.size)
   return marker.corners.map((corner, i): [WorldPoint, Vec3] => [corner, positions[i]])
@@ -101,9 +107,9 @@ describe('fitMarkerPose', () => {
 
 describe('marker corners in the constraint system', () => {
   it('has the numeric gradient for every residual on them', () => {
-    const project = Project.create('P')
-    createMarker(project, 1, 'floor', 'cm')
-    const marker = createMarker(project, 2, 'floor', 'cm')
+    const project = centimetreProject()
+    createMarker(project, 1, 5, 'floor')
+    const marker = createMarker(project, 2, 10, 'floor')
     const truth = markerTruth(marker, POSE)
     truth.forEach(([corner, position]) => { corner.optimizedXyz = position })
     const [tl, tr, br, bl] = marker.corners
@@ -140,9 +146,9 @@ describe('marker corners in the constraint system', () => {
   })
 
   it('keeps the marker size whatever the length of its quaternion', () => {
-    const project = Project.create('P')
-    createMarker(project, 1, 'floor', 'cm')
-    const marker = createMarker(project, 2, 'floor', 'cm')
+    const project = centimetreProject()
+    createMarker(project, 1, 5, 'floor')
+    const marker = createMarker(project, 2, 10, 'floor')
     markerTruth(marker, POSE).forEach(([corner, position]) => { corner.optimizedXyz = position })
     const system = new ConstraintSystem()
     marker.corners.forEach(corner => system.addPoint(corner))
@@ -158,9 +164,9 @@ describe('marker corners in the constraint system', () => {
 
 describe('seedMarkerPoses', () => {
   it('finds the marker from placed photos, without a starting position', () => {
-    const project = Project.create('P')
-    createMarker(project, 1, 'floor', 'cm')
-    const marker = createMarker(project, 2, 'floor', 'cm')
+    const project = centimetreProject()
+    createMarker(project, 1, 5, 'floor')
+    const marker = createMarker(project, 2, 10, 'floor')
     const truth = new Map(markerTruth(marker, POSE))
     const views = EYES.slice(0, 2).map((eye, i) => addPhoto(project, `V${i}`, eye, truth, noiseOf(0.3), true))
 
@@ -172,9 +178,9 @@ describe('seedMarkerPoses', () => {
 
 describe('optimizeProject with ArUco markers', () => {
   it('places a second marker as a rigid square relative to the anchor', async () => {
-    const project = Project.create('P')
-    const anchor = createMarker(project, 1, 'floor', 'cm')
-    const second = createMarker(project, 1, 'floor', 'cm')
+    const project = centimetreProject()
+    const anchor = createMarker(project, 1, 5, 'floor')
+    const second = createMarker(project, 1, 5, 'floor')
     const lid = WorldPoint.create('Lid', { lockedXyz: [null, null, null] })
     project.addWorldPoint(lid)
     const truth = new Map([...anchorTruth(anchor), ...markerTruth(second, POSE), [lid, [0, 4, -2]] as [WorldPoint, Vec3]])
@@ -188,10 +194,31 @@ describe('optimizeProject with ArUco markers', () => {
     for (const [point, position] of truth) expect(distance(solved(point), position)).toBeLessThan(0.1)
   })
 
+  it('solves with the size a marker is given later', async () => {
+    const project = centimetreProject()
+    const anchor = createMarker(project, 1, 5, 'floor')
+    const second = createMarker(project, 2, 10, 'floor')
+    anchor.setSize(4.8)
+    second.setSize(9.6)
+    const truth = new Map([...anchorTruth(anchor), ...markerTruth(second, POSE)])
+    anchor.setSize(5)
+    second.setSize(10)
+    EYES.forEach((eye, i) => addPhoto(project, `V${i}`, eye, truth, () => 0))
+    await optimizeProject(project, OPTIMIZE_PROJECT_DEFAULTS)
+    expectRigidSquare(second)
+
+    anchor.setSize(4.8)
+    second.setSize(9.6)
+    const result = await optimizeProject(project, OPTIMIZE_PROJECT_DEFAULTS)
+    expect(result.rmsReprojectionError).toBeLessThan(0.01)
+    expectRigidSquare(second)
+    for (const [point, position] of truth) expect(distance(solved(point), position)).toBeLessThan(0.01)
+  })
+
   it('takes the scale from a marker when nothing else gives one', async () => {
-    const project = Project.create('P')
-    const first = createMarker(project, 1, 'floor', 'cm')
-    const second = createMarker(project, 2, 'floor', 'cm')
+    const project = centimetreProject()
+    const first = createMarker(project, 1, 5, 'floor')
+    const second = createMarker(project, 2, 10, 'floor')
     const truth = new Map([...anchorTruth(first), ...markerTruth(second, POSE)])
     const extra: Vec3[] = [[0, 0, 0], [7, 0, 0], [0, 5, 0], [7, 5, -4], [0, 0, -8], [6, 1, -7]]
     extra.forEach((position, i) => {
@@ -213,9 +240,9 @@ describe('optimizeProject with ArUco markers', () => {
   })
 
   it('keeps a coordinate that is locked on one corner of a free marker', async () => {
-    const project = Project.create('P')
-    const anchor = createMarker(project, 1, 'floor', 'cm')
-    const second = createMarker(project, 2, 'floor', 'cm')
+    const project = centimetreProject()
+    const anchor = createMarker(project, 1, 5, 'floor')
+    const second = createMarker(project, 2, 10, 'floor')
     const truth = new Map([...anchorTruth(anchor), ...markerTruth(second, POSE)])
     const locked = (truth.get(second.corners[0]) as Vec3)[1]
     second.corners[0].lockedXyz = [null, locked, null]

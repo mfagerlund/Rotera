@@ -438,7 +438,7 @@ describe('Entity Deletion Cleanup Tests', () => {
   test('deleting a marker removes its corner points from every image and leaves other markers', () => {
     const views = ['VP1', 'VP2'].map(name => Viewpoint.create(name, `${name}.jpg`, 'url', 1920, 1080))
     views.forEach(vp => project.addViewpoint(vp))
-    const [marker, other] = [1, 2].map(id => createMarker(project, id, 'floor', 'cm'))
+    const [marker, other] = [1, 2].map(id => createMarker(project, id, 5, 'floor'))
     const corners: MarkerCorners = [{ u: 10, v: 10 }, { u: 90, v: 10 }, { u: 90, v: 90 }, { u: 10, v: 90 }]
     views.forEach(vp => placeMarkerCorners(project, vp, marker, corners))
     placeMarkerCorners(project, views[0], other, corners)

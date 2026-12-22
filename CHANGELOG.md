@@ -45,6 +45,12 @@
   "Copy N projects from this device to my account" button moves the signed-out work up.
 
 ### Changed
+- A project has one world unit (mm, cm, m, in or ft; default m), chosen in the status bar and shown next to lengths
+  and coordinates. Changing it relabels the numbers and does not rescale them. It replaces the unused
+  `measurementUnits` and the unit of each marker. Project format 4; `scripts/convert-project-format.ts` takes the unit
+  from the markers, else m.
+- The size of an ArUco marker is the measured edge of its black square: suggested from the number, editable in the
+  detection dialog and later in the Markers list. Any ArUco number is accepted, not only the four sheets Rotera prints.
 - The solver moves an ArUco marker as one rigid square of its known size (position and rotation) instead of four
   free corners. A marker alone is enough to set the scale of a project.
 - Detected marker corners are sub-pixel (lines fitted to the marker sides), and detecting again in an

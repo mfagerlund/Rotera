@@ -58,7 +58,17 @@ placement. If you move the sheet between photos, the moved print is a new marker
 same. The detection dialog suggests an existing marker when the number matches; choose "new marker" if the sheet
 was moved.
 
-The Markers list (Entities menu) renames and deletes markers, and detects a marker again in all its images.
+**Measure your print.** Printers scale pages, so the size of a marker is the edge of its black square on paper, and
+that length sets the scale of the project. The detection dialog suggests the nominal size for the sheets Rotera prints
+(ArUco 0 to 3); for any other ArUco number, type the size yourself.
+
+The Markers list (Entities menu) renames, resizes and deletes markers, and detects a marker again in all its images.
+After a size change, solve again.
+
+## World Unit
+
+A project has one unit for all coordinates, lengths and marker sizes: mm, cm, m, in or ft. Choose it in the status bar
+at the bottom. Changing it only changes the label; the numbers stay as they are.
 
 ## Corner from Edges
 

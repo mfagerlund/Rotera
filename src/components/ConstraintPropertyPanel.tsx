@@ -2,6 +2,7 @@
 
 import React, { useEffect } from 'react'
 import { observer } from 'mobx-react-lite'
+import { getProject } from '../store/project-store'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faXmark } from '@fortawesome/free-solid-svg-icons'
 import { Line } from '../entities/line/Line'
@@ -113,7 +114,7 @@ const ConstraintParameterForm: React.FC<ConstraintParameterFormProps> = ({
             <span>Between: {getPointNames(selectedPoints.slice(0, 2)).join(' ↔ ')}</span>
           </div>
           <div className="form-field">
-            <label>Distance (m)</label>
+            <label>Distance ({getProject().worldUnit})</label>
             <input
               type="number"
               step="0.001"
@@ -246,7 +247,7 @@ const ConstraintParameterForm: React.FC<ConstraintParameterFormProps> = ({
           </div>
           <div className="coordinate-inputs">
             <div className="form-field">
-              <label>X (m)</label>
+              <label>X ({getProject().worldUnit})</label>
               <input
                 type="number"
                 step="0.001"
@@ -256,7 +257,7 @@ const ConstraintParameterForm: React.FC<ConstraintParameterFormProps> = ({
               />
             </div>
             <div className="form-field">
-              <label>Y (m)</label>
+              <label>Y ({getProject().worldUnit})</label>
               <input
                 type="number"
                 step="0.001"
@@ -266,7 +267,7 @@ const ConstraintParameterForm: React.FC<ConstraintParameterFormProps> = ({
               />
             </div>
             <div className="form-field">
-              <label>Z (m)</label>
+              <label>Z ({getProject().worldUnit})</label>
               <input
                 type="number"
                 step="0.001"

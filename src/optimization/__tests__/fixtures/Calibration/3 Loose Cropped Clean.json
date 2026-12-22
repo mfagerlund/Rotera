@@ -1,5 +1,5 @@
 {
-  "formatVersion": 3,
+  "formatVersion": 4,
   "name": "3 Loose",
   "worldPoints": [
     {
@@ -703,7 +703,7 @@
   "showPointNames": true,
   "autoSave": true,
   "theme": "dark",
-  "measurementUnits": "meters",
+  "worldUnit": "m",
   "precisionDigits": 3,
   "showConstraintGlyphs": true,
   "showMeasurements": true,

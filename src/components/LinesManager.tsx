@@ -5,6 +5,7 @@ import { observer } from 'mobx-react-lite'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faPencil, faTrash } from '@fortawesome/free-solid-svg-icons'
 import FloatingWindow from './FloatingWindow'
+import { getProject } from '../store/project-store'
 import LineCreationTool from './tools/LineCreationTool'
 import { Line } from '../entities/line'
 import { WorldPoint } from '../entities/world-point'
@@ -83,10 +84,11 @@ export const LinesManager: React.FC<LinesManagerProps> = observer(({
   const formatLength = (line: Line): string => {
     const currentLength = line.length()
     if (currentLength === null) return '-'
+    const { worldUnit } = getProject()
     if (line.targetLength) {
-      return `${currentLength.toFixed(2)}m (${line.targetLength}m)`
+      return `${currentLength.toFixed(2)} ${worldUnit} (${line.targetLength} ${worldUnit})`
     }
-    return `${currentLength.toFixed(2)}m`
+    return `${currentLength.toFixed(2)} ${worldUnit}`
   }
 
   return (

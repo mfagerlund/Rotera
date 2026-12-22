@@ -19,7 +19,7 @@ const mockSettings: ProjectSettings = {
   showPointNames: true,
   autoSave: false,
   theme: 'dark',
-  measurementUnits: 'meters',
+  worldUnit: 'm',
   precisionDigits: 2,
   showConstraintGlyphs: true,
   showMeasurements: true,

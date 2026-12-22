@@ -1,5 +1,5 @@
 {
-  "formatVersion": 3,
+  "formatVersion": 4,
   "name": "test",
   "worldPoints": [
     {
@@ -840,7 +840,7 @@
   "showPointNames": true,
   "autoSave": true,
   "theme": "dark",
-  "measurementUnits": "meters",
+  "worldUnit": "cm",
   "precisionDigits": 3,
   "showConstraintGlyphs": true,
   "showMeasurements": true,
@@ -886,7 +886,6 @@
       "name": "Marker_1",
       "markerId": 1,
       "size": 5,
-      "unit": "cm",
       "cornerIds": [
         "WorldPoint_0",
         "WorldPoint_1",

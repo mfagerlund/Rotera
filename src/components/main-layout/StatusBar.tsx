@@ -1,9 +1,10 @@
 import React from 'react'
+import { runInAction } from 'mobx'
 import { observer } from 'mobx-react-lite'
 import { WorkspaceStatus } from '../WorkspaceManager'
 import { VisibilityPanel } from '../VisibilityPanel'
 import { EntityStatusBar } from './EntityStatusBar'
-import type { Project } from '../../entities/project'
+import { WORLD_UNITS, type Project, type WorldUnit } from '../../entities/project'
 import type { EntityPopupKey } from '../../hooks/useMainLayoutState'
 import type { VisibilitySettings, LockSettings } from '../../types/visibility'
 
@@ -62,6 +63,19 @@ export const StatusBar: React.FC<StatusBarProps> = observer(({
         mousePosition={mousePosition}
         onEntityPopupOpen={onEntityPopupOpen}
       />
+
+      <label
+        className="status-bar__unit"
+        title="The unit of every length and coordinate in this project. Changing it only changes the label; nothing is rescaled."
+      >
+        Unit
+        <select
+          value={project.worldUnit}
+          onChange={e => runInAction(() => { project.worldUnit = e.target.value as WorldUnit })}
+        >
+          {WORLD_UNITS.map(unit => <option key={unit} value={unit}>{unit}</option>)}
+        </select>
+      </label>
 
       <button
         type="button"

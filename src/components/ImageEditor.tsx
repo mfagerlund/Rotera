@@ -3,6 +3,7 @@ import { observer } from 'mobx-react-lite'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faTrash } from '@fortawesome/free-solid-svg-icons'
 import FloatingWindow from './FloatingWindow'
+import { getProject } from '../store/project-store'
 import type { Viewpoint } from '../entities/viewpoint'
 import { useConfirm } from './ConfirmDialog'
 import { useImageUrl } from '../services/storage/images'
@@ -215,7 +216,7 @@ export const ImageEditor: React.FC<ImageEditorProps> = observer(({
               <div>
                 <span style={{ color: '#888' }}>Position: </span>
                 <span style={{ fontFamily: 'monospace' }}>
-                  ({viewpoint.position[0].toFixed(2)}, {viewpoint.position[1].toFixed(2)}, {viewpoint.position[2].toFixed(2)})
+                  ({viewpoint.position[0].toFixed(2)}, {viewpoint.position[1].toFixed(2)}, {viewpoint.position[2].toFixed(2)}) {getProject().worldUnit}
                 </span>
               </div>
               <div>

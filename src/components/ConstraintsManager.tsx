@@ -3,6 +3,7 @@
 import React from 'react'
 import { observer } from 'mobx-react-lite'
 import FloatingWindow from './FloatingWindow'
+import { getProject } from '../store/project-store'
 import { EntityTable, EntityTableColumn } from './EntityTable'
 import type { Constraint } from '../entities/constraints'
 import { getConstraintDisplayName } from '../utils/constraintDisplay'
@@ -55,11 +56,11 @@ const getConstraintEntities = (constraint: Constraint): string => {
 
 const getConstraintValue = (constraint: Constraint): string => {
   if (constraint instanceof DistanceConstraint) {
-    return `${constraint.targetDistance.toFixed(2)}m`
+    return `${constraint.targetDistance.toFixed(2)} ${getProject().worldUnit}`
   } else if (constraint instanceof AngleConstraint) {
     return `${constraint.targetAngle.toFixed(1)}deg`
   } else if (constraint instanceof FixedPointConstraint) {
-    return `[${constraint.targetXyz.map(v => v.toFixed(1)).join(',')}]`
+    return `[${constraint.targetXyz.map(v => v.toFixed(1)).join(',')}] ${getProject().worldUnit}`
   }
   return '-'
 }

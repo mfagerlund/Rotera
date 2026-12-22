@@ -2,6 +2,7 @@ import React from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faTriangleExclamation, faXmark, faPlus } from '@fortawesome/free-solid-svg-icons'
 import { WorldPoint } from '../../entities/world-point'
+import type { WorldUnit } from '../../entities/project'
 import { LineDirection } from '../../entities/line'
 import { getEntityKey } from '../../utils/entityKeys'
 
@@ -144,6 +145,7 @@ interface LineCreationToolPanelProps {
   // Constraints
   direction: LineDirection
   lengthValue: string
+  worldUnit: WorldUnit
   onDirectionChange: (direction: LineDirection) => void
   onLengthValueChange: (value: string) => void
 
@@ -182,6 +184,7 @@ export const LineCreationToolPanel: React.FC<LineCreationToolPanelProps> = ({
   onClearSlot2,
   direction,
   lengthValue,
+  worldUnit,
   onDirectionChange,
   onLengthValueChange,
   coincidentPoints,
@@ -326,7 +329,7 @@ export const LineCreationToolPanel: React.FC<LineCreationToolPanelProps> = ({
               className="form-input"
               style={{width: '80px', fontSize: '12px', height: '24px'}}
             />
-            <span style={{fontSize: '12px'}}>m</span>
+            <span style={{fontSize: '12px'}}>{worldUnit}</span>
             {lengthValue && (
               <button
                 onClick={() => onLengthValueChange('')}

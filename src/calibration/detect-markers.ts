@@ -25,12 +25,13 @@ export async function detectMarkersInViewpoint(viewpoint: Viewpoint): Promise<De
 
 /**
  * Detect ArUco calibration markers in an image, with sub-pixel corners in image coordinates.
- * Returns only markers with IDs that match our predefined calibration markers (0-3).
+ * Any ID is accepted. The dictionary corrects up to three wrong bits, which with a thousand IDs turns too much
+ * texture into markers, so only the IDs of Rotera's own sheets may need correction.
  */
 export function detectMarkers(image: ImageLike): DetectedMarker[] {
   const detector = new AR.Detector({ dictionaryName: 'ARUCO' })
   return detector.detect(image)
-    .filter(m => KNOWN_MARKER_IDS.has(m.id))
+    .filter(m => KNOWN_MARKER_IDS.has(m.id) || m.hammingDistance === 0)
     .map(m => ({
       id: m.id,
       corners: refineMarkerCorners(image, m.corners.map(c => ({ u: c.x, v: c.y })) as MarkerCorners)

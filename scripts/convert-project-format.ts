@@ -1,6 +1,6 @@
 /**
  * Rewrites .rotera files (or exported project .json files) of an older format in the current one, in place.
- * See format-2.ts and format-3.ts for what changes. Files already in the current format are skipped.
+ * See format-2.ts, format-3.ts and format-4.ts for what changes. Files already in the current format are skipped.
  *
  * Usage: npx tsx scripts/convert-project-format.ts [--dry-run] <file or folder> ...
  */
@@ -8,7 +8,8 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { CURRENT_FORMAT_VERSION, type ProjectDto } from '../src/entities/project/ProjectDto'
 import { convertToFormat2 } from './format-2'
-import { convertToFormat3 } from './format-3'
+import { convertToFormat3, type Format3Dto } from './format-3'
+import { convertToFormat4 } from './format-4'
 
 const args = process.argv.slice(2)
 const dryRun = args.includes('--dry-run')
@@ -36,8 +37,12 @@ for (const file of targets.flatMap(projectFiles)) {
     console.log(`${file}: skipped, already format ${CURRENT_FORMAT_VERSION}`)
     continue
   }
-  const solution = source.formatVersion === 2 ? null : convertToFormat2(source)
-  const { project, notes } = convertToFormat3(solution?.project ?? source as ProjectDto)
+  const isFormat3 = source.formatVersion === 3
+  const solution = isFormat3 || source.formatVersion === 2 ? null : convertToFormat2(source)
+  const { project: format3, notes } = isFormat3
+    ? { project: source as Format3Dto, notes: [] }
+    : convertToFormat3(solution?.project ?? source as ProjectDto)
+  const project = convertToFormat4(format3)
   const report = solution?.report
   if (!dryRun) {
     const eol = text.includes('\r\n') ? '\r\n' : '\n'
@@ -51,6 +56,7 @@ for (const file of targets.flatMap(projectFiles)) {
     report?.medianError !== undefined && `median ${report.medianError.toFixed(2)} px`,
     ...(report?.notes ?? []),
     ...notes,
+    `world unit ${project.worldUnit}`,
   ].filter(Boolean)
   console.log(`${file}: ${details.join(', ')}`)
 }

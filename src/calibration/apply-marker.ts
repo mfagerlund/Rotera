@@ -2,11 +2,10 @@ import type { Project } from '../entities/project'
 import { WorldPoint } from '../entities/world-point'
 import { ImagePoint } from '../entities/imagePoint'
 import type { Viewpoint } from '../entities/viewpoint'
-import { ArucoMarker, MARKER_CORNER_LABELS, type WorldUnit } from '../entities/aruco-marker'
+import { ArucoMarker, MARKER_CORNER_LABELS } from '../entities/aruco-marker'
 import type { DetectedMarker, MarkerCorners } from './detect-markers'
-import { getMarkerDefinition, getMarkerCornerPositions, UNIT_SCALE } from './marker-registry'
-
-const round6 = (v: number) => Math.round(v * 1e6) / 1e6
+import { getMarkerCornerPositions, getMarkerGap } from './marker-registry'
+import { round6 } from '../utils/round6'
 
 export type PlacementMode = 'floor' | 'wall'
 
@@ -36,12 +35,6 @@ export function suggestMarkers(project: Project, viewpoint: Viewpoint, detected:
   return suggestions
 }
 
-/** World coordinates have one unit, so the first marker decides it for the later ones. */
-export function getMarkerUnit(project: Project): WorldUnit | null {
-  const [first] = project.arucoMarkers
-  return first ? first.unit : null
-}
-
 function uniqueMarkerName(project: Project, markerId: number): string {
   const taken = new Set(Array.from(project.arucoMarkers, m => m.name))
   const base = `Marker_${markerId}`
@@ -52,32 +45,27 @@ function uniqueMarkerName(project: Project, markerId: number): string {
 }
 
 /**
- * Adds a marker with four new corner points. The first marker of a project is the world anchor: its corners
- * are locked at the places `placement` gives them. Later markers are placed by the solver, and `placement`
- * and `unit` do not apply to them.
+ * Adds a marker with four new corner points. `size` is the measured edge of the black square in the project's
+ * world unit. The first marker of a project is the world anchor: its corners are locked at the places
+ * `placement` gives them. Later markers are placed by the solver, and `placement` does not apply to them.
  */
-export function createMarker(project: Project, markerId: number, placement: PlacementMode, unit: WorldUnit): ArucoMarker {
-  const definition = getMarkerDefinition(markerId)
-  if (!definition) throw new Error(`Unknown marker ID: ${markerId}`)
-
-  const existingUnit = getMarkerUnit(project)
-  const markerUnit = existingUnit ?? unit
-  const scale = UNIT_SCALE[markerUnit]
+export function createMarker(project: Project, markerId: number, size: number, placement: PlacementMode): ArucoMarker {
+  const isAnchor = project.arucoMarkers.size === 0
   const name = uniqueMarkerName(project, markerId)
-  const positions = getMarkerCornerPositions(definition, placement)
+  const positions = getMarkerCornerPositions(size, getMarkerGap(markerId, project.worldUnit), placement)
 
   const [tl, tr, br, bl] = MARKER_CORNER_LABELS.map((label, i) => {
     const [x, y, z] = positions[i]
     // The reference point of the calibration sheet, next to the origin
-    const isReference = label === 'BR' && !existingUnit
+    const isReference = label === 'BR' && isAnchor
     const point = WorldPoint.create(isReference ? 'R' : `${name}_${label}`, {
-      lockedXyz: existingUnit ? [null, null, null] : [round6(x * scale), round6(y * scale), round6(z * scale)],
+      lockedXyz: isAnchor ? [round6(x), round6(y), round6(z)] : [null, null, null],
       color: label === 'BR' ? '#ff9800' : '#00e5ff',
     })
     project.addWorldPoint(point)
     return point
   })
-  const marker = ArucoMarker.create(name, markerId, round6(definition.edgeSizeMeters * scale), markerUnit, [tl, tr, br, bl])
+  const marker = ArucoMarker.create(name, markerId, size, [tl, tr, br, bl])
   project.addArucoMarker(marker)
   return marker
 }

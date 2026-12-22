@@ -8,7 +8,7 @@ import FloatingWindow from './FloatingWindow'
 import { EntityTable, EntityTableColumn } from './EntityTable'
 import { useConfirm } from './ConfirmDialog'
 import type { Project } from '../entities/project'
-import type { ArucoMarker } from '../entities/aruco-marker'
+import { isValidMarkerSize, type ArucoMarker } from '../entities/aruco-marker'
 import { redetectMarker } from '../calibration/redetect-marker'
 
 interface ArucoMarkersManagerProps {
@@ -20,6 +20,39 @@ interface ArucoMarkersManagerProps {
   onDeleteAllMarkers: () => void
   onSelectMarker: (marker: ArucoMarker) => void
 }
+
+/** The measured edge length; takes effect on Enter or when the field is left, so that half-typed sizes are never used. */
+const MarkerSizeInput: React.FC<{ marker: ArucoMarker; project: Project }> = observer(({ marker, project }) => {
+  const [draft, setDraft] = useState<string | null>(null)
+
+  const commit = () => {
+    const size = Number(draft)
+    if (draft !== null && isValidMarkerSize(size) && size !== marker.size) {
+      marker.setSize(size)
+      project.propagateInferences()
+    }
+    setDraft(null)
+  }
+
+  return (
+    <>
+      <input
+        className="marker-size-input"
+        type="number"
+        min="0"
+        step="any"
+        aria-label={`Size of ${marker.label}`}
+        title="Edge of the black square, measured on the print. Optimize again after a change."
+        value={draft ?? marker.size}
+        onClick={(e) => e.stopPropagation()}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => { if (e.key === 'Enter') commit() }}
+      />
+      {' '}{project.worldUnit}
+    </>
+  )
+})
 
 export const ArucoMarkersManager: React.FC<ArucoMarkersManagerProps> = observer(({
   isOpen,
@@ -80,7 +113,7 @@ export const ArucoMarkersManager: React.FC<ArucoMarkersManagerProps> = observer(
       )
     },
     { header: 'ArUco', render: (marker) => marker.markerId, className: 'dir-cell' },
-    { header: 'Size', render: (marker) => `${marker.size} ${marker.unit}`, className: 'length-cell' },
+    { header: 'Size', render: (marker) => <MarkerSizeInput marker={marker} project={project} />, className: 'length-cell' },
     { header: 'Images', render: (marker) => <Observer>{() => <>{marker.viewpoints.length}</>}</Observer>, className: 'dir-cell' },
     { header: 'Position', render: (marker) => <Observer>{() => <>{marker.isAnchored ? 'Anchor' : 'Solved'}</>}</Observer> },
     {
@@ -109,7 +142,7 @@ export const ArucoMarkersManager: React.FC<ArucoMarkersManagerProps> = observer(
         title={`Markers (${markers.length})`}
         isOpen={isOpen}
         onClose={onClose}
-        width={450}
+        width={500}
         maxHeight={400}
         storageKey="aruco-markers-popup"
         showOkCancel={false}
