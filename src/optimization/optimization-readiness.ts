@@ -9,6 +9,8 @@
 import { Project } from '../entities/project'
 import { WorldPoint } from '../entities/world-point'
 import { Viewpoint } from '../entities/viewpoint'
+import type { ArucoMarker } from '../entities/aruco-marker'
+import { hasAbsoluteScale } from './project-scale'
 import { canInitializeWithVanishingPoints } from './vanishing-points'
 
 export interface OptimizationReadiness {
@@ -56,7 +58,10 @@ export function checkOptimizationReadiness(project: Project): OptimizationReadin
   const freeMarkers = Array.from(project.arucoMarkers).filter(marker => !marker.isAnchored)
   const freeMarkerCorners = new Set(freeMarkers.flatMap(marker => marker.corners))
   const freePoints = unlockedPoints.filter(p => !freeMarkerCorners.has(p))
-  const totalDOF = (freePoints.length * 3) + (freeMarkers.length * 6) + (viewpointArray.length * 6)
+  // Markers of unknown size add one edge length for all that are printed at the same size
+  const freeEdges = freeMarkers.filter((marker, i) => marker.fixedEdge === null &&
+    !marker.sameSizeMarkers.some(other => freeMarkers.slice(0, i).includes(other)))
+  const totalDOF = (freePoints.length * 3) + (freeMarkers.length * 6) + freeEdges.length + (viewpointArray.length * 6)
 
   // Count intrinsic line constraints (direction and length)
   let lineConstraintCount = 0
@@ -200,12 +205,11 @@ export function checkOptimizationReadiness(project: Project): OptimizationReadin
   // Check for scale constraint (at least one constrained point or length constraint)
   // Use isFullyConstrained() to match what optimization actually uses
   const hasConstrainedPoint = pointArray.some(p => p.isFullyConstrained())
-  const hasLengthConstraint = lineArray.some(l => l.hasFixedLength())
-  if (!hasConstrainedPoint && !hasLengthConstraint && project.arucoMarkers.size === 0 && viewpointArray.length > 0) {
+  if (!hasAbsoluteScale(project) && (project.arucoMarkers.size > 0 || !hasConstrainedPoint) && viewpointArray.length > 0) {
     issues.push({
       type: 'warning',
       code: 'NO_SCALE',
-      message: 'No fixed point, length constraint or ArUco marker. Solution scale will be arbitrary.',
+      message: 'No known length, such as a line length, a distance or the size of an ArUco marker. Solution scale will be arbitrary.',
       shortMessage: 'No scale reference'
     })
   }
@@ -396,9 +400,11 @@ function findUnderconstrainedPoints(project: Project, enabledViewpoints: Viewpoi
     }
   }
 
-  // One photo with all four corners places a marker, because its size is known
+  // One photo with all four corners places a marker when its size is known, or found from a marker in two photos
+  const photosOf = (marker: ArucoMarker) => marker.viewpoints.filter(vp => enabledViewpoints.includes(vp)).length
   for (const marker of project.arucoMarkers) {
-    if (marker.viewpoints.some(vp => enabledViewpoints.includes(vp))) {
+    const hasEdge = marker.fixedEdge !== null || [marker, ...marker.sameSizeMarkers].some(other => photosOf(other) >= 2)
+    if (hasEdge && photosOf(marker) > 0) {
       marker.corners.forEach(corner => sharedPoints.add(corner))
     }
   }

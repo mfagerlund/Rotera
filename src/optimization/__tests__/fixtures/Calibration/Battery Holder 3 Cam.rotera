@@ -1,5 +1,5 @@
 {
-  "formatVersion": 4,
+  "formatVersion": 5,
   "name": "test",
   "worldPoints": [
     {
@@ -886,6 +886,7 @@
       "name": "Marker_1",
       "markerId": 1,
       "size": 5,
+      "sameSizeAsId": null,
       "cornerIds": [
         "WorldPoint_0",
         "WorldPoint_1",

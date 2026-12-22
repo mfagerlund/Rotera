@@ -1,5 +1,5 @@
 /**
- * Pose of an ArUco marker as a rigid square of known size: fitting it to corner positions,
+ * Pose of an ArUco marker as a rigid square: fitting it to corner positions,
  * finding it from the images, and scaling the scene by it.
  *
  * Marker frame: origin at the centre, x from TL to TR, y from BL to TL, z out of the printed side.
@@ -38,9 +38,13 @@ export function markerCornerPositions(pose: MarkerPose, size: number): CornerPos
   return [place(tl), place(tr), place(br), place(bl)];
 }
 
+export function meanSide(corners: CornerPositions): number {
+  return corners.reduce((sum, corner, i) => sum + distance(corner, corners[(i + 1) % 4]), 0) / 4;
+}
+
 /** The pose whose square lies closest to four corners, which need not be exactly square or of the right size. */
 export function fitMarkerPose([tl, tr, br, bl]: CornerPositions): MarkerPose {
-  const position = scale(add(add(tl, tr), add(br, bl)), 0.25);
+  const position = centreOf([tl, tr, br, bl]);
   const right = normalize(subtract(add(tr, br), add(tl, bl)));
   const up = normalize(subtract(add(tl, tr), add(bl, br)));
   // Square up the two edge directions symmetrically: their sum and difference are always perpendicular
@@ -73,9 +77,9 @@ function viewpointIntrinsics(viewpoint: Viewpoint): PlainCameraIntrinsics {
 
 /**
  * World positions of the corners from one photo: a square's corners satisfy TL + BR = TR + BL,
- * which fixes the depths along the four rays up to scale, and the known size fixes the scale.
+ * which fixes the depths along the four rays up to scale, and the edge length fixes the scale.
  */
-function cornersFromView(marker: ArucoMarker, viewpoint: Viewpoint): CornerPositions | null {
+function cornersFromView(marker: ArucoMarker, viewpoint: Viewpoint, edge: number): CornerPositions | null {
   const intrinsics = viewpointIntrinsics(viewpoint);
   const rays: Vec3[] = [];
   for (const corner of marker.corners) {
@@ -97,16 +101,16 @@ function cornersFromView(marker: ArucoMarker, viewpoint: Viewpoint): CornerPosit
   if (depths.some(depth => !(depth > 0))) return null;
 
   const inCamera = rays.map((ray, i) => scale(ray, depths[i]));
-  const meanSide = inCamera.reduce((sum, corner, i) => sum + distance(corner, inCamera[(i + 1) % 4]), 0) / 4;
+  const factor = edge / meanSide([inCamera[0], inCamera[1], inCamera[2], inCamera[3]]);
   const toWorld = quaternionInverse(viewpoint.rotation);
   const place = (corner: Vec3): Vec3 =>
-    add(viewpoint.position, quaternionRotateVector(toWorld, scale(corner, marker.size / meanSide)));
+    add(viewpoint.position, quaternionRotateVector(toWorld, scale(corner, factor)));
   return [place(inCamera[0]), place(inCamera[1]), place(inCamera[2]), place(inCamera[3])];
 }
 
 /** The other tilt that looks nearly the same to a camera: the square mirrored in the plane facing that camera. */
 function flipTowards([tl, tr, br, bl]: CornerPositions, cameraPosition: Vec3): CornerPositions {
-  const centre = scale(add(add(tl, tr), add(br, bl)), 0.25);
+  const centre = centreOf([tl, tr, br, bl]);
   const view = normalize(subtract(cameraPosition, centre));
   const flip = (corner: Vec3): Vec3 => subtract(corner, scale(view, 2 * dot(view, subtract(corner, centre))));
   return [flip(tl), flip(tr), flip(br), flip(bl)];
@@ -126,26 +130,67 @@ function squaredReprojectionError(marker: ArucoMarker, positions: CornerPosition
   return total;
 }
 
+function centreOf([tl, tr, br, bl]: CornerPositions): Vec3 {
+  return scale(add(add(tl, tr), add(br, bl)), 0.25);
+}
+
+/**
+ * The unknown edge length of markers printed at one size, from the placed photos. The centre of a marker lies at
+ * `camera + edge * offset` with an offset each photo gives, so the edge is where the photos agree best.
+ * Null when no marker is seen in two photos from different places.
+ */
+function edgeFromViews(markers: readonly ArucoMarker[], placedViewpoints: ReadonlySet<Viewpoint>): number | null {
+  let numerator = 0;
+  let denominator = 0;
+  for (const marker of markers) {
+    const views = marker.viewpoints.filter(viewpoint => placedViewpoints.has(viewpoint)).flatMap(viewpoint => {
+      const corners = cornersFromView(marker, viewpoint, 1);
+      return corners ? [{ position: viewpoint.position, offset: subtract(centreOf(corners), viewpoint.position) }] : [];
+    });
+    views.forEach((a, i) => views.slice(i + 1).forEach(b => {
+      const difference = subtract(b.offset, a.offset);
+      numerator += dot(subtract(a.position, b.position), difference);
+      denominator += dot(difference, difference);
+    }));
+  }
+  const edge = numerator / denominator;
+  return edge > 1e-9 && Number.isFinite(edge) ? edge : null;
+}
+
+/** The edge length to start from: the fixed one, or the best guess for a size the solver has to estimate. */
+function startingEdge(marker: ArucoMarker, placedViewpoints: ReadonlySet<Viewpoint>): number {
+  if (marker.fixedEdge !== null) return marker.fixedEdge;
+  const sameSize = [marker, ...marker.sameSizeMarkers];
+  const estimate = edgeFromViews(sameSize, placedViewpoints);
+  if (estimate !== null) return estimate;
+  const solved = sameSize.flatMap(other => {
+    const corners = solvedCornerPositions(other.corners);
+    return corners ? [meanSide(corners)] : [];
+  });
+  return solved.find(edge => edge > 0) ?? 1;
+}
+
 /**
  * Put the corners of every marker that is not the world anchor on the rigid square that best explains the
  * given (already placed) photos, so the solver starts from the right one of the two tilts each photo allows.
  */
 export function seedMarkerPoses(markers: Iterable<ArucoMarker>, placedViewpoints: ReadonlySet<Viewpoint>): void {
-  for (const marker of markers) {
-    if (marker.isAnchored) continue;
-
+  // The edges first: seeding moves the corners that a guess may be based on
+  const free = Array.from(markers).filter(marker => !marker.isAnchored)
+    .map(marker => ({ marker, edge: startingEdge(marker, placedViewpoints) }));
+  for (const { marker, edge } of free) {
     const viewpoints = marker.viewpoints.filter(viewpoint => placedViewpoints.has(viewpoint));
     const candidates: CornerPositions[] = [];
     const triangulated = solvedCornerPositions(marker.corners);
     if (triangulated) candidates.push(triangulated);
     for (const viewpoint of viewpoints) {
-      const corners = cornersFromView(marker, viewpoint);
+      const corners = cornersFromView(marker, viewpoint, edge);
       if (corners) candidates.push(corners, flipTowards(corners, viewpoint.position));
     }
 
     let best: { positions: CornerPositions; error: number } | null = null;
     for (const candidate of candidates) {
-      const positions = markerCornerPositions(fitMarkerPose(candidate), marker.size);
+      const positions = markerCornerPositions(fitMarkerPose(candidate), edge);
       const error = squaredReprojectionError(marker, positions, viewpoints);
       if (!best || error < best.error) best = { positions, error };
     }
@@ -158,7 +203,7 @@ export function seedMarkerPoses(markers: Iterable<ArucoMarker>, placedViewpoints
 }
 
 /**
- * Scale the scene so that the markers triangulated from two or more placed photos get their printed size.
+ * Scale the scene so that the markers of known size triangulated from two or more placed photos get that size.
  *
  * @returns The scale factor applied, or 1 if no marker is triangulated
  */
@@ -172,9 +217,9 @@ export function applyScaleFromMarkers(
   for (const marker of markers) {
     const corners = solvedCornerPositions(marker.corners);
     const photos = marker.viewpoints.filter(viewpoint => placedViewpoints.has(viewpoint)).length;
-    if (!corners || photos < 2) continue;
-    const meanSide = corners.reduce((sum, corner, i) => sum + distance(corner, corners[(i + 1) % 4]), 0) / 4;
-    if (meanSide > 1e-6) ratios.push(marker.size / meanSide);
+    if (!corners || photos < 2 || marker.fixedEdge === null) continue;
+    const side = meanSide(corners);
+    if (side > 1e-6) ratios.push(marker.fixedEdge / side);
   }
   if (ratios.length === 0) return 1;
 

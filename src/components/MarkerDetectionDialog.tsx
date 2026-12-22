@@ -28,8 +28,10 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
   const [markers, setMarkers] = useState<DetectedMarker[]>([])
   /** The marker each detection shows; null is a new one */
   const [choices, setChoices] = useState<(ArucoMarker | null)[]>([])
-  /** The typed edge length of each detection, used when it becomes a new marker */
-  const [sizes, setSizes] = useState<string[]>([])
+  /** The typed edge length of each detection, empty when unknown; used when it becomes a new marker */
+  /** What is typed per detection: empty is an unknown size, null is text that is not a number */
+  const [sizes, setSizes] = useState<(string | null)[]>([])
+  const [shareUnknownSize, setShareUnknownSize] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [placement, setPlacement] = useState<PlacementMode>('floor')
   const [applied, setApplied] = useState(false)
@@ -62,11 +64,20 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
   const chosenTwice = new Set(chosenMarkers).size !== chosenMarkers.length
   const createsAnchor = existingMarkers.length === 0
   const createsMarker = choices.includes(null)
-  const sizeMissing = choices.some((choice, i) => choice === null && !isValidMarkerSize(Number(sizes[i])))
+  const sizeInvalid = choices.some((choice, i) => choice === null && sizes[i] !== '' && !isValidMarkerSize(Number(sizes[i])))
+  const unsizedCount = choices.filter((choice, i) => choice === null && sizes[i] === '').length
+  const unsizedMarker = existingMarkers.find(marker => marker.size === null) ?? null
+  const canShareSize = unsizedCount + (unsizedMarker ? 1 : 0) >= 2 && unsizedCount > 0
 
   const handleApply = () => {
+    let sameSize = unsizedMarker
     markers.forEach((detected, i) => {
-      const marker = choices[i] ?? createMarker(project, detected.id, Number(sizes[i]), placement)
+      const size = sizes[i] === '' ? null : Number(sizes[i])
+      const marker = choices[i] ?? createMarker(project, detected.id, size, placement)
+      if (choices[i] === null && size === null && shareUnknownSize) {
+        if (sameSize) marker.setSameSizeAs(sameSize)
+        sameSize = marker
+      }
       placeMarkerCorners(project, viewpoint, marker, detected.corners)
     })
     project.propagateInferences()
@@ -146,10 +157,13 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
                           type="number"
                           min="0"
                           step="any"
-                          required
+                          placeholder="unknown"
                           aria-label={`Size of ArUco ${m.id}`}
-                          value={sizes[i]}
-                          onChange={e => setSizes(sizes.map((size, j) => (j === i ? e.target.value : size)))}
+                          value={sizes[i] ?? ''}
+                          onChange={e => {
+                            const typed = e.target.validity.badInput ? null : e.target.value
+                            setSizes(sizes.map((size, j) => (j === i ? typed : size)))
+                          }}
                           style={{ width: '80px' }}
                         />
                         {' '}{project.worldUnit}
@@ -158,9 +172,23 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
                   </div>
                 ))}
                 {createsMarker && (
-                  <div style={{ fontSize: '12px', color: sizeMissing ? '#e74c3c' : '#888', marginTop: '6px' }}>
-                    Size: measure the black square of your print, edge to edge.
+                  <div style={{ fontSize: '12px', color: '#888', marginTop: '6px' }}>
+                    <div style={{ color: sizeInvalid ? '#e74c3c' : undefined }}>
+                      Size (optional): measure the black square of your print, edge to edge. A size already filled in is that of a Rotera sheet printed at 100 %; clear it if you are not sure.
+                    </div>
+                    <div>
+                      Leave it empty if you do not know it: the shape is still solved, but its scale is arbitrary until you give a size or a distance.
+                    </div>
+                    <div>
+                      The marker is printed square, but a printer can stretch one page axis slightly, typically by less than 1 %, which a single size cannot express.
+                    </div>
                   </div>
+                )}
+                {canShareSize && (
+                  <label style={{ display: 'block', fontSize: '12px', color: '#ccc', marginTop: '6px' }}>
+                    <input type="checkbox" checked={shareUnknownSize} onChange={e => setShareUnknownSize(e.target.checked)} />
+                    {' '}All markers of unknown size are printed at the same size
+                  </label>
                 )}
                 {chosenTwice && (
                   <div style={{ fontSize: '12px', color: '#e74c3c', marginTop: '6px' }}>
@@ -217,7 +245,7 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
               {!applied ? (
                 <button
                   onClick={handleApply}
-                  disabled={chosenTwice || sizeMissing}
+                  disabled={chosenTwice || sizeInvalid}
                   style={{
                     width: '100%',
                     padding: '10px',

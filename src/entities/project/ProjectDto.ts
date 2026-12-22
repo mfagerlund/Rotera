@@ -10,8 +10,9 @@ import type { ViewSettings } from '../../types/visibility'
 
 // Format 2: line directions are 'free', 'x', 'y', 'z', 'xy', 'xz', 'yz'; the stored solution belongs to
 // the right-handed camera. Format 3: ArUco markers are entities (arucoMarkers). Format 4: the
-// project has one worldUnit, and marker sizes are in it. The app opens the current format only: scripts/convert-project-format.ts rewrites older files.
-export const CURRENT_FORMAT_VERSION = 4
+// project has one worldUnit, and marker sizes are in it. Format 5: a marker's size may be null, and markers can share
+// one. The app opens the current format only: scripts/convert-project-format.ts rewrites older files.
+export const CURRENT_FORMAT_VERSION = 5
 
 export interface ProjectDto {
   formatVersion: number

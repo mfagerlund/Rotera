@@ -11,7 +11,7 @@
 import type { ArucoMarker } from '../../entities/aruco-marker';
 import type { WorldPoint } from '../../entities/world-point/WorldPoint';
 import type { IOptimizableCamera } from '../IOptimizable';
-import { fitMarkerPose, markerCornerOffsets, solvedCornerPositions } from '../marker-pose';
+import { fitMarkerPose, markerCornerOffsets, meanSide, solvedCornerPositions } from '../marker-pose';
 import { quatRotate } from './quat-rotate';
 import type { MarkerPoseVariables, VariableLayout } from './types';
 
@@ -38,7 +38,7 @@ export class VariableLayoutBuilder {
   private pointIndices = new Map<WorldPoint, [number, number, number]>();
   private pointLockedValues = new Map<WorldPoint, [number | null, number | null, number | null]>();
 
-  private markers: Array<Pick<MarkerPoseVariables, 'marker' | 'positionIndices' | 'rotationIndices'>> = [];
+  private markers: Array<Omit<MarkerPoseVariables, 'corners'>> = [];
 
   // Camera position indices: [x, y, z], -1 for locked
   private cameraPosIndices = new Map<string, [number, number, number]>();
@@ -108,16 +108,24 @@ export class VariableLayoutBuilder {
 
   /**
    * Add a marker that is solved for as a rigid body: 7 pose variables, starting from the pose that best fits
-   * the corners' current positions. Its corner points must not be added themselves.
+   * the corners' current positions. Markers of the same unknown size share one more variable, the log of their
+   * edge length, which keeps it positive. The corner points must not be added themselves.
    */
   addMarker(marker: ArucoMarker): void {
     const corners = solvedCornerPositions(marker.corners);
     const { position, rotation } = corners
       ? fitMarkerPose(corners)
       : { position: [0, 0, 0], rotation: [1, 0, 0, 0] };
+    const { fixedEdge, sameSizeMarkers } = marker;
+    const edgeIndex = fixedEdge !== null
+      ? -1
+      : this.markers.find(entry => sameSizeMarkers.includes(entry.marker))?.edgeIndex
+        ?? this.allocate(corners ? Math.log(meanSide(corners)) : 0);
 
     this.markers.push({
       marker,
+      edgeIndex,
+      getEdge: variables => fixedEdge ?? Math.exp(variables[edgeIndex]),
       positionIndices: [this.allocate(position[0]), this.allocate(position[1]), this.allocate(position[2])],
       rotationIndices: [
         this.allocate(rotation[0]),
@@ -241,7 +249,7 @@ export class VariableLayoutBuilder {
     const markerPoses = this.markers.map((entry): MarkerPoseVariables => {
       const getPosition = createPointGetter(entry.positionIndices, [null, null, null]);
       const getRotation = createQuaternionGetter(entry.rotationIndices, [1, 0, 0, 0]);
-      const corners = markerCornerOffsets(entry.marker.size).map(([x, y, z], i) => {
+      const corners = markerCornerOffsets(1).map(([x, y, z], i) => {
         const offset = { x, y, z };
         const corner = entry.marker.corners[i];
         if (pointIndices.has(corner)) {
@@ -256,7 +264,8 @@ export class VariableLayoutBuilder {
           const arm = quatRotate(rotation, offset);
           // quatRotate scales by |q|^2; a marker keeps its size at any quaternion length
           const lengthSq = rotation.w ** 2 + rotation.x ** 2 + rotation.y ** 2 + rotation.z ** 2;
-          return { x: centre.x + arm.x / lengthSq, y: centre.y + arm.y / lengthSq, z: centre.z + arm.z / lengthSq };
+          const scale = entry.getEdge(variables) / lengthSq;
+          return { x: centre.x + arm.x * scale, y: centre.y + arm.y * scale, z: centre.z + arm.z * scale };
         });
         return { offset, indices };
       });

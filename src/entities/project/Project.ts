@@ -290,6 +290,7 @@ export class Project {
     /** Removes the marker only; its corner points stay as ordinary world points. */
     removeArucoMarker(marker: ArucoMarker): void {
         this.arucoMarkers.delete(marker)
+        marker.setSameSizeAs(null)
     }
 
     clear(): void {

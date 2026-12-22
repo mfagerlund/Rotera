@@ -31,8 +31,8 @@ describe('ArucoMarkersManager', () => {
   it('lists each placement of a print with its size and whether it is the anchor', () => {
     openList()
     expect(rows().map(row => row.textContent)).toEqual([
-      expect.stringContaining('1 cm0Anchor'),
-      expect.stringContaining('1 cm0Solved')
+      expect.stringMatching(/1 cm.*0Anchor/),
+      expect.stringMatching(/1 cm.*0Solved/)
     ])
     expect(sizeInputs().map(input => input.value)).toEqual(['5', '5'])
   })
@@ -71,6 +71,43 @@ describe('ArucoMarkersManager', () => {
     fireEvent.blur(input)
     expect(first.size).toBe(5)
     expect(input.value).toBe('5')
+  })
+
+  it('takes an empty size as unknown', () => {
+    const { first } = openList()
+    const [input] = sizeInputs()
+    fireEvent.change(input, { target: { value: '' } })
+    fireEvent.blur(input)
+    expect(first.size).toBeNull()
+    expect(input.value).toBe('')
+    expect(input.placeholder).toBe('unknown')
+  })
+
+  it('does not take text that is not a number for an unknown size', () => {
+    const { first } = openList()
+    const [input] = sizeInputs()
+    const size = first.size
+    Object.defineProperty(input, 'validity', { value: { badInput: true } })
+    fireEvent.change(input, { target: { value: '' } })
+    fireEvent.blur(input)
+    expect(size).not.toBeNull()
+    expect(first.size).toBe(size)
+  })
+
+  it('lets a marker share its size with another, and have its own again', () => {
+    const { first, second, onSelectMarker } = openList()
+    const select = screen.getAllByRole<HTMLSelectElement>('combobox')[1]
+    fireEvent.click(select)
+    fireEvent.change(select, { target: { value: '0' } })
+    expect(second.sameSizeMarkers).toEqual([first])
+    const [input] = sizeInputs()
+    fireEvent.change(input, { target: { value: '4.9' } })
+    fireEvent.blur(input)
+    expect(second.size).toBe(4.9)
+
+    fireEvent.change(select, { target: { value: '-1' } })
+    expect(second.sameSizeMarkers).toEqual([])
+    expect(onSelectMarker).not.toHaveBeenCalled()
   })
 
   it('selects the clicked marker', () => {

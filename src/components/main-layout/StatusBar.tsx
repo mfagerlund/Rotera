@@ -5,6 +5,7 @@ import { WorkspaceStatus } from '../WorkspaceManager'
 import { VisibilityPanel } from '../VisibilityPanel'
 import { EntityStatusBar } from './EntityStatusBar'
 import { WORLD_UNITS, type Project, type WorldUnit } from '../../entities/project'
+import { hasAbsoluteScale } from '../../optimization/project-scale'
 import type { EntityPopupKey } from '../../hooks/useMainLayoutState'
 import type { VisibilitySettings, LockSettings } from '../../types/visibility'
 
@@ -75,6 +76,14 @@ export const StatusBar: React.FC<StatusBarProps> = observer(({
         >
           {WORLD_UNITS.map(unit => <option key={unit} value={unit}>{unit}</option>)}
         </select>
+        {project.worldPoints.size > 0 && !hasAbsoluteScale(project) && (
+          <span
+            className="status-bar__unscaled"
+            title="No length in this project is known, so solved sizes and distances have an arbitrary scale. Give a line its length, add a distance, or type in the size of a marker."
+          >
+            unscaled
+          </span>
+        )}
       </label>
 
       <button

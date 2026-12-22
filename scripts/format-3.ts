@@ -10,11 +10,12 @@ import { MARKER_DEFINITIONS, UNIT_SCALE } from '../src/calibration/marker-regist
 import type { ProjectDto } from '../src/entities/project/ProjectDto'
 import type { WorldPointDto } from '../src/entities/world-point/WorldPointDto'
 import type { ArucoMarkerDto } from '../src/entities/aruco-marker'
+import type { Format4Dto } from './format-4'
 import type { WorldUnit } from '../src/entities/project'
 
 /** What format 4 changed (format-4.ts) */
-export type Format3Dto = Omit<ProjectDto, 'arucoMarkers' | 'worldUnit'> & {
-  arucoMarkers: (ArucoMarkerDto & { unit: WorldUnit })[]
+export type Format3Dto = Omit<Format4Dto, 'arucoMarkers' | 'worldUnit'> & {
+  arucoMarkers: (Format4Dto['arucoMarkers'][number] & { unit: WorldUnit })[]
   /** Always "meters", and read by nothing */
   measurementUnits?: string
 }

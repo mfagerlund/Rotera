@@ -33,6 +33,7 @@ import {
   applyScaleFromLockedPointPairs,
 } from '../initialization-phases';
 import { applyScaleFromMarkers, seedMarkerPoses } from '../marker-pose';
+import { fitAnchorToStatedLengths } from '../project-scale';
 import type { OptimizeProjectOptions, OptimizeProjectResult } from './types';
 import { getSolveQuality } from './types';
 import { applyCameraPerturbation, setAttemptSeed } from './multi-attempt';
@@ -79,12 +80,15 @@ export async function optimizeProject(
   const isTopLevel = !options._skipCandidateTesting && !options._skipBranching && options._attempt === undefined;
 
   if (isTopLevel) {
+    // Solves a copy, whose log is cleared here
+    const anchorScale = await fitAnchorToStatedLengths(project, copy => optimizeProject(copy, options));
     clearOptimizationLogs();
     setVerbosity(options.verbose ? 'verbose' : 'normal');
     log(`[Optimize] v${OPTIMIZER_VERSION}`);
     log(`[Optimize] WP:${project.worldPoints.size} L:${project.lines.size} VP:${project.viewpoints.size} IP:${project.imagePoints.size} C:${project.constraints.size}`);
     // Log options for debugging test/UI discrepancies
     log(`[Optimize] Options: maxIter=${options.maxIterations ?? 500} maxAttempts=${options.maxAttempts ?? 3} autoInitCam=${options.autoInitializeCameras ?? true} autoInitWP=${options.autoInitializeWorldPoints ?? true}`);
+    if (anchorScale !== null) log(`[Scale] Anchor marker of unknown size: scale=${anchorScale.toFixed(4)}`);
   }
 
   // UNIFIED CANDIDATE TESTING: Replaces multi-attempt, branch-testing, and alignment-retry

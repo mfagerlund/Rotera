@@ -12,6 +12,7 @@ import { Viewpoint } from '../entities/viewpoint'
 import { Line } from '../entities/line'
 import { Constraint } from '../entities/constraints'
 import { log, logDebug, clearOptimizationLogs, setVerbosity } from './optimization-logger'
+import { scaleSolvedSceneToStatedLengths } from './project-scale'
 import { triangulateRayRay } from './triangulation'
 import { projectPointToPixel, PlainCameraIntrinsics } from './analytical/project-point-plain'
 import { viewpointIntrinsics } from '../utils/projection'
@@ -56,6 +57,7 @@ export function fineTuneProject(project: Project, options: FineTuneOptions = {})
   logDebug(`[FineTune] Options: tol=${tolerance}, maxIter=${maxIterations}, lockCameras=${lockCameraPoses}`)
 
   const startTime = performance.now()
+  scaleSolvedSceneToStatedLengths(project)
 
   // Store original pose lock states to restore later (only for enabled viewpoints)
   const originalPoseLocks = new Map<Viewpoint, boolean>()

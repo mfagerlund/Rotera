@@ -11,7 +11,8 @@ import type { ValidationResult } from './initialization-types';
  * Validate that the project has the minimum requirements for optimization.
  *
  * TIER 1: At least one fully constrained point (locked or inferred).
- * TIER 2: Scale constraint (2+ locked points OR line with targetLength OR an ArUco marker, whose size is known).
+ * TIER 2: Scale constraint (2+ locked points OR line with targetLength OR an ArUco marker).
+ * A marker of unknown size will do: its scale is arbitrary, but as an anchor it has an edge to solve with.
  */
 export function validateProjectConstraints(project: Project): ValidationResult {
   const worldPointArray = Array.from(project.worldPoints) as WorldPoint[];
@@ -41,7 +42,7 @@ export function validateProjectConstraints(project: Project): ValidationResult {
       error: 'No scale constraint found. The scene needs a known distance to establish scale. Provide either:\n' +
         '  - Two fully locked world points (the distance between them defines scale), OR\n' +
         '  - A line with a defined length (targetLength), OR\n' +
-        '  - An ArUco marker of known size',
+        '  - An ArUco marker',
       lockedPoints: lockedPoints.length,
       hasScaleConstraint: false,
     };

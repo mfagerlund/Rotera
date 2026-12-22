@@ -68,11 +68,14 @@ export interface AnalyticalResidualProvider {
 /** The pose variables of a marker that is solved for, and the corners that follow from them. */
 export interface MarkerPoseVariables {
   readonly marker: ArucoMarker;
+  /** Variable holding the log of the edge length, shared by markers of the same unknown size; -1 when the edge is fixed */
+  readonly edgeIndex: number;
+  readonly getEdge: (variables: Float64Array) => number;
   readonly positionIndices: readonly [number, number, number];
   /** Quaternion [w, x, y, z] from the marker frame to the world */
   readonly rotationIndices: readonly [number, number, number, number];
   readonly corners: ReadonlyArray<{
-    /** The corner in the marker frame */
+    /** The corner in the marker frame, for an edge length of 1 */
     readonly offset: { x: number; y: number; z: number };
     /** What getWorldPointIndices returns for the corner: placeholders at or beyond numVariables */
     readonly indices: readonly [number, number, number];

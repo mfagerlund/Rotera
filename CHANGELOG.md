@@ -7,6 +7,11 @@
   which the library publishes through top-level `this`. `vite.config.ts` rewrites them to `exports`.
 
 ### Added
+- The size of an ArUco marker is optional. Left empty, the marker is still solved as a square and its edge is estimated.
+  Markers of unknown size share one edge unless you say otherwise (a checkbox in the detection dialog, "Same size as" in
+  the Markers list). Without any known length the scale is arbitrary (first marker: edge 1) and the status bar says
+  "unscaled"; a line length, a distance or the size of any marker sets it, also after a solve. Project format 5;
+  `scripts/convert-project-format.ts` converts older files.
 - A Markers button in the tool toolbar detects ArUco markers in the current image.
 - The About window shows real screenshots in place of the grey placeholders. `npm run docs:screenshots` makes
   them from the bundled examples (`scripts/docs-screenshots.ts`) and saves them in `public/docs/screenshots/`.

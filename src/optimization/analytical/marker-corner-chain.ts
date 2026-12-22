@@ -2,7 +2,8 @@
  * Residuals on the corners of a solved marker, expressed on the marker's pose.
  *
  * Providers are written for points with three coordinates of their own. A marker corner is
- * `position + rotate(rotation / |rotation|, offset)`, so its gradient is carried over to the seven pose variables.
+ * `position + edge * rotate(rotation / |rotation|, offset)`, so its gradient is carried over to the seven pose
+ * variables, and to the log of the edge length when that is unknown.
  */
 
 import { marker_arm_dot_grad } from '../residuals/gradients/marker-arm-dot-gradient';
@@ -62,6 +63,8 @@ function expressOnPoses(
     getRotation: createQuaternionGetter(pose.rotationIndices, [1, 0, 0, 0]),
     positionSlots: pose.positionIndices.map(slotOf),
     rotationSlots: pose.rotationIndices.map(slotOf),
+    getEdge: pose.getEdge,
+    edgeSlot: pose.edgeIndex < 0 ? null : slotOf(pose.edgeIndex),
   }));
 
   return {
@@ -72,15 +75,19 @@ function expressOnPoses(
       const own = provider.computeGradient(variables);
       const gradient = new Float64Array(variableIndices.length);
       for (const [source, slot] of passedOn) gradient[slot] += own[source];
-      for (const { sources, offset, getRotation, positionSlots, rotationSlots } of chained) {
+      for (const { sources, offset, getRotation, positionSlots, rotationSlots, getEdge, edgeSlot } of chained) {
         const g = [0, 0, 0];
         for (const [source, axis] of sources) g[axis] += own[source];
-        const { dq } = marker_arm_dot_grad(offset, getRotation(variables), { x: g[0], y: g[1], z: g[2] });
+        const edge = getEdge(variables);
+        const corner = { x: offset.x * edge, y: offset.y * edge, z: offset.z * edge };
+        const { value, dq } = marker_arm_dot_grad(corner, getRotation(variables), { x: g[0], y: g[1], z: g[2] });
         for (let axis = 0; axis < 3; axis++) gradient[positionSlots[axis]] += g[axis];
         gradient[rotationSlots[0]] += dq.w;
         gradient[rotationSlots[1]] += dq.x;
         gradient[rotationSlots[2]] += dq.y;
         gradient[rotationSlots[3]] += dq.z;
+        // The corner's arm is its own derivative by the log of the edge
+        if (edgeSlot !== null) gradient[edgeSlot] += value;
       }
       return gradient;
     },

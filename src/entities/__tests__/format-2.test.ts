@@ -8,6 +8,7 @@ import * as path from 'path'
 import { convertToFormat2, type ConversionReport } from '../../../scripts/format-2'
 import { convertToFormat3 } from '../../../scripts/format-3'
 import { convertToFormat4 } from '../../../scripts/format-4'
+import { convertToFormat5 } from '../../../scripts/format-5'
 import { projectToPixel } from '../../utils/projection'
 import { Serialization } from '../Serialization'
 import type { Project } from '../project'
@@ -70,7 +71,7 @@ function mirrorInY(dto: ProjectDto): ProjectDto {
 /** Format 0 or 1 all the way to the current format. */
 function convert(source: unknown): { project: ProjectDto; report: ConversionReport } {
   const { project, report } = convertToFormat2(source)
-  return { project: convertToFormat4(convertToFormat3(project).project), report }
+  return { project: convertToFormat5(convertToFormat4(convertToFormat3(project).project)), report }
 }
 
 const open = (dto: ProjectDto): Project => Serialization.deserialize(JSON.stringify(dto))
@@ -88,13 +89,13 @@ describe('shipped examples', () => {
 })
 
 describe('old formats', () => {
-  it.each([undefined, 1, 2, 3])('refuses format %s and names the converter', formatVersion => {
+  it.each([undefined, 1, 2, 3, 4])('refuses format %s and names the converter', formatVersion => {
     const text = JSON.stringify({ ...solvedDto(), formatVersion })
     expect(() => Serialization.deserialize(text)).toThrow('convert-project-format.ts')
   })
 
   it('refuses a newer format', () => {
-    expect(() => Serialization.deserialize(JSON.stringify({ ...solvedDto(), formatVersion: 5 }))).toThrow('newer')
+    expect(() => Serialization.deserialize(JSON.stringify({ ...solvedDto(), formatVersion: 6 }))).toThrow('newer')
   })
 })
 
@@ -145,7 +146,7 @@ describe('convertToFormat2', () => {
     const { project, report } = convert(dto)
     expect(report.kind).toBe('unusable')
     expect(report.notes).toHaveLength(1)
-    expect(project).toEqual({ ...dto, formatVersion: 4 })
+    expect(project).toEqual({ ...dto, formatVersion: 5 })
   })
 
   it('renames the line directions of format 0', () => {

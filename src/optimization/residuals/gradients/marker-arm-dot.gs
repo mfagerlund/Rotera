@@ -1,6 +1,6 @@
 // g . arm: the gradient g of a residual on a marker corner, pulled back to the marker's rotation.
 // The corner is position + arm with arm = R(q) offset / |q|^2. R(q) is the general formula of
-// analytical/quat-rotate.ts, which scales by |q|^2; the division keeps the marker at its known size
+// analytical/quat-rotate.ts, which scales by |q|^2; the division keeps the marker at its size
 // while the solver tries steps that leave q at another length than 1.
 function marker_arm_dot(offset: {x, y, z}, q∇: {w, x, y, z}, g: {x, y, z}) {
   ww = q.w * q.w
