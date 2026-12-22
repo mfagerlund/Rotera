@@ -22,8 +22,8 @@ function cylinderProject() {
   top.setSameRadiusAs(bottom)
   project.addCircle(top)
   project.addCircle(bottom)
-  bottom.addClick(viewpoint, 10, 20).optimizedXyz = [3, 0, 0]
-  bottom.addClick(viewpoint, 30, 40)
+  bottom.clicks.add(viewpoint, 10, 20).optimizedXyz = [3, 0, 0]
+  bottom.clicks.add(viewpoint, 30, 40)
   return { project, foot, line, viewpoint, bottom, top }
 }
 
@@ -67,7 +67,7 @@ describe('Circle', () => {
     expect(bottom.normalAlong).toBe(Array.from(loaded.lines)[0])
     expect(bottom.center).toBe(Array.from(loaded.worldPoints)[0])
     expect(Array.from(bottom.clicks, c => [c.u, c.v, c.optimizedXyz])).toEqual([[10, 20, [3, 0, 0]], [30, 40, null]])
-    expect(bottom.viewpoints).toEqual(Array.from(loaded.viewpoints))
+    expect(bottom.clicks.viewpoints).toEqual(Array.from(loaded.viewpoints))
   })
 })
 

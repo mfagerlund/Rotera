@@ -76,6 +76,7 @@ interface BottomPanelProps {
   onDeleteAllArucoMarkers: () => void
   onSelectArucoMarker: (marker: ArucoMarker) => void
   selectedCircles: Circle[]
+  onMarkEdge: (line: LineEntity) => void
   onEditCircle: (circle: Circle) => void
   onDeleteCircle: (circle: Circle) => void
   onDeleteAllCircles: () => void
@@ -144,6 +145,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = observer(({
   onDeleteAllArucoMarkers,
   onSelectArucoMarker,
   selectedCircles,
+  onMarkEdge,
   onEditCircle,
   onDeleteCircle,
   onDeleteAllCircles,
@@ -198,6 +200,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = observer(({
         onToggleLineVisibility={onToggleLineVisibility}
         onSelectLine={onSelectLine}
         onCreateLine={onCreateLine}
+        onMarkEdge={onMarkEdge}
       />
 
       <PlanesManager

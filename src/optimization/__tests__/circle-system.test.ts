@@ -96,7 +96,7 @@ describe('circle solve', () => {
     const center = at('O', [0, 1, 0])
     const normal: Vec3 = [0.36, 0.8, 0.48]
     const { system, circle, view } = systemWith(center, null, normal, 2)
-    for (const click of [...circle.clicks]) circle.removeClick(click)
+    for (const click of [...circle.clicks]) circle.clicks.delete(click)
     clickOutline(circle, { center: [0, 1, 0], normal, radius: 2 }, view, 9, () => 0)
     center.optimizedXyz = [0.3, 0.8, -0.2]
     circle.setOptimized([0.5, 0.8, 0.3], null)

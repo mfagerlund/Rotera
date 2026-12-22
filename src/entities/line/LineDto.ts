@@ -1,4 +1,5 @@
 import type { BaseDto } from '../serialization/ISerializable'
+import type { CurveClickDto } from '../curve-click'
 import type { LineDirection } from './Line'
 
 export interface LineDto extends BaseDto {
@@ -15,4 +16,6 @@ export interface LineDto extends BaseDto {
   tolerance?: number
   lastResiduals?: number[]
   coincidentPointIds?: string[]
+  /** Clicks along the visible edge, absent when there are none */
+  clicks?: CurveClickDto[]
 }

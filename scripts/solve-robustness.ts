@@ -23,6 +23,7 @@
  *        --first-seed=N   number of the first of them (default 1)
  *        --variant=ID     only this variant, such as jitter:2
  *        --write=FOLDER   save the failing variants as .rotera files
+ *        --times=FILE     save the result and the seconds of every variant as tab-separated lines
  *        --log            print the optimizer's log of each solve (one process)
  *        --workers=N      parallel processes (default 16)
  * Exits with 1 when anything failed.
@@ -32,6 +33,7 @@ import * as path from 'path'
 import { fork } from 'child_process'
 import { fileURLToPath } from 'url'
 import type { ProjectDto } from '../src/entities/project/ProjectDto'
+import type { CurveClickDto } from '../src/entities/curve-click'
 import type { LineDirection } from '../src/entities/line'
 import { loadProjectFromJson, saveProjectToJson } from '../src/store/project-serialization'
 import { optimizeProject, getSolveQuality } from '../src/optimization/optimize-project'
@@ -53,8 +55,8 @@ interface Solution {
   residual: number
   /** Place of each world point, in the project's order */
   points: ([number, number, number] | undefined)[]
-  /** Distance of each click on a circle to that circle, circle by circle */
-  circleErrors: number[]
+  /** Distance of each click on a circle or along an edge to its curve, in the order of `curveClicks` */
+  curveErrors: number[]
 }
 
 type Failure = 'throws' | 'unconverged' | 'colour' | 'differs'
@@ -120,13 +122,18 @@ async function solve(project: ReturnType<typeof loadProjectFromJson>, title: str
   }
   const content = saveProjectToJson(project)
   const points = Array.from(project.worldPoints, wp => wp.optimizedXyz)
-  const circleErrors = Array.from(project.circles).flatMap(circle =>
-    Array.from(circle.clicks).map(click => Math.hypot(...click.lastResiduals)))
-  return { content, converged: result.converged, rms: result.rmsReprojectionError, residual: result.residual, points, circleErrors }
+  const curveErrors = [...project.circles, ...project.lines].flatMap(({ clicks }) =>
+    Array.from(clicks).map(click => Math.hypot(...click.lastResiduals)))
+  return { content, converged: result.converged, rms: result.rmsReprojectionError, residual: result.residual, points, curveErrors }
+}
+
+/** The clicks on circles and then those along edges, each with a key that lasts when other curves are dropped */
+function curveClicks({ circles, lines }: ProjectDto): { key: string; click: CurveClickDto }[] {
+  return [...(circles ?? []), ...lines].flatMap(({ id, clicks }) => (clicks ?? []).map((click, i) => ({ key: `${id}:${i}`, click })))
 }
 
 /** RMS of the known solution against the changed clicks: what the solver can reach at the least */
-function knownRms(solution: Solution, changed: ProjectDto): number {
+function knownRms(solution: Solution, original: ProjectDto, changed: ProjectDto): number {
   const solved = JSON.parse(solution.content) as ProjectDto
   // Saving gives entities new ids but keeps their order, and no variant adds or drops points or photos
   const project = loadProjectFromJson(JSON.stringify({
@@ -140,11 +147,11 @@ function knownRms(solution: Solution, changed: ProjectDto): number {
     const px = xyz && ip.viewpoint.enabledInSolve && projectToPixel(xyz, ip.viewpoint)
     if (px) squares.push((px.u - ip.u) ** 2 + (px.v - ip.v) ** 2)
   }
-  // The distance to a circle grows by no more than the click moved
-  const before = (solved.circles ?? []).flatMap(circle => circle.clicks)
-  const after = (changed.circles ?? []).flatMap(circle => circle.clicks)
-  solution.circleErrors.forEach((error, i) => {
-    squares.push((error + Math.hypot(after[i].u - before[i].u, after[i].v - before[i].v)) ** 2)
+  // The distance to a circle or an edge grows by no more than the click moved
+  const after = new Map(curveClicks(changed).map(({ key, click }) => [key, click]))
+  curveClicks(original).forEach(({ key, click }, i) => {
+    const moved = after.get(key)
+    if (moved) squares.push((solution.curveErrors[i] + Math.hypot(moved.u - click.u, moved.v - click.v)) ** 2)
   })
   return squares.length ? Math.sqrt(squares.reduce((sum, s) => sum + s, 0) / squares.length) : 0
 }
@@ -163,7 +170,7 @@ function vary(doc: ProjectDoc, variant: string): { dto: ProjectDto; change: stri
   // The first numbers of close seeds are close too
   for (let i = 0; i < 8; i++) rng.random()
   const pick = <T>(items: T[]): T => items[rng.randomInt(0, items.length - 1)]
-  const clicks = [...dto.imagePoints, ...(dto.circles ?? []).flatMap(c => c.clicks)]
+  const clicks = [...dto.imagePoints, ...curveClicks(dto).map(({ click }) => click)]
   const nameOf = (id: string) => dto.worldPoints.find(wp => wp.id === id)?.name ?? id
   const photoOf = (id: string) => dto.viewpoints.find(vp => vp.id === id)?.name ?? id
   const move = (click: { u: number; v: number }, from: number, to: number): string => {
@@ -296,7 +303,7 @@ async function runTask({ doc, variant, solution }: Task): Promise<Outcome> {
     change = varied.change
     content = JSON.stringify(varied.dto)
     const solved = await solve(loadProjectFromJson(content), `${doc.path}, ${variant}: ${change}`)
-    const known = knownRms(solution!, varied.dto)
+    const known = knownRms(solution!, JSON.parse(doc.content) as ProjectDto, varied.dto)
     const [reached, expected] = [grade(solved.rms, solved.residual), grade(known, 0)]
     const isWorse = COLOUR_STEP[reached] - COLOUR_STEP[expected] > 1
       || (COLOUR_STEP[expected] === RED && (solved.rms ?? Infinity) > 3 * known)
@@ -357,7 +364,7 @@ function readProjects(): ProjectDoc[] {
     const key = JSON.stringify([
       worldPoints.map(wp => wp.lockedXyz),
       viewpoints.map(vp => [vp.imageWidth, vp.imageHeight, vp.isPossiblyCropped, vp.isPoseLocked, vp.enabledInSolve]),
-      lines.map(l => [l.direction, l.targetLength, l.pointAId, l.pointBId]),
+      lines.map(l => [l.direction, l.targetLength, l.pointAId, l.pointBId, l.clicks?.map(k => [k.u, k.v])]),
       imagePoints.map(ip => [ip.u, ip.v]),
       constraints.map(c => ({ ...c, id: '', name: '', lastResiduals: [] })),
       (arucoMarkers ?? []).map(m => m.size),
@@ -399,6 +406,11 @@ async function main() {
     for (const o of failed) {
       if (o.content) fs.writeFileSync(path.join(folder, `${o.path}, ${o.variant}.rotera`.replace(/[/:#]/g, '-')), o.content)
     }
+  }
+
+  for (const file of options('times')) {
+    fs.writeFileSync(file, outcomes.filter(o => !o.skipped)
+      .map(o => [o.path, o.variant, o.seconds.toFixed(2), o.failure ?? 'ok', o.detail].join('\t')).sort().join('\n') + '\n')
   }
 
   console.log('| Variant | Solved | Failed | Skipped |\n|---|---|---|---|')

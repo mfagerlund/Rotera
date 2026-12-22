@@ -18,6 +18,7 @@ import { WorldPoint } from '../../entities/world-point'
 import { VanishingLine } from '../../entities/vanishing-line'
 import type { Circle } from '../../entities/circle'
 import { useCircleTool } from '../../hooks/useCircleTool'
+import { useEdgeTool } from '../../hooks/useEdgeTool'
 import type { ArucoMarker } from '../../entities/aruco-marker'
 import { Plane } from '../../entities/plane'
 import type { Constraint } from '../../entities/constraints'
@@ -39,7 +40,7 @@ import { RightPanel } from './RightPanel'
 import { BottomPanel } from './BottomPanel'
 import { StatusBar } from './StatusBar'
 import { VisibilitySettings, LockSettings, DEFAULT_VIEW_SETTINGS } from '../../types/visibility'
-import { ToolContext, SELECT_TOOL_CONTEXT, LINE_TOOL_CONTEXT, VANISHING_LINE_TOOL_CONTEXT, EDGE_CORNER_TOOL_CONTEXT, CIRCLE_TOOL_CONTEXT, LOOP_TOOL_CONTEXT } from '../../types/tool-context'
+import { ToolContext, SELECT_TOOL_CONTEXT, LINE_TOOL_CONTEXT, VANISHING_LINE_TOOL_CONTEXT, EDGE_CORNER_TOOL_CONTEXT, CIRCLE_TOOL_CONTEXT, EDGE_TOOL_CONTEXT, LOOP_TOOL_CONTEXT } from '../../types/tool-context'
 import type { OpenDocument } from '../../docstore/browser/workspace.ts'
 import { dirOf, joinPath } from '../../docstore/core/paths.ts'
 import { workspace } from '../../services/storage/workspace'
@@ -179,6 +180,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     deleteWorldPoint,
     deleteArucoMarker,
     createCircle,
+    createEdge,
     addOtherEnd,
     deleteCircle,
     createLine,
@@ -300,6 +302,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     if (activeTool === 'vanishing') return VANISHING_LINE_TOOL_CONTEXT
     if (activeTool === 'edgeCorner') return EDGE_CORNER_TOOL_CONTEXT
     if (activeTool === 'circle') return CIRCLE_TOOL_CONTEXT
+    if (activeTool === 'edge') return EDGE_TOOL_CONTEXT
     if (activeTool === 'loop') return LOOP_TOOL_CONTEXT
     if (activeTool === 'point') return LINE_TOOL_CONTEXT
     return SELECT_TOOL_CONTEXT
@@ -600,6 +603,20 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     addOtherEnd
   })
 
+  const edgeTool = useEdgeTool({
+    isActive: activeTool === 'edge',
+    project,
+    viewpoint: currentImage,
+    line: selectedLineEntities.length === 1 ? selectedLineEntities[0] : null,
+    points: selectedPointEntities,
+    onSelect: (line) => line ? handleEntityClick(line, false, false) : clearSelection(),
+    createEdge
+  })
+
+  const curveClickTool = activeTool === 'circle' ? circleTool.clickHandlers
+    : activeTool === 'edge' ? edgeTool.clickHandlers
+    : undefined
+
   const handlePlaceWorldPoint = useCallback((worldPoint: WorldPoint, viewpoint: import('../../entities/viewpoint').Viewpoint, u: number, v: number) => {
     addImagePointToWorldPoint(worldPoint, viewpoint, u, v)
   }, [addImagePointToWorldPoint])
@@ -689,7 +706,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
       isLoopTraceActive={activeTool === 'loop'}
       isVanishingLineActive={activeTool === 'vanishing'}
       onEdgeStroke={activeTool === 'edgeCorner' ? edgeCornerTool.addStroke : undefined}
-      curveClickTool={activeTool === 'circle' ? circleTool.clickHandlers : undefined}
+      curveClickTool={curveClickTool}
       currentVanishingLineAxis={currentVanishingLineAxis}
       onCreateVanishingLine={handleCreateVanishingLine}
       onPointClick={handleEnhancedPointClick}
@@ -722,7 +739,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     constructionPreview,
     edgeCornerTool.preview,
     edgeCornerTool.addStroke,
-    circleTool.clickHandlers,
+    curveClickTool,
     currentImage,
     activeTool,
     handleEnhancedLineClick,
@@ -901,6 +918,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
                 onClearEditingCoplanarConstraint={() => setEditingCoplanarConstraint(null)}
                 edgeCornerTool={edgeCornerTool}
                 circleTool={circleTool}
+                edgeTool={edgeTool}
                 currentVanishingLineAxis={currentVanishingLineAxis}
                 onVanishingLineAxisChange={setCurrentVanishingLineAxis}
                 orientationPaintDirection={orientationPaintDirection}
@@ -974,6 +992,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
         onDeleteAllArucoMarkers={bottomPanelHandlers.handleDeleteAllArucoMarkers}
         onSelectArucoMarker={bottomPanelHandlers.handleSelectArucoMarker}
         selectedCircles={selectedCircles}
+        onMarkEdge={bottomPanelHandlers.handleMarkEdge}
         onEditCircle={bottomPanelHandlers.handleEditCircle}
         onDeleteCircle={deleteCircle}
         onDeleteAllCircles={bottomPanelHandlers.handleDeleteAllCircles}

@@ -29,6 +29,20 @@ function turnAboutAxis(axis: number[], from: number[][], to: number[][]): number
 }
 
 /**
+ * Whether the points of known place alone settle where the scene is, how large it is and how it is turned:
+ * at least three of them, not on one line, are in two photos or more, so that a camera pair can place them.
+ */
+export function knownPointsSettleScene(points: Iterable<WorldPoint>): boolean {
+  const known = Array.from(points)
+    .filter(wp => wp.isFullyConstrained() && Array.from(wp.imagePoints).filter(ip => ip.viewpoint.enabledInSolve).length >= 2)
+    .map(wp => fromArray(wp.getEffectiveXyz() as number[]));
+  const arms = known.slice(1).map(p => subtract(p, known[0]));
+  const longest = arms.reduce((best, arm) => (dot(arm, arm) > dot(best, best) ? arm : best), arms[0]);
+  // More than about 6 degrees or a tenth of the length off the line
+  return arms.some(arm => Math.sqrt(dot(cross(longest, arm), cross(longest, arm))) > 0.1 * dot(longest, longest));
+}
+
+/**
  * Align a freely-solved scene to match locked point constraints.
  *
  * After Essential Matrix initialization and optimization with all points free,

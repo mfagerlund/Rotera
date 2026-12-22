@@ -275,6 +275,20 @@ const SHOTS: Record<string, (page: Page) => Promise<Rect>> = {
     return orbitWorldView(page, 18)
   },
 
+  'edge': async page => {
+    const bottom = await openPhoto(page, 'house1', 'O')
+    const top = await pointInPhoto(page, 'house1', 'Y')
+    const between = (t: number): [number, number] => [0, 1].map(i => bottom[i] + (top[i] - bottom[i]) * t) as [number, number]
+    await page.mouse.click(...between(0.4)) // selects the line
+    await page.keyboard.press('g')
+    const tool = await placeWindow(page, bottom[0] + 90, top[1])
+    await drag(page, between(0.25), between(0.75))
+    await tool.getByText('2 clicks in this image').waitFor()
+    await page.mouse.move(5, 5)
+    await settle(page)
+    return union(8, around(bottom, 160, 120), around(top, 160, 120), await boxOf(tool))
+  },
+
   'constraint-coordinate': async page => {
     const origin = await openPhoto(page, 'house1', 'O')
     await page.mouse.click(...origin, { button: 'right' })

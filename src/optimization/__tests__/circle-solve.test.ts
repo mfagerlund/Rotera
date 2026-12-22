@@ -45,7 +45,7 @@ describe('circleViews', () => {
   it('has the true circle among its two candidates', () => {
     const { bottomRim, photos: [{ view, truth }] } = canProject(EYES.slice(0, 1), () => 0)
     view.focalLength = FOCAL
-    const views = circleViews(bottomRim.clicksIn(view), view)
+    const views = circleViews(bottomRim.clicks.in(view), view)
     expect(views).toHaveLength(2)
     // Straight down onto the plane of the circle, in units of its radius
     const heights = views.map(({ center, normal }) => Math.abs(dot(center, normal)) * RADIUS)
@@ -56,7 +56,7 @@ describe('circleViews', () => {
 
   it('has none for four clicks', () => {
     const { bottomRim, photos: [{ view }] } = canProject(EYES.slice(0, 1), () => 0)
-    expect(circleViews(bottomRim.clicksIn(view).slice(0, 4), view)).toEqual([])
+    expect(circleViews(bottomRim.clicks.in(view).slice(0, 4), view)).toEqual([])
   })
 })
 
@@ -160,7 +160,7 @@ describe('optimizeProject with circles', () => {
       const pixel = projectPointToPixel(
         [foot[0] + RADIUS * Math.cos(angle), 0, foot[2] + RADIUS * Math.sin(angle)], position, rotation, intrinsics)
       if (!pixel) throw new Error('Foot behind the camera')
-      bottom.addClick(photo.view, pixel[0] + noise(), pixel[1] + noise())
+      bottom.clicks.add(photo.view, pixel[0] + noise(), pixel[1] + noise())
     }
 
     const result = await optimizeProject(project, OPTIMIZE_PROJECT_DEFAULTS)
@@ -202,7 +202,7 @@ describe('checkOptimizationReadiness with circles', () => {
   const codesFor = (clickCount: number): string[] => {
     const { project } = canProject(EYES.slice(0, 1), () => 0)
     for (const circle of project.circles) {
-      Array.from(circle.clicks).slice(clickCount).forEach(click => circle.removeClick(click))
+      Array.from(circle.clicks).slice(clickCount).forEach(click => circle.clicks.delete(click))
     }
     return checkOptimizationReadiness(project).issues.map(issue => issue.code)
   }

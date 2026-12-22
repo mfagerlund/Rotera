@@ -49,9 +49,9 @@ export function resetOptimizationState(project: Project): void {
     imagePoint.reprojectedV = undefined;
   }
 
-  // Reset clicks on circles
-  for (const circle of project.circles) {
-    for (const click of circle.clicks) click.lastResiduals = [];
+  // Reset clicks on circles and along edges
+  for (const { clicks } of [...project.circles, ...project.lines]) {
+    for (const click of clicks) click.lastResiduals = [];
   }
 
   // Reset lines
@@ -112,7 +112,9 @@ export function resetCamerasForInitialization(project: Project): void {
   for (const circle of project.circles) {
     circle.optimizedNormal = null;
     circle.optimizedRadius = null;
-    for (const click of circle.clicks) click.optimizedXyz = null;
+  }
+  for (const { clicks } of [...project.circles, ...project.lines]) {
+    for (const click of clicks) click.optimizedXyz = null;
   }
 }
 

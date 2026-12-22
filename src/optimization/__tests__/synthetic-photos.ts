@@ -25,8 +25,8 @@ export function lookAt(eye: Vec3, target: Vec3): Vec4 {
 }
 
 /** Repeatable noise, uniform within +-`amplitude` pixels. */
-export function noiseOf(amplitude: number): () => number {
-  let state = 7
+export function noiseOf(amplitude: number, seed = 7): () => number {
+  let state = seed
   return () => {
     state = (state * 48271) % 2147483647
     return amplitude * (2 * state / 2147483647 - 1)
@@ -71,7 +71,7 @@ export function clickOutline(
 ): void {
   projectCircle(shape, pose, count).slice(0, count).forEach(pixel => {
     if (!pixel) throw new Error('Behind the camera')
-    circle.addClick(view, pixel[0] + noise(), pixel[1] + noise())
+    circle.clicks.add(view, pixel[0] + noise(), pixel[1] + noise())
   })
 }
 

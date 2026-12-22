@@ -13,7 +13,8 @@
 import { transparentLM } from '../autodiff-dense-lm';
 import type { IOptimizableCamera } from '../IOptimizable';
 import type { ArucoMarker } from '../../entities/aruco-marker';
-import type { Circle, CurveClick } from '../../entities/circle';
+import type { Circle } from '../../entities/circle';
+import type { CurveClick } from '../../entities/curve-click';
 import type { WorldPoint } from '../../entities/world-point/WorldPoint';
 import { Line } from '../../entities/line/Line';
 import type { ImagePoint } from '../../entities/imagePoint/ImagePoint';
@@ -339,11 +340,10 @@ export class ConstraintSystem {
       for (const { circle, getNormal, getRadius } of layout.circles) {
         const normal = getNormal(finalVariables);
         circle.setOptimized(normalize([normal.x, normal.y, normal.z]), Math.abs(getRadius(finalVariables)));
-        for (const click of circle.clicks) {
-          if (!this.cameras.has(click.viewpoint)) continue;
-          const { x, y, z } = layout.getCurvePoint(click).getPosition(finalVariables);
-          click.optimizedXyz = [x, y, z];
-        }
+      }
+      for (const click of layout.curveClicks) {
+        const { x, y, z } = layout.getCurvePoint(click).getPosition(finalVariables);
+        click.optimizedXyz = [x, y, z];
       }
 
       // Update image points with reprojected positions (using entity properties, no autodiff)
@@ -400,6 +400,12 @@ export class ConstraintSystem {
       const needs = along !== null && typeof along !== 'string' ? [circle.center, along.pointA, along.pointB] : [circle.center];
       if (!solvedCircleShape(circle) || !needs.every(point => this.points.has(point))) continue;
       builder.addCircle(circle, [...circle.clicks].filter(click => this.cameras.has(click.viewpoint)));
+    }
+
+    // Clicks along lines are as cheap: each has a fraction that meets only its line and camera
+    for (const line of this.lines) {
+      if (!this.points.has(line.pointA) || !this.points.has(line.pointB)) continue;
+      builder.addLineClicks(line, [...line.clicks].filter(click => this.cameras.has(click.viewpoint)));
     }
 
     // 2. Add all points
@@ -622,10 +628,8 @@ export class ConstraintSystem {
     for (const imagePoint of this.imagePoints) {
       addReprojection(imagePoint, getPointInfo(imagePoint.worldPoint));
     }
-    for (const { circle } of layout.circles) {
-      for (const click of circle.clicks) {
-        if (this.cameras.has(click.viewpoint)) addReprojection(click, layout.getCurvePoint(click));
-      }
+    for (const click of layout.curveClicks) {
+      addReprojection(click, layout.getCurvePoint(click));
     }
 
     // 5b. Add vanishing line providers for cameras with vanishing lines

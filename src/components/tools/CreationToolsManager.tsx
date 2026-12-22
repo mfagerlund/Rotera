@@ -3,7 +3,7 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react'
 import { observer } from 'mobx-react-lite'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faLocationDot, faRuler, faSquare, faPaintBrush, faChevronLeft, faLink, faDraftingCompass, faThumbTack, faCropSimple, faQrcode } from '@fortawesome/free-solid-svg-icons'
+import { faLocationDot, faGripLines, faRuler, faSquare, faPaintBrush, faChevronLeft, faLink, faDraftingCompass, faThumbTack, faCropSimple, faQrcode } from '@fortawesome/free-solid-svg-icons'
 import { faCircle as faCircleRegular } from '@fortawesome/free-regular-svg-icons'
 import LineCreationTool from './LineCreationTool'
 import LoopTraceTool from './LoopTraceTool'
@@ -14,9 +14,11 @@ import { MarkerDetectionDialog } from '../MarkerDetectionDialog'
 import { getProject } from '../../store/project-store'
 import EdgeCornerTool from './EdgeCornerTool'
 import CircleTool from './CircleTool'
+import { EdgeTool } from './EdgeTool'
 import type { ActiveTool } from '../../hooks/useMainLayoutState'
 import type { EdgeCornerTool as EdgeCornerToolState } from '../../hooks/useEdgeCornerTool'
 import type { CircleTool as CircleToolState } from '../../hooks/useCircleTool'
+import type { EdgeTool as EdgeToolState } from '../../hooks/useEdgeTool'
 import FloatingWindow from '../FloatingWindow'
 import { Line, LineDirection } from '../../entities/line'
 import { WorldPoint } from '../../entities/world-point'
@@ -45,6 +47,7 @@ interface CreationToolsManagerProps {
   onToolChange: (tool: ActiveTool) => void
   edgeCornerTool: EdgeCornerToolState
   circleTool: CircleToolState
+  edgeTool: EdgeToolState
   currentVanishingLineAxis?: 'x' | 'y' | 'z'
   onVanishingLineAxisChange?: (axis: 'x' | 'y' | 'z') => void
   orientationPaintDirection?: LineDirection
@@ -79,6 +82,7 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
   onToolChange,
   edgeCornerTool,
   circleTool,
+  edgeTool,
   currentVanishingLineAxis = 'x',
   onVanishingLineAxisChange,
   orientationPaintDirection = 'free',
@@ -321,6 +325,16 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
           {!isCollapsed && <span className="tool-shortcut">C</span>}
         </button>
 
+        <button
+          className={`tool-button ${activeTool === 'edge' ? 'active' : ''}`}
+          onClick={() => handleToolActivation('edge')}
+          title="Mark the edge of a line whose ends are hidden or outside the image (G)"
+        >
+          <span className="tool-icon"><FontAwesomeIcon icon={faGripLines} /></span>
+          {!isCollapsed && <span className="tool-label">Edge</span>}
+          {!isCollapsed && <span className="tool-shortcut">G</span>}
+        </button>
+
         {/* Divider */}
         {!isCollapsed && <div className="tool-divider" />}
 
@@ -549,6 +563,19 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
         minHeight={40}
       >
         <CircleTool tool={circleTool} />
+      </FloatingWindow>
+
+      {/* Floating Edge Tool */}
+      <FloatingWindow
+        title="Edge"
+        isOpen={activeTool === 'edge'}
+        onClose={handleToolCancel}
+        storageKey="edge-tool"
+        showOkCancel={false}
+        minWidth={220}
+        minHeight={40}
+      >
+        <EdgeTool tool={edgeTool} />
       </FloatingWindow>
 
       {/* Floating Vanishing Line Tool */}

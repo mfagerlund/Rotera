@@ -6,7 +6,8 @@
  */
 
 import type { ArucoMarker } from '../../entities/aruco-marker';
-import type { Circle, CurveClick } from '../../entities/circle';
+import type { Circle } from '../../entities/circle';
+import type { CurveClick } from '../../entities/curve-click';
 import type { WorldPoint } from '../../entities/world-point/WorldPoint';
 
 /**
@@ -136,7 +137,10 @@ export interface VariableLayout {
   /** The circles that are solved for. */
   readonly circles: readonly CircleVariables[];
 
-  /** The hidden point of a click on one of the circles. */
+  /** The clicks on circles and lines that are solved for. */
+  readonly curveClicks: readonly CurveClick[];
+
+  /** The hidden point of a click on one of the circles or lines. */
   getCurvePoint(click: CurveClick): DerivedPoint;
 
   /** Every point without variables of its own: marker corners and clicks on curves. */
