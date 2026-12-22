@@ -46,6 +46,7 @@ describe('tool keys', () => {
     ['w', 'point'],
     ['l', 'line'],
     ['c', 'circle'],
+    ['r', 'rectangle'],
     ['o', 'loop'],
     ['e', 'edgeCorner'],
     ['v', 'vanishing'],

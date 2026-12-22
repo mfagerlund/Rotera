@@ -12,7 +12,7 @@ export interface CurveClickHandlers {
 }
 
 /** How far from a click, in screen pixels, the pointer still lands on it */
-const GRAB_CANVAS = 10
+export const GRAB_CANVAS = 10
 /** Screen pixels to drag away from a new click before it becomes a stroke */
 const STROKE_CANVAS = 6
 
@@ -33,7 +33,7 @@ interface Held {
   strokeFrom: CurveClick | null
 }
 
-const distanceTo = (click: CurveClick, { u, v }: ImageCoords) => Math.hypot(click.u - u, click.v - v)
+export const distanceTo = (click: ImageCoords, { u, v }: ImageCoords) => Math.hypot(click.u - u, click.v - v)
 
 function clickNear(curve: ClickableCurve, viewpoint: Viewpoint, at: ImageCoords, scale: number): CurveClick | null {
   const nearest = curve.clicks.in(viewpoint).sort((a, b) => distanceTo(a, at) - distanceTo(b, at))[0]

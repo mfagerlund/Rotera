@@ -9,6 +9,7 @@ import { ActiveTool } from '../../hooks/useMainLayoutState'
 import type { EdgeCornerTool } from '../../hooks/useEdgeCornerTool'
 import type { CircleTool } from '../../hooks/useCircleTool'
 import type { EdgeTool } from '../../hooks/useEdgeTool'
+import type { RectangleTool } from '../../hooks/useRectangleTool'
 import CreationToolsManager from '../tools/CreationToolsManager'
 import ConstraintPropertyPanel from '../ConstraintPropertyPanel'
 import { CoplanarPointsConstraint } from '../../entities/constraints/coplanar-points-constraint'
@@ -76,6 +77,7 @@ interface RightPanelProps {
   edgeCornerTool: EdgeCornerTool
   circleTool: CircleTool
   edgeTool: EdgeTool
+  rectangleTool: RectangleTool
   currentVanishingLineAxis: 'x' | 'y' | 'z'
   onVanishingLineAxisChange: (axis: 'x' | 'y' | 'z') => void
   orientationPaintDirection: LineDirection
@@ -116,6 +118,7 @@ export const RightPanel: React.FC<RightPanelProps> = observer(({
   edgeCornerTool,
   circleTool,
   edgeTool,
+  rectangleTool,
   currentVanishingLineAxis,
   onVanishingLineAxisChange,
   orientationPaintDirection,
@@ -158,6 +161,7 @@ export const RightPanel: React.FC<RightPanelProps> = observer(({
         edgeCornerTool={edgeCornerTool}
         circleTool={circleTool}
         edgeTool={edgeTool}
+        rectangleTool={rectangleTool}
         currentVanishingLineAxis={currentVanishingLineAxis}
         onVanishingLineAxisChange={onVanishingLineAxisChange}
         orientationPaintDirection={orientationPaintDirection}

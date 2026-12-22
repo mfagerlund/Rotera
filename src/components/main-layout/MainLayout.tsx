@@ -19,6 +19,7 @@ import { VanishingLine } from '../../entities/vanishing-line'
 import type { Circle } from '../../entities/circle'
 import { useCircleTool } from '../../hooks/useCircleTool'
 import { useEdgeTool } from '../../hooks/useEdgeTool'
+import { useRectangleTool } from '../../hooks/useRectangleTool'
 import type { ArucoMarker } from '../../entities/aruco-marker'
 import { Plane } from '../../entities/plane'
 import type { Constraint } from '../../entities/constraints'
@@ -40,7 +41,7 @@ import { RightPanel } from './RightPanel'
 import { BottomPanel } from './BottomPanel'
 import { StatusBar } from './StatusBar'
 import { VisibilitySettings, LockSettings, DEFAULT_VIEW_SETTINGS } from '../../types/visibility'
-import { ToolContext, SELECT_TOOL_CONTEXT, LINE_TOOL_CONTEXT, VANISHING_LINE_TOOL_CONTEXT, EDGE_CORNER_TOOL_CONTEXT, CIRCLE_TOOL_CONTEXT, EDGE_TOOL_CONTEXT, LOOP_TOOL_CONTEXT } from '../../types/tool-context'
+import { ToolContext, SELECT_TOOL_CONTEXT, LINE_TOOL_CONTEXT, VANISHING_LINE_TOOL_CONTEXT, EDGE_CORNER_TOOL_CONTEXT, CIRCLE_TOOL_CONTEXT, EDGE_TOOL_CONTEXT, RECTANGLE_TOOL_CONTEXT, LOOP_TOOL_CONTEXT } from '../../types/tool-context'
 import type { OpenDocument } from '../../docstore/browser/workspace.ts'
 import { dirOf, joinPath } from '../../docstore/core/paths.ts'
 import { workspace } from '../../services/storage/workspace'
@@ -303,6 +304,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     if (activeTool === 'edgeCorner') return EDGE_CORNER_TOOL_CONTEXT
     if (activeTool === 'circle') return CIRCLE_TOOL_CONTEXT
     if (activeTool === 'edge') return EDGE_TOOL_CONTEXT
+    if (activeTool === 'rectangle') return RECTANGLE_TOOL_CONTEXT
     if (activeTool === 'loop') return LOOP_TOOL_CONTEXT
     if (activeTool === 'point') return LINE_TOOL_CONTEXT
     return SELECT_TOOL_CONTEXT
@@ -613,9 +615,21 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     createEdge
   })
 
+  const rectangleTool = useRectangleTool({
+    isActive: activeTool === 'rectangle',
+    project,
+    viewpoint: currentImage,
+    onCreated: () => setActiveTool('select')
+  })
+
   const curveClickTool = activeTool === 'circle' ? circleTool.clickHandlers
     : activeTool === 'edge' ? edgeTool.clickHandlers
+    : activeTool === 'rectangle' ? rectangleTool.clickHandlers
     : undefined
+
+  const shownPreview = activeTool === 'edgeCorner' ? edgeCornerTool.preview
+    : activeTool === 'rectangle' ? rectangleTool.preview
+    : constructionPreview
 
   const handlePlaceWorldPoint = useCallback((worldPoint: WorldPoint, viewpoint: import('../../entities/viewpoint').Viewpoint, u: number, v: number) => {
     addImagePointToWorldPoint(worldPoint, viewpoint, u, v)
@@ -701,7 +715,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
       hoveredWorldPoint={hoveredWorldPoint}
       placementMode={placementMode}
       activeConstraintType={activeConstraintType}
-      constructionPreview={activeTool === 'edgeCorner' ? edgeCornerTool.preview : constructionPreview}
+      constructionPreview={shownPreview}
       isPointCreationActive={activeTool === 'point'}
       isLoopTraceActive={activeTool === 'loop'}
       isVanishingLineActive={activeTool === 'vanishing'}
@@ -736,8 +750,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     />
   ), [
     activeConstraintType,
-    constructionPreview,
-    edgeCornerTool.preview,
+    shownPreview,
     edgeCornerTool.addStroke,
     curveClickTool,
     currentImage,
@@ -919,6 +932,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
                 edgeCornerTool={edgeCornerTool}
                 circleTool={circleTool}
                 edgeTool={edgeTool}
+                rectangleTool={rectangleTool}
                 currentVanishingLineAxis={currentVanishingLineAxis}
                 onVanishingLineAxisChange={setCurrentVanishingLineAxis}
                 orientationPaintDirection={orientationPaintDirection}

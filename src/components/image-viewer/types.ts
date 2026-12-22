@@ -21,7 +21,7 @@ export type CanvasOffset = CanvasPoint
 export type PanVelocity = CanvasPoint
 
 export interface ConstructionPreview {
-  type: 'line' | 'loop-chain' | 'vanishing-line' | 'corner-edges'
+  type: 'line' | 'loop-chain' | 'vanishing-line' | 'corner-edges' | 'rectangle'
   pointA?: WorldPoint
   pointB?: WorldPoint
   showToCursor?: boolean
@@ -38,6 +38,9 @@ export interface ConstructionPreview {
   edges?: EdgeSegment[]
   corner?: ImageCoords | null
   edgeStrokeStart?: ImageCoords | null
+  // For rectangle type: the corners so far, the top left one first, and what to write along the top and left sides
+  outline?: ImageCoords[]
+  sideLabels?: [string, string]
 }
 
 import { Line } from '../../entities/line'

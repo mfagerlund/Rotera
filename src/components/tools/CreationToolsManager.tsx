@@ -4,7 +4,7 @@ import React, { useState, useCallback, useMemo, useEffect } from 'react'
 import { observer } from 'mobx-react-lite'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faLocationDot, faGripLines, faRuler, faSquare, faPaintBrush, faChevronLeft, faLink, faDraftingCompass, faThumbTack, faCropSimple, faQrcode } from '@fortawesome/free-solid-svg-icons'
-import { faCircle as faCircleRegular } from '@fortawesome/free-regular-svg-icons'
+import { faCircle as faCircleRegular, faFile } from '@fortawesome/free-regular-svg-icons'
 import LineCreationTool from './LineCreationTool'
 import LoopTraceTool from './LoopTraceTool'
 import OrientationPaintTool from './OrientationPaintTool'
@@ -15,10 +15,12 @@ import { getProject } from '../../store/project-store'
 import EdgeCornerTool from './EdgeCornerTool'
 import CircleTool from './CircleTool'
 import { EdgeTool } from './EdgeTool'
+import { RectangleTool } from './RectangleTool'
 import type { ActiveTool } from '../../hooks/useMainLayoutState'
 import type { EdgeCornerTool as EdgeCornerToolState } from '../../hooks/useEdgeCornerTool'
 import type { CircleTool as CircleToolState } from '../../hooks/useCircleTool'
 import type { EdgeTool as EdgeToolState } from '../../hooks/useEdgeTool'
+import type { RectangleTool as RectangleToolState } from '../../hooks/useRectangleTool'
 import FloatingWindow from '../FloatingWindow'
 import { Line, LineDirection } from '../../entities/line'
 import { WorldPoint } from '../../entities/world-point'
@@ -48,6 +50,7 @@ interface CreationToolsManagerProps {
   edgeCornerTool: EdgeCornerToolState
   circleTool: CircleToolState
   edgeTool: EdgeToolState
+  rectangleTool: RectangleToolState
   currentVanishingLineAxis?: 'x' | 'y' | 'z'
   onVanishingLineAxisChange?: (axis: 'x' | 'y' | 'z') => void
   orientationPaintDirection?: LineDirection
@@ -83,6 +86,7 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
   edgeCornerTool,
   circleTool,
   edgeTool,
+  rectangleTool,
   currentVanishingLineAxis = 'x',
   onVanishingLineAxisChange,
   orientationPaintDirection = 'free',
@@ -335,6 +339,16 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
           {!isCollapsed && <span className="tool-shortcut">G</span>}
         </button>
 
+        <button
+          className={`tool-button ${activeTool === 'rectangle' ? 'active' : ''}`}
+          onClick={() => handleToolActivation('rectangle')}
+          title="Add a sheet, card or other rectangle of known size by its four corners (R)"
+        >
+          <span className="tool-icon"><FontAwesomeIcon icon={faFile} /></span>
+          {!isCollapsed && <span className="tool-label">Rectangle</span>}
+          {!isCollapsed && <span className="tool-shortcut">R</span>}
+        </button>
+
         {/* Divider */}
         {!isCollapsed && <div className="tool-divider" />}
 
@@ -576,6 +590,22 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
         minHeight={40}
       >
         <EdgeTool tool={edgeTool} />
+      </FloatingWindow>
+
+      {/* Floating Rectangle Tool */}
+      <FloatingWindow
+        title="Rectangle"
+        isOpen={activeTool === 'rectangle'}
+        onClose={handleToolCancel}
+        storageKey="rectangle-tool"
+        showOkCancel={true}
+        onOk={rectangleTool.confirm}
+        onCancel={handleToolCancel}
+        okDisabled={!rectangleTool.canConfirm}
+        minWidth={220}
+        minHeight={40}
+      >
+        <RectangleTool tool={rectangleTool} />
       </FloatingWindow>
 
       {/* Floating Vanishing Line Tool */}

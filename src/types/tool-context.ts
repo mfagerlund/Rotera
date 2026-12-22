@@ -1,6 +1,6 @@
 import { VisibilitySettings } from './visibility'
 
-export type ToolType = 'select' | 'line' | 'edgeCorner' | 'vanishingLine' | 'loop' | 'circle' | 'edge' | null
+export type ToolType = 'select' | 'line' | 'edgeCorner' | 'vanishingLine' | 'loop' | 'circle' | 'edge' | 'rectangle' | null
 
 export interface ToolContext {
   activeTool: ToolType
@@ -34,6 +34,11 @@ export const CIRCLE_TOOL_CONTEXT: ToolContext = {
 
 export const EDGE_TOOL_CONTEXT: ToolContext = {
   activeTool: 'edge',
+  allowedEntityTypes: new Set([])
+}
+
+export const RECTANGLE_TOOL_CONTEXT: ToolContext = {
+  activeTool: 'rectangle',
   allowedEntityTypes: new Set([])
 }
 

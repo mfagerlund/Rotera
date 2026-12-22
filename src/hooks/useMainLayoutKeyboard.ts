@@ -186,6 +186,9 @@ export function useMainLayoutKeyboard({
           case 'g':
             setActiveTool(activeTool === 'edge' ? 'select' : 'edge')
             break
+          case 'r':
+            setActiveTool(activeTool === 'rectangle' ? 'select' : 'rectangle')
+            break
           case 'p':
             if (activeTool === 'plane') {
               setActiveTool('select')

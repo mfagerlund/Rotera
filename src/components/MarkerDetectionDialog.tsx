@@ -6,6 +6,7 @@ import type { Viewpoint } from '../entities/viewpoint'
 import type { DetectedMarker } from '../calibration/detect-markers'
 import { detectMarkersInViewpoint } from '../calibration/detect-markers'
 import { createMarker, placeMarkerCorners, suggestMarkers, type PlacementMode } from '../calibration/apply-marker'
+import { isWorldPlaced } from '../calibration/world-anchor'
 import { isValidMarkerSize, type ArucoMarker } from '../entities/aruco-marker'
 import { getMarkerDefinition, getSuggestedMarkerSize } from '../calibration/marker-registry'
 import type { Project } from '../entities/project'
@@ -63,7 +64,7 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
   const existingMarkers = Array.from(project.arucoMarkers)
   const chosenMarkers = choices.filter(choice => choice !== null)
   const chosenTwice = new Set(chosenMarkers).size !== chosenMarkers.length
-  const createsAnchor = existingMarkers.length === 0
+  const createsAnchor = !isWorldPlaced(project)
   const createsMarker = choices.includes(null)
   const sizes = markers.map(({ id, dictionary }, i) => typedSizes[i] ?? (getMarkerDefinition(id, dictionary) ? '' : lastTyped))
   const sizeInvalid = choices.some((choice, i) => choice === null && sizes[i] !== '' && !isValidMarkerSize(Number(sizes[i])))

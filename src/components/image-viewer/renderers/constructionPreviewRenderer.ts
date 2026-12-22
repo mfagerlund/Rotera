@@ -123,6 +123,11 @@ export function renderConstructionPreview(params: RenderParams): void {
     return
   }
 
+  if (constructionPreview.type === 'rectangle') {
+    renderRectangle(params, constructionPreview)
+    return
+  }
+
   if (constructionPreview.type !== 'line') {
     return
   }
@@ -186,6 +191,39 @@ export function renderConstructionPreview(params: RenderParams): void {
     ctx.lineTo(x2, y2)
     ctx.stroke()
     ctx.setLineDash([])
+  }
+}
+
+function renderRectangle({ ctx, scale, offset }: RenderParams, { outline = [], sideLabels }: ConstructionPreview): void {
+  const corners = outline.map(({ u, v }) => ({ x: u * scale + offset.x, y: v * scale + offset.y }))
+
+  ctx.strokeStyle = '#00e5ff'
+  ctx.lineWidth = 1.5
+  ctx.beginPath()
+  corners.forEach(({ x, y }, i) => i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y))
+  if (corners.length === 4) ctx.closePath()
+  ctx.stroke()
+
+  corners.forEach(({ x, y }, i) => {
+    ctx.strokeStyle = i === 0 ? '#ff2d95' : '#00e5ff'
+    ctx.beginPath()
+    ctx.arc(x, y, 6, 0, 2 * Math.PI)
+    ctx.stroke()
+  })
+
+  if (!sideLabels) return
+  const [topLeft, topRight, , bottomLeft] = corners
+  ctx.font = '12px sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  for (const [label, end] of [[sideLabels[0], topRight], [sideLabels[1], bottomLeft]] as const) {
+    const x = (topLeft.x + end.x) / 2
+    const y = (topLeft.y + end.y) / 2
+    const width = ctx.measureText(label).width + 8
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.75)'
+    ctx.fillRect(x - width / 2, y - 9, width, 18)
+    ctx.fillStyle = '#FFFFFF'
+    ctx.fillText(label, x, y)
   }
 }
 

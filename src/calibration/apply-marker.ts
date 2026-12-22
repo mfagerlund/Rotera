@@ -48,9 +48,10 @@ function uniqueMarkerName(project: Project, markerId: number): string {
 
 /**
  * Adds a marker with four new corner points. `size` is the measured edge of the black square in the project's
- * world unit, or null when it is not known. The first marker of a project is the world anchor: its corners are locked at the places
- * `placement` gives them. Without a size they get a provisional edge, with the reference corner at the origin,
- * because the gap to the printed axes is not known either. Later markers are placed by the solver, and `placement` does not apply to them.
+ * world unit, or null when it is not known. In a project that nothing holds in place yet the marker is the world
+ * anchor: its corners are locked at the places `placement` gives them. Without a size they get a provisional edge,
+ * with the reference corner at the origin, because the gap to the printed axes is not known either. Otherwise the
+ * solver places the marker, and `placement` does not apply.
  */
 export function createMarker(
   project: Project,
