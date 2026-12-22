@@ -14,7 +14,8 @@
 - One photo of circles alone could put a circle of known diameter at the origin although another circle on its axis
   held the locked point. The circle with the most clicks among them now places the camera.
 - One photo with both markers and circles: the circles were placed before the focal length was solved, and the solve
-  ended tens of pixels off. The camera is now settled on the markers and locked points first.
+  ended tens of pixels off. The camera is now settled on the markers and locked points first. A circle that shows only a short arc starts on the axis of the
+  better-clicked circles on its line.
 - The 20 cm calibration sheet no longer runs 5 mm off the right edge of the A4 page, which cut the square.
 - Optimizing a project that was already solved could fail with "Solver invariant violated" and leave a collapsed
   scene, for example after declaring a line between two locked points as Z-aligned. Each solve started from the

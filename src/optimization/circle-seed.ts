@@ -187,10 +187,22 @@ function seedGroup(
     (circle.radiusIsKnown ? 100 : 0) +
     (circle.center.isFullyConstrained() ? 50 : 0) +
     circle.viewpoints.filter(vp => placed.has(vp)).length;
-  const ordered = [...group].sort((a, b) => certainty(b) - certainty(a));
+  // Of equally certain ones the best-clicked: a short arc tells its size and tilt poorly
+  const clicks = (circle: Circle): number => [...circle.clicks].filter(click => placed.has(click.viewpoint)).length;
+  const ordered = [...group].sort((a, b) => certainty(b) - certainty(a) || clicks(b) - clicks(a));
 
   let best: { cost: number; shapes: CircleShape[] } | null = null;
   const chosen: CircleShape[] = [];
+
+  // The same circle comes up in every combination
+  const ownByCircle = new Map<Circle, Map<number | null, CircleShape[]>>();
+  const ownShapes = (circle: Circle, radius: number | null): CircleShape[] => {
+    const byRadius = ownByCircle.get(circle) ?? new Map<number | null, CircleShape[]>();
+    ownByCircle.set(circle, byRadius);
+    const shapes = byRadius.get(radius) ?? candidateShapes(circle, placed, radius);
+    byRadius.set(radius, shapes);
+    return shapes;
+  };
 
   const assign = (circle: Circle, shape: CircleShape): void => {
     circle.center.optimizedXyz = shape.center;
@@ -216,7 +228,13 @@ function seedGroup(
     const mateRadius = circle.radiusIsKnown || ordered.slice(0, depth).some(mate => mate.radiusOwner === circle.radiusOwner)
       ? circle.radius
       : null;
-    const shapes = circle === anchor?.circle ? [anchor.shape] : candidateShapes(circle, placed, mateRadius);
+    const line = normalLine(circle);
+    const axisMate = line ? ordered.slice(0, depth).findIndex(mate => normalLine(mate) === line) : -1;
+    const shapes = circle === anchor?.circle ? [anchor.shape] : [...ownShapes(circle, mateRadius)];
+    if (circle !== anchor?.circle && axisMate >= 0) {
+      const onAxis = shapeOnAxis(circle, chosen[axisMate], placed, mateRadius);
+      if (onAxis) shapes.splice(0, shapes.length, onAxis, ...shapes.slice(0, 1));
+    }
     for (const shape of depth < MAX_BRANCHING_CIRCLES ? shapes : shapes.slice(0, 1)) {
       chosen.push(shape);
       assign(circle, shape);
@@ -235,6 +253,38 @@ function seedGroup(
       `squared error ${squaredClickError([circle], placed).toFixed(1)}`);
   });
   return found.cost;
+}
+
+/** The circle put on the axis of one already placed, so that a short arc need not tell its own tilt and center */
+function shapeOnAxis(
+  circle: Circle,
+  { center, normal }: CircleShape,
+  placed: ReadonlySet<Viewpoint>,
+  radius: number | null
+): CircleShape | null {
+  const crossing = reachToKnown(circle.center, center, normal);
+  let best: { shape: CircleShape; error: number } | null = null;
+  for (const viewpoint of circle.viewpoints) {
+    if (!placed.has(viewpoint)) continue;
+    for (const { from, toCenter } of worldCandidates(circle, viewpoint)) {
+      const reach = crossing ?? alongFirst(center, normal, from, normalize(toCenter));
+      if (reach === null) continue;
+      const at = add(center, scale(normal, reach));
+      const shape = { center: at, normal, radius: radius ?? distance(at, from) / Math.sqrt(sqrMagnitude(toCenter)) };
+      const error = squaredShapeError(circle, shape, placed);
+      if (!best || error < best.error) best = { shape, error };
+    }
+  }
+  return best && best.shape;
+}
+
+/** How far along an axis a point is by the coordinates it has, like the height of the table; null when none tells */
+function reachToKnown(point: WorldPoint, from: Vec3Array, direction: Vec3Array): number | null {
+  const coordinates = point.getEffectiveXyz();
+  const crossed = [0, 1, 2].filter(axis => coordinates[axis] !== null && Math.abs(direction[axis]) > 0.2);
+  if (crossed.length === 0) return null;
+  const steepest = crossed.reduce((a, b) => (Math.abs(direction[b]) > Math.abs(direction[a]) ? b : a));
+  return ((coordinates[steepest] as number) - from[steepest]) / direction[steepest];
 }
 
 /** Up to two shapes with different normals, the one that meets this circle's own clicks best first */
@@ -362,13 +412,8 @@ function placeLineEnd(
     const [{ u, v, viewpoint }] = seen;
     reach = alongFirst(center, normal, viewpoint.position, pixelToWorldRay(u, v, viewpoint)) ?? reach;
   }
-  // A coordinate the end has, like the height of the table, says where the line meets it
+  reach = reachToKnown(end, center, normal) ?? reach;
   const coordinates = end.getEffectiveXyz();
-  const crossed = [0, 1, 2].filter(axis => coordinates[axis] !== null && Math.abs(normal[axis]) > 0.2);
-  if (crossed.length > 0) {
-    const steepest = crossed.reduce((a, b) => (Math.abs(normal[b]) > Math.abs(normal[a]) ? b : a));
-    reach = ((coordinates[steepest] as number) - center[steepest]) / normal[steepest];
-  }
   const at = add(center, scale(normal, reach));
   end.optimizedXyz = [coordinates[0] ?? at[0], coordinates[1] ?? at[1], coordinates[2] ?? at[2]];
 }
