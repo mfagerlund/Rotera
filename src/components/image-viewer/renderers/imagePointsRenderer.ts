@@ -6,7 +6,7 @@ import { getProject } from '../../../store/project-store'
 /**
  * Returns the axis color for direction-constrained lines, or null for non-axis-aligned lines.
  */
-function getAxisColorForDirection(direction: LineDirection): string | null {
+export function getAxisColorForDirection(direction: LineDirection): string | null {
   switch (direction) {
     case 'x': return AXIS_COLORS.x
     case 'y': return AXIS_COLORS.y

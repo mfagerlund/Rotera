@@ -2,7 +2,7 @@ import type { EdgeSegment } from '../../entities/imagePoint'
 import { Viewpoint } from '../../entities/viewpoint'
 import { WorldPoint } from '../../entities/world-point'
 import type { ArucoMarker } from '../../entities/aruco-marker'
-import type { CurveClickHandlers } from '../../hooks/useCircleTool'
+import type { CurveClickHandlers } from '../../hooks/useCurveClicks'
 import type { Circle } from '../../entities/circle'
 import { VanishingLine, VanishingLineAxis } from '../../entities/vanishing-line'
 

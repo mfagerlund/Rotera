@@ -439,6 +439,8 @@ export const OptimizationResults: React.FC<OptimizationResultsProps> = observer(
                         <th>Target ({project.worldUnit})</th>
                         <th>Dir</th>
                         <th>RMS</th>
+                        <th>Edge clicks</th>
+                        <th>Edge RMS (px)</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -459,6 +461,8 @@ export const OptimizationResults: React.FC<OptimizationResultsProps> = observer(
                             <td>{info.targetLength !== undefined ? formatNumber(info.targetLength) : '-'}</td>
                             <td>{info.direction && info.direction !== 'free' ? info.direction : '-'}</td>
                             <td>{formatNumber(info.rmsResidual)}</td>
+                            <td>{line.clicks.size || '-'}</td>
+                            <td>{line.clicks.rmsPixels === null ? '-' : formatNumber(line.clicks.rmsPixels)}</td>
                           </tr>
                         )
                       })}

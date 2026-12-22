@@ -3,7 +3,7 @@
 import React, { useState } from 'react'
 import { observer } from 'mobx-react-lite'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faPencil, faTrash } from '@fortawesome/free-solid-svg-icons'
+import { faGripLines, faPencil, faTrash } from '@fortawesome/free-solid-svg-icons'
 import FloatingWindow from './FloatingWindow'
 import { getProject } from '../store/project-store'
 import LineCreationTool from './tools/LineCreationTool'
@@ -25,6 +25,8 @@ interface LinesManagerProps {
   onUpdateLine?: (line: Line, updates: LineUpdates) => void
   onToggleLineVisibility?: (line: Line) => void
   onSelectLine?: (line: Line) => void
+  /** Opens the edge tool on the line. */
+  onMarkEdge?: (line: Line) => void
   onCreateLine?: (pointA: WorldPoint, pointB: WorldPoint, constraints?: any) => void
 }
 
@@ -38,7 +40,8 @@ export const LinesManager: React.FC<LinesManagerProps> = observer(({
   onDeleteLine,
   onDeleteAllLines,
   onUpdateLine,
-  onSelectLine
+  onSelectLine,
+  onMarkEdge
 }) => {
   const { confirm, dialog } = useConfirm()
   const [editingLine, setEditingLine] = useState<Line | null>(null)
@@ -82,6 +85,13 @@ export const LinesManager: React.FC<LinesManagerProps> = observer(({
     return info.rmsResidual.toFixed(2)
   }
 
+  const formatEdge = ({ clicks }: Line): string =>
+    clicks.size === 0 ? '-' : `${clicks.size} in ${clicks.viewpoints.length}`
+
+  const describeEdge = ({ clicks }: Line): string => clicks.size === 0
+    ? 'No clicks along the edge'
+    : clicks.viewpoints.map(viewpoint => `${viewpoint.getName()}: ${clicks.in(viewpoint).length}`).join('\n')
+
   const formatLength = (line: Line): string => {
     const currentLength = line.length()
     if (currentLength === null) return '-'
@@ -99,7 +109,7 @@ export const LinesManager: React.FC<LinesManagerProps> = observer(({
         title={`Lines (${linesList.length})`}
         isOpen={isOpen && !editingLine}
         onClose={onClose}
-        width={500}
+        width={580}
         maxHeight={400}
         storageKey="lines-popup"
         showOkCancel={false}
@@ -116,6 +126,7 @@ export const LinesManager: React.FC<LinesManagerProps> = observer(({
                   <th>Points</th>
                   <th>Dir</th>
                   <th>Length</th>
+                  <th title="Clicks along the edge, and the images they are in">Edge</th>
                   <th>Residual</th>
                   <th></th>
                 </tr>
@@ -144,6 +155,7 @@ export const LinesManager: React.FC<LinesManagerProps> = observer(({
                       </td>
                       <td className="dir-cell">{getDirectionLabel(line)}</td>
                       <td className="length-cell">{formatLength(line)}</td>
+                      <td title={describeEdge(line)}>{formatEdge(line)}</td>
                       <td className="residual-cell">{formatResidual(line)}</td>
                       <td className="actions-cell">
                         <button
@@ -156,6 +168,18 @@ export const LinesManager: React.FC<LinesManagerProps> = observer(({
                         >
                           <FontAwesomeIcon icon={faPencil} />
                         </button>
+                        {onMarkEdge && (
+                          <button
+                            className="btn-icon"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              onMarkEdge(line)
+                            }}
+                            title="Mark edge"
+                          >
+                            <FontAwesomeIcon icon={faGripLines} />
+                          </button>
+                        )}
                         <button
                           className="btn-icon btn-danger-icon"
                           onClick={(e) => {

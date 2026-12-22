@@ -29,6 +29,16 @@ type ImagePosition = EdgeSegment['from']
 export const MIN_STROKE_LENGTH = 6
 export const DEFAULT_SEARCH_RADIUS = 6
 
+/** A hand's precision, in screen pixels, and the image pixels to keep it within */
+const HAND_PRECISION = 6
+const MIN_SEARCH_RADIUS = 3
+const MAX_SEARCH_RADIUS = 20
+
+/** How far from a drawn stroke to look for the edge, in image pixels. `scale` is screen pixels per image pixel. */
+export function edgeSearchRadius(scale: number): number {
+  return Math.min(MAX_SEARCH_RADIUS, Math.max(MIN_SEARCH_RADIUS, HAND_PRECISION / scale))
+}
+
 const PROFILE_STEP = 0.25
 const MAX_STATIONS = 400
 /** Half-width of the band around the coarse line in which each station looks for its own edge. */

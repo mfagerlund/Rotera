@@ -1,5 +1,6 @@
 import { useCallback, RefObject } from 'react'
-import type { CurveClickHandlers } from '../../../hooks/useCircleTool'
+import { edgeSearchRadius } from '../../../calibration/edge-line-fit'
+import type { CurveClickHandlers } from '../../../hooks/useCurveClicks'
 import { WorldPoint } from '../../../entities/world-point'
 import { Line } from '../../../entities/line'
 import type { EdgeSegment } from '../../../entities/imagePoint'
@@ -45,15 +46,8 @@ export interface UseImageViewerEventsParams {
   onEscapePressed?: () => void
 }
 
-/** How near a click on a curve, in canvas pixels, a press takes hold of it */
-const GRAB_CANVAS = 10
-
 /** Movement, in canvas pixels, that makes a press a stroke. */
 const MIN_STROKE_CANVAS_LENGTH = 6
-/** How far from the stroke to look for the edge: a hand's precision on the canvas, kept within these image pixels. */
-const EDGE_SEARCH_CANVAS = 6
-const MIN_EDGE_SEARCH = 3
-const MAX_EDGE_SEARCH = 20
 
 export interface UseImageViewerEventsReturn {
   handleMouseDown: (event: React.MouseEvent) => void
@@ -179,7 +173,7 @@ export function useImageViewerEvents({
     } else if (event.button === 0) {
       if (curveClickTool) {
         const at = transform.canvasToImageCoords(x, y)
-        if (at) curveClickTool.press(at, GRAB_CANVAS / imageViewerState.scale)
+        if (at) curveClickTool.press(at, imageViewerState.scale)
       } else if (onEdgeStroke) {
         if (!vanishingLineDragState.edgeStrokeStart) {
           vanishingLineDragState.setEdgeStrokeStart(transform.canvasToImageCoords(x, y))
@@ -294,7 +288,7 @@ export function useImageViewerEvents({
     if (Math.hypot(to.u - from.u, to.v - from.v) * scale < MIN_STROKE_CANVAS_LENGTH) return
 
     vanishingLineDragState.setEdgeStrokeStart(null)
-    onEdgeStroke({ from, to }, Math.min(MAX_EDGE_SEARCH, Math.max(MIN_EDGE_SEARCH, EDGE_SEARCH_CANVAS / scale)))
+    onEdgeStroke({ from, to }, edgeSearchRadius(scale))
   }, [vanishingLineDragState, canvasRef, onEdgeStroke, transform, imageViewerState])
 
   const handleMouseUp = useCallback((event: React.MouseEvent) => {
@@ -333,7 +327,7 @@ export function useImageViewerEvents({
     event.preventDefault()
     const rect = canvas.getBoundingClientRect()
     const at = transform.canvasToImageCoords(event.clientX - rect.left, event.clientY - rect.top)
-    if (at) curveClickTool.removeAt(at, GRAB_CANVAS / imageViewerState.scale)
+    if (at) curveClickTool.removeAt(at, imageViewerState.scale)
   }, [canvasRef, clickHandlers, curveClickTool, transform, imageViewerState])
 
   const handleWheel = useCallback((event: React.WheelEvent) => {

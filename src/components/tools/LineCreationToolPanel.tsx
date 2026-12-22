@@ -5,6 +5,7 @@ import { WorldPoint } from '../../entities/world-point'
 import type { WorldUnit } from '../../entities/project'
 import { LineDirection } from '../../entities/line'
 import { getEntityKey } from '../../utils/entityKeys'
+import { DIRECTION_OPTIONS } from './line-directions'
 
 const PRESET_COLORS = [
   { value: '#0696d7', name: 'Blue' },
@@ -17,16 +18,6 @@ const PRESET_COLORS = [
   { value: '#f39c12', name: 'Yellow' },
   { value: '#34495e', name: 'Dark Gray' },
   { value: '#95a5a6', name: 'Light Gray' }
-]
-
-const DIRECTION_OPTIONS = [
-  { value: 'free' as LineDirection, label: 'Free', tooltip: 'No constraint' },
-  { value: 'x' as LineDirection, label: 'X', tooltip: 'Parallel to X axis' },
-  { value: 'y' as LineDirection, label: 'Y', tooltip: 'Parallel to Y axis (vertical)' },
-  { value: 'z' as LineDirection, label: 'Z', tooltip: 'Parallel to Z axis' },
-  { value: 'xy' as LineDirection, label: 'XY', tooltip: 'In XY plane' },
-  { value: 'xz' as LineDirection, label: 'XZ', tooltip: 'In XZ plane (horizontal)' },
-  { value: 'yz' as LineDirection, label: 'YZ', tooltip: 'In YZ plane' }
 ]
 
 // Helper component for point slot selection

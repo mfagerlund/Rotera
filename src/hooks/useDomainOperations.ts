@@ -11,6 +11,7 @@ import { VanishingLine } from '../entities/vanishing-line'
 import { generateWorldPointColor } from '../utils/colorGenerator'
 import { isProbablyCropped } from '../utils/cropDetection'
 import { ImageUtils } from '../utils/imageUtils'
+import type { EdgeEnds } from './useEdgeTool'
 import { storeImage } from '../services/storage/images'
 import { tryTriangulateWorldPoint } from '../optimization/incremental-triangulation'
 
@@ -55,6 +56,8 @@ export interface DomainOperations {
   deleteArucoMarker: (marker: ArucoMarker) => void
   /** Without a center the circle gets a point of its own. */
   createCircle: (center: WorldPoint | null) => Circle
+  /** The line between the two ends, an existing one if there is; an end that is null becomes a hidden point. */
+  createEdge: (ends: EdgeEnds) => Line
   /** The circle at the other end of a cylinder: same size, centered on the other end of the axis line. */
   addOtherEnd: (circle: Circle) => Circle
   /** Deletes the center too when nothing else uses it. */
@@ -63,6 +66,7 @@ export interface DomainOperations {
   // Lines
   createLine: (pointA: WorldPoint, pointB: WorldPoint, options?: LineOptions) => Line
   updateLine: (line: Line, updates: LineUpdates) => void
+  /** Deletes the ends of a line marked by clicks too, when nothing else uses them. */
   deleteLine: (line: Line) => void
 
   // Vanishing Lines
@@ -126,21 +130,43 @@ export function useDomainOperations(
     marker.corners.forEach(corner => deleteWorldPoint(corner))
   }
 
-  const createCenter = (circleName: string): WorldPoint => {
+  /** A point that gets its place from the solve; no image has to show it. */
+  const createHiddenPoint = (name: string): WorldPoint => {
     if (!project) throw new Error('No project')
-    const center = WorldPoint.create(`${circleName} center`, {
+    const point = WorldPoint.create(name, {
       color: generateWorldPointColor(project.worldPoints.size),
       lockedXyz: [null, null, null]
     })
-    project.addWorldPoint(center)
-    return center
+    project.addWorldPoint(point)
+    return point
   }
 
-  const nextCircleName = (): string => {
-    const names = new Set(Array.from(project?.circles ?? [], circle => circle.name))
+  const deleteHiddenPointIfUnused = (point: WorldPoint) => {
+    if (!project?.worldPoints.has(point)) return
+    const isUsed = point.imagePoints.size > 0 || point.connectedLines.size > 0 || point.coincidentWithLines.size > 0 ||
+      point.referencingConstraints.size > 0 || point.lockedXyz.some(coordinate => coordinate !== null) ||
+      Array.from(project.circles).some(circle => circle.center === point) ||
+      Array.from(project.arucoMarkers).some(marker => marker.corners.includes(point))
+    if (!isUsed) deleteWorldPoint(point)
+  }
+
+  const createCenter = (circleName: string): WorldPoint => createHiddenPoint(`${circleName} center`)
+
+  const nextName = (prefix: string, taken: Iterable<{ name: string }>): string => {
+    const names = new Set(Array.from(taken, ({ name }) => name))
     let number = 1
-    while (names.has(`C${number}`)) number++
-    return `C${number}`
+    while (names.has(`${prefix}${number}`)) number++
+    return `${prefix}${number}`
+  }
+
+  const nextCircleName = (): string => nextName('C', project?.circles ?? [])
+
+  const createEdge = ([from, to]: EdgeEnds): Line => {
+    if (!project) throw new Error('No project')
+    const existing = from && to && Array.from(project.lines).find(line => line.getOtherPoint(from) === to)
+    if (existing) return existing
+    const name = nextName('E', project.lines)
+    return createLine(from ?? createHiddenPoint(`${name} from`), to ?? createHiddenPoint(`${name} to`), { name })
   }
 
   const createCircle = (center: WorldPoint | null): Circle => {
@@ -172,10 +198,7 @@ export function useDomainOperations(
     if (!project) return
     const { center } = circle
     project.removeCircle(circle)
-    const isUsed = center.imagePoints.size > 0 || center.connectedLines.size > 0 || center.coincidentWithLines.size > 0 ||
-      center.referencingConstraints.size > 0 || center.lockedXyz.some(coordinate => coordinate !== null) ||
-      Array.from(project.circles).some(other => other.center === center)
-    if (!isUsed) deleteWorldPoint(center)
+    deleteHiddenPointIfUnused(center)
   }
 
   const deleteWorldPoint = (worldPoint: WorldPoint) => {
@@ -262,6 +285,10 @@ export function useDomainOperations(
     Array.from(line.referencingConstraints).forEach(constraint => deleteConstraint(constraint as Constraint))
     line.cleanup()
     project.removeLine(line)
+    if (line.clicks.size > 0) {
+      deleteHiddenPointIfUnused(line.pointA)
+      deleteHiddenPointIfUnused(line.pointB)
+    }
   }
 
   const deleteVanishingLine = (vanishingLine: VanishingLine) => {
@@ -463,6 +490,7 @@ export function useDomainOperations(
     deleteWorldPoint,
     deleteArucoMarker,
     createCircle,
+    createEdge,
     addOtherEnd,
     deleteCircle,
     createLine,
