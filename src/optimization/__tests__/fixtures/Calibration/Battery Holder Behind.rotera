@@ -1,0 +1,817 @@
+{
+  "formatVersion": 5,
+  "name": "Battery Holder Tmp",
+  "worldPoints": [
+    {
+      "id": "Er_0",
+      "name": "WP1",
+      "lockedXyz": [
+        0,
+        0,
+        0
+      ],
+      "inferredXyz": [
+        0,
+        0,
+        0
+      ],
+      "optimizedXyz": [
+        0,
+        0,
+        0
+      ],
+      "color": "#FF6B6B"
+    },
+    {
+      "id": "Er_1",
+      "name": "WP2",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        0,
+        null,
+        0
+      ],
+      "optimizedXyz": [
+        0,
+        0.28687894,
+        0
+      ],
+      "color": "#4ECDC4"
+    },
+    {
+      "id": "Er_2",
+      "name": "WP3",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        0,
+        null,
+        null
+      ],
+      "optimizedXyz": [
+        0,
+        0.29027649,
+        0.14941179
+      ],
+      "color": "#45B7D1"
+    },
+    {
+      "id": "Er_3",
+      "name": "WP4",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "optimizedXyz": [
+        1.0142301,
+        0.28099111,
+        0.14548745
+      ],
+      "color": "#FFA07A"
+    },
+    {
+      "id": "Er_4",
+      "name": "WP5",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        0
+      ],
+      "optimizedXyz": [
+        1.013391,
+        0.28198021,
+        0
+      ],
+      "color": "#98D8C8"
+    },
+    {
+      "id": "Er_5",
+      "name": "WP6",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        0,
+        0
+      ],
+      "optimizedXyz": [
+        1.0211791,
+        0,
+        0
+      ],
+      "color": "#F7DC6F"
+    },
+    {
+      "id": "Er_6",
+      "name": "Marker_1_TL",
+      "lockedXyz": [
+        -6,
+        0,
+        -6
+      ],
+      "inferredXyz": [
+        -6,
+        0,
+        -6
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "Er_7",
+      "name": "Marker_1_TR",
+      "lockedXyz": [
+        -1,
+        0,
+        -6
+      ],
+      "inferredXyz": [
+        -1,
+        0,
+        -6
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "Er_8",
+      "name": "R",
+      "lockedXyz": [
+        -1,
+        0,
+        -1
+      ],
+      "inferredXyz": [
+        -1,
+        0,
+        -1
+      ],
+      "color": "#ff9800"
+    },
+    {
+      "id": "Er_9",
+      "name": "Marker_1_BL",
+      "lockedXyz": [
+        -6,
+        0,
+        -1
+      ],
+      "inferredXyz": [
+        -6,
+        0,
+        -1
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "Er_10",
+      "name": "WP7",
+      "lockedXyz": [
+        0,
+        0,
+        10
+      ],
+      "inferredXyz": [
+        0,
+        0,
+        10
+      ],
+      "optimizedXyz": [
+        0,
+        0,
+        1.5368452
+      ],
+      "color": "#BB8FCE"
+    }
+  ],
+  "viewpoints": [
+    {
+      "id": "369989ca-6e90-46cd-8b8f-f4e40cba3fc6",
+      "name": "BattryHolder (1)",
+      "filename": "BattryHolder (1).jpg",
+      "imageHash": "13c0dfd8e0413fa45cb5525ca64850e076655b96bb59962c7f080abdf06c9012",
+      "imageWidth": 1150,
+      "imageHeight": 1239,
+      "focalLength": 1338.2823,
+      "principalPointX": 575,
+      "principalPointY": 619.5,
+      "skewCoefficient": 0,
+      "aspectRatio": 1,
+      "useSimpleIntrinsics": true,
+      "isPossiblyCropped": true,
+      "radialDistortion": [
+        0,
+        0,
+        0
+      ],
+      "tangentialDistortion": [
+        0,
+        0
+      ],
+      "position": [
+        -0.45953522,
+        1.3207686,
+        -1.7509696
+      ],
+      "rotation": [
+        -0.15394229,
+        0.19076109,
+        -0.38507478,
+        0.88973558
+      ],
+      "calibrationAccuracy": 0,
+      "isProcessed": false,
+      "opacity": 1,
+      "color": "#ffff00",
+      "isPoseLocked": false
+    },
+    {
+      "id": "77662bfd-ad94-49ad-9c3f-1f5be71cf6bd",
+      "name": "BattryHolder (2)",
+      "filename": "BattryHolder (2).jpg",
+      "imageHash": "8451dffc32f4090675b1432c66b08742ad380175902025f7ec6742705f9c77a9",
+      "imageWidth": 1093,
+      "imageHeight": 1326,
+      "focalLength": 1365.7114,
+      "principalPointX": 546.5,
+      "principalPointY": 663,
+      "skewCoefficient": 0,
+      "aspectRatio": 1,
+      "useSimpleIntrinsics": true,
+      "isPossiblyCropped": true,
+      "radialDistortion": [
+        0,
+        0,
+        0
+      ],
+      "tangentialDistortion": [
+        0,
+        0
+      ],
+      "position": [
+        -1.2320613,
+        1.4244213,
+        -0.37584527
+      ],
+      "rotation": [
+        -0.30165748,
+        0.63426321,
+        -0.3096602,
+        0.64095515
+      ],
+      "calibrationAccuracy": 0,
+      "isProcessed": false,
+      "opacity": 1,
+      "color": "#ffff00",
+      "isPoseLocked": false
+    },
+    {
+      "id": "daac18dd-0894-43bf-b8b6-38642e9f50d3",
+      "name": "BattryHolder (3)",
+      "filename": "BattryHolder (3).jpg",
+      "imageHash": "8c2ed10e20fe8902ebfab0e49bd0173a32736628e2343b16b0472c2e63008da2",
+      "imageWidth": 1653,
+      "imageHeight": 845,
+      "focalLength": 1606.4392,
+      "principalPointX": 826.5,
+      "principalPointY": 422.5,
+      "skewCoefficient": 0,
+      "aspectRatio": 1,
+      "useSimpleIntrinsics": true,
+      "isPossiblyCropped": true,
+      "radialDistortion": [
+        0,
+        0,
+        0
+      ],
+      "tangentialDistortion": [
+        0,
+        0
+      ],
+      "position": [
+        -0.82688792,
+        1.4845771,
+        1.1187655
+      ],
+      "rotation": [
+        -0.33903559,
+        0.88451613,
+        -0.14476587,
+        0.28588272
+      ],
+      "calibrationAccuracy": 0,
+      "isProcessed": false,
+      "opacity": 1,
+      "color": "#ffff00",
+      "isPoseLocked": false
+    }
+  ],
+  "lines": [
+    {
+      "id": "Cn_11",
+      "name": "",
+      "pointAId": "Er_4",
+      "pointBId": "Er_3",
+      "color": "#0696d7",
+      "isConstruction": false,
+      "lineStyle": "solid",
+      "thickness": 1,
+      "direction": "z",
+      "tolerance": 0.001,
+      "lastResiduals": [
+        2.4552863,
+        6.0600099
+      ]
+    },
+    {
+      "id": "Cn_12",
+      "name": "",
+      "pointAId": "Er_3",
+      "pointBId": "Er_2",
+      "color": "#0696d7",
+      "isConstruction": false,
+      "lineStyle": "solid",
+      "thickness": 1,
+      "direction": "x",
+      "tolerance": 0.001,
+      "lastResiduals": [
+        0.54401378,
+        12.178755
+      ]
+    },
+    {
+      "id": "Cn_13",
+      "name": "",
+      "pointAId": "Er_2",
+      "pointBId": "Er_1",
+      "color": "#0696d7",
+      "isConstruction": false,
+      "lineStyle": "solid",
+      "thickness": 1,
+      "direction": "z",
+      "tolerance": 0.001,
+      "lastResiduals": [
+        0,
+        -3.4218915
+      ]
+    },
+    {
+      "id": "Cn_14",
+      "name": "",
+      "pointAId": "Er_1",
+      "pointBId": "Er_4",
+      "color": "#0696d7",
+      "isConstruction": false,
+      "lineStyle": "solid",
+      "thickness": 1,
+      "direction": "x",
+      "tolerance": 0.001,
+      "lastResiduals": [
+        -3.1821321,
+        0
+      ]
+    },
+    {
+      "id": "Cn_15",
+      "name": "",
+      "pointAId": "Er_0",
+      "pointBId": "Er_5",
+      "color": "#0696d7",
+      "isConstruction": false,
+      "lineStyle": "solid",
+      "thickness": 1,
+      "direction": "x",
+      "tolerance": 0.001,
+      "lastResiduals": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "Cn_16",
+      "name": "",
+      "pointAId": "Er_5",
+      "pointBId": "Er_4",
+      "color": "#0696d7",
+      "isConstruction": false,
+      "lineStyle": "solid",
+      "thickness": 1,
+      "direction": "y",
+      "tolerance": 0.001,
+      "lastResiduals": [
+        -0.38527572,
+        0
+      ]
+    },
+    {
+      "id": "Cn_17",
+      "name": "",
+      "pointAId": "Er_1",
+      "pointBId": "Er_0",
+      "color": "#0696d7",
+      "isConstruction": false,
+      "lineStyle": "solid",
+      "thickness": 1,
+      "direction": "y",
+      "tolerance": 0.001,
+      "lastResiduals": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "Cn_18",
+      "name": "",
+      "pointAId": "Er_0",
+      "pointBId": "Er_10",
+      "color": "#0696d7",
+      "isConstruction": false,
+      "lineStyle": "solid",
+      "thickness": 1,
+      "direction": "z",
+      "tolerance": 0.001,
+      "lastResiduals": [
+        0,
+        0
+      ]
+    }
+  ],
+  "imagePoints": [
+    {
+      "id": "Hs_19",
+      "worldPointId": "Er_0",
+      "viewpointId": "369989ca-6e90-46cd-8b8f-f4e40cba3fc6",
+      "u": 571.91993,
+      "v": 456.69351,
+      "confidence": 1,
+      "lastResiduals": [
+        -111.26107,
+        -64.239407
+      ]
+    },
+    {
+      "id": "Hs_20",
+      "worldPointId": "Er_0",
+      "viewpointId": "77662bfd-ad94-49ad-9c3f-1f5be71cf6bd",
+      "u": 813.92575,
+      "v": 609.09651,
+      "confidence": 1,
+      "lastResiduals": [
+        -8.7038945,
+        -32.870014
+      ]
+    },
+    {
+      "id": "Hs_21",
+      "worldPointId": "Er_0",
+      "viewpointId": "daac18dd-0894-43bf-b8b6-38642e9f50d3",
+      "u": 886.69433,
+      "v": 526.94008,
+      "confidence": 1,
+      "lastResiduals": [
+        22.31727,
+        -19.885782
+      ]
+    },
+    {
+      "id": "Hs_22",
+      "worldPointId": "Er_1",
+      "viewpointId": "daac18dd-0894-43bf-b8b6-38642e9f50d3",
+      "u": 876.0892,
+      "v": 355.4125,
+      "confidence": 1,
+      "lastResiduals": [
+        28.767812,
+        -10.41656
+      ]
+    },
+    {
+      "id": "Hs_23",
+      "worldPointId": "Er_2",
+      "viewpointId": "daac18dd-0894-43bf-b8b6-38642e9f50d3",
+      "u": 963.45009,
+      "v": 420.24041,
+      "confidence": 1,
+      "lastResiduals": [
+        43.480524,
+        -16.934245
+      ]
+    },
+    {
+      "id": "Hs_24",
+      "worldPointId": "Er_3",
+      "viewpointId": "daac18dd-0894-43bf-b8b6-38642e9f50d3",
+      "u": 1533.4825,
+      "v": 85.800522,
+      "confidence": 1,
+      "lastResiduals": [
+        -40.956581,
+        6.7152226
+      ]
+    },
+    {
+      "id": "Hs_25",
+      "worldPointId": "Er_4",
+      "viewpointId": "daac18dd-0894-43bf-b8b6-38642e9f50d3",
+      "u": 1443.7077,
+      "v": 44.587557,
+      "confidence": 1,
+      "lastResiduals": [
+        -38.570077,
+        29.264997
+      ]
+    },
+    {
+      "id": "Hs_26",
+      "worldPointId": "Er_2",
+      "viewpointId": "369989ca-6e90-46cd-8b8f-f4e40cba3fc6",
+      "u": 655.91648,
+      "v": 256.95549,
+      "confidence": 1,
+      "lastResiduals": [
+        -121.03981,
+        -62.625934
+      ]
+    },
+    {
+      "id": "Hs_27",
+      "worldPointId": "Er_1",
+      "viewpointId": "369989ca-6e90-46cd-8b8f-f4e40cba3fc6",
+      "u": 613.14788,
+      "v": 301.95924,
+      "confidence": 1,
+      "lastResiduals": [
+        -128.26034,
+        -67.707403
+      ]
+    },
+    {
+      "id": "Hs_28",
+      "worldPointId": "Er_3",
+      "viewpointId": "369989ca-6e90-46cd-8b8f-f4e40cba3fc6",
+      "u": 107.01691,
+      "v": 60.17693,
+      "confidence": 1,
+      "lastResiduals": [
+        -154.37867,
+        -126.68342
+      ]
+    },
+    {
+      "id": "Hs_29",
+      "worldPointId": "Er_4",
+      "viewpointId": "369989ca-6e90-46cd-8b8f-f4e40cba3fc6",
+      "u": 55.006852,
+      "v": 89.96451,
+      "confidence": 1,
+      "lastResiduals": [
+        -183.09248,
+        -137.29061
+      ]
+    },
+    {
+      "id": "Hs_30",
+      "worldPointId": "Er_5",
+      "viewpointId": "369989ca-6e90-46cd-8b8f-f4e40cba3fc6",
+      "u": 62.013166,
+      "v": 240.87965,
+      "confidence": 1,
+      "lastResiduals": [
+        -112.84739,
+        -94.104222
+      ]
+    },
+    {
+      "id": "Hs_31",
+      "worldPointId": "Er_1",
+      "viewpointId": "77662bfd-ad94-49ad-9c3f-1f5be71cf6bd",
+      "u": 848.11037,
+      "v": 454.12912,
+      "confidence": 1,
+      "lastResiduals": [
+        -13.343322,
+        -47.637828
+      ]
+    },
+    {
+      "id": "Hs_32",
+      "worldPointId": "Er_2",
+      "viewpointId": "77662bfd-ad94-49ad-9c3f-1f5be71cf6bd",
+      "u": 968.68319,
+      "v": 452.75777,
+      "confidence": 1,
+      "lastResiduals": [
+        -0.53058523,
+        -43.506766
+      ]
+    },
+    {
+      "id": "Hs_33",
+      "worldPointId": "Er_3",
+      "viewpointId": "77662bfd-ad94-49ad-9c3f-1f5be71cf6bd",
+      "u": 842.31661,
+      "v": 43.950809,
+      "confidence": 1,
+      "lastResiduals": [
+        10.004056,
+        38.789681
+      ]
+    },
+    {
+      "id": "Hs_34",
+      "worldPointId": "Er_4",
+      "viewpointId": "77662bfd-ad94-49ad-9c3f-1f5be71cf6bd",
+      "u": 755.27887,
+      "v": 42.643608,
+      "confidence": 1,
+      "lastResiduals": [
+        8.353878,
+        45.269379
+      ]
+    },
+    {
+      "id": "Hs_35",
+      "worldPointId": "Er_5",
+      "viewpointId": "77662bfd-ad94-49ad-9c3f-1f5be71cf6bd",
+      "u": 736.86796,
+      "v": 196.07818,
+      "confidence": 1,
+      "lastResiduals": [
+        5.0403807,
+        37.068137
+      ]
+    },
+    {
+      "id": "Hs_36",
+      "worldPointId": "Er_6",
+      "viewpointId": "369989ca-6e90-46cd-8b8f-f4e40cba3fc6",
+      "u": 968.83353,
+      "v": 1195.1276,
+      "confidence": 1,
+      "lastResiduals": [
+        86.492921,
+        86.492921
+      ]
+    },
+    {
+      "id": "Hs_37",
+      "worldPointId": "Er_7",
+      "viewpointId": "369989ca-6e90-46cd-8b8f-f4e40cba3fc6",
+      "u": 383.71893,
+      "v": 857.39205,
+      "confidence": 1,
+      "lastResiduals": [
+        0.0027580086,
+        0.0027580086
+      ]
+    },
+    {
+      "id": "Hs_38",
+      "worldPointId": "Er_8",
+      "viewpointId": "369989ca-6e90-46cd-8b8f-f4e40cba3fc6",
+      "u": 615.19618,
+      "v": 539.19077,
+      "confidence": 1,
+      "lastResiduals": [
+        -69.249489,
+        30.680055
+      ]
+    },
+    {
+      "id": "Hs_39",
+      "worldPointId": "Er_9",
+      "viewpointId": "369989ca-6e90-46cd-8b8f-f4e40cba3fc6",
+      "u": 1103.2275,
+      "v": 756.93128,
+      "confidence": 1,
+      "lastResiduals": [
+        390.95972,
+        275.87225
+      ]
+    },
+    {
+      "id": "Hs_40",
+      "worldPointId": "Er_10",
+      "viewpointId": "369989ca-6e90-46cd-8b8f-f4e40cba3fc6",
+      "u": 835.18766,
+      "v": 132.82419,
+      "confidence": 1,
+      "lastResiduals": [
+        -76.779122,
+        -31.31746
+      ]
+    }
+  ],
+  "constraints": [
+    {
+      "id": "en_41",
+      "type": "coplanar_points",
+      "name": "Loop_coplanar",
+      "pointIds": [
+        "Er_4",
+        "Er_3",
+        "Er_2",
+        "Er_1"
+      ],
+      "tolerance": 0.001,
+      "lastResiduals": [
+        -0.041149617
+      ]
+    },
+    {
+      "id": "en_42",
+      "type": "coplanar_points",
+      "name": "Loop_coplanar",
+      "pointIds": [
+        "Er_0",
+        "Er_5",
+        "Er_4",
+        "Er_1"
+      ],
+      "tolerance": 0.001,
+      "lastResiduals": [
+        0
+      ]
+    }
+  ],
+  "arucoMarkers": [
+    {
+      "id": "oc_43",
+      "name": "Marker_1",
+      "markerId": 1,
+      "size": 5,
+      "cornerIds": [
+        "Er_6",
+        "Er_7",
+        "Er_8",
+        "Er_9"
+      ]
+    }
+  ],
+  "circles": [],
+  "showPointNames": true,
+  "autoSave": true,
+  "theme": "dark",
+  "worldUnit": "cm",
+  "precisionDigits": 3,
+  "showConstraintGlyphs": true,
+  "showMeasurements": true,
+  "autoOptimize": false,
+  "gridVisible": true,
+  "snapToGrid": false,
+  "defaultWorkspace": "world",
+  "showConstructionGeometry": true,
+  "enableSmartSnapping": true,
+  "constraintPreview": true,
+  "visualFeedbackLevel": "standard",
+  "viewSettings": {
+    "visibility": {
+      "worldPoints": true,
+      "lines": true,
+      "planes": true,
+      "vanishingLines": true,
+      "vanishingPoints": true,
+      "perspectiveGrid": false,
+      "reprojectionErrors": false,
+      "cameraVanishingGeometry": true
+    },
+    "locking": {
+      "worldPoints": false,
+      "lines": false,
+      "planes": false,
+      "vanishingLines": false
+    },
+    "isExpanded": false
+  },
+  "leftSidebarWidth": 489,
+  "imageHeights": {
+    "e37e3ddf-19d2-4e3d-a81e-ac2215338391": 319,
+    "6bc9dd4d-0e69-4812-8b5e-3658df4296ca": 400,
+    "41c79560-9e3d-46a8-87d7-21249293b441": 333,
+    "d1604fe5-d3a3-4e0f-a6d0-9a3d000fbbc9": 325,
+    "ee93804e-1393-493e-8874-d8f84d41d8ca": 166,
+    "daac18dd-0894-43bf-b8b6-38642e9f50d3": 243,
+    "77662bfd-ad94-49ad-9c3f-1f5be71cf6bd": 322,
+    "369989ca-6e90-46cd-8b8f-f4e40cba3fc6": 352
+  },
+  "lockCameraPoses": false
+}

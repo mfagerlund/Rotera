@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Fixed
+- Moving a click a few pixels could make Optimize fail with "Solver invariant violated: ... is observed by camera ...
+  but solved at depth ...". Locked points clicked in one image only now take part in the first solver stage, where they
+  hold the scale; without them the scene could shrink until they lay behind their camera. A solution with a point
+  behind a camera that sees it is also no longer chosen while another attempt gives a possible one.
 - The 20 cm calibration sheet no longer runs 5 mm off the right edge of the A4 page, which cut the square.
 - Optimizing a project that was already solved could fail with "Solver invariant violated" and leave a collapsed
   scene, for example after declaring a line between two locked points as Z-aligned. Each solve started from the

@@ -11,6 +11,8 @@ import { quaternionToMatrix } from '../math-utils-common';
 import { worldToCamera } from '../../utils/projection';
 import type { OptimizeProjectResult } from './types';
 
+type SolvedCameras = Pick<OptimizeProjectResult, 'outliers' | 'camerasExcluded'>;
+
 const LOCK_TOLERANCE = 1e-6;
 const DET_TOLERANCE = 1e-6;
 const AXES = ['X', 'Y', 'Z'];
@@ -44,17 +46,27 @@ function assertProperRotation(viewpoint: Viewpoint): void {
   }
 }
 
-function assertPointsInFront(viewpoint: Viewpoint, outliers: Set<ImagePoint>): void {
-  for (const imagePoint of viewpoint.imagePoints) {
-    const point = imagePoint.worldPoint as WorldPoint;
-    if (!point.optimizedXyz || outliers.has(imagePoint as ImagePoint)) continue;
-    const depth = worldToCamera(point.optimizedXyz, viewpoint)[2];
-    if (!(depth > 0)) {
-      throw new Error(
-        `Solver invariant violated: ${point.name} is observed by camera ${viewpoint.name} but solved at depth ${depth}`
-      );
+function solvedViewpoints(project: Project, result: SolvedCameras): Viewpoint[] {
+  const excluded = new Set(result.camerasExcluded ?? []);
+  return (Array.from(project.viewpoints) as Viewpoint[]).filter(vp => vp.enabledInSolve && !excluded.has(vp.name));
+}
+
+/** The first click, outliers aside, whose point lies at or behind the solved camera it was clicked in. */
+export function findClickBehindCamera(
+  project: Project,
+  result: SolvedCameras
+): { imagePoint: ImagePoint; depth: number } | undefined {
+  const outliers = new Set<ImagePoint>((result.outliers ?? []).map(o => o.imagePoint));
+  for (const viewpoint of solvedViewpoints(project, result)) {
+    for (const click of viewpoint.imagePoints) {
+      const imagePoint = click as ImagePoint;
+      const point = imagePoint.worldPoint as WorldPoint;
+      if (!point.optimizedXyz || outliers.has(imagePoint)) continue;
+      const depth = worldToCamera(point.optimizedXyz, viewpoint)[2];
+      if (!(depth > 0)) return { imagePoint, depth };
     }
   }
+  return undefined;
 }
 
 /**
@@ -66,12 +78,13 @@ export function assertSolutionInvariants(project: Project, result: OptimizeProje
     assertLocksHold(point as WorldPoint);
   }
 
-  const excluded = new Set(result.camerasExcluded ?? []);
-  const outliers = new Set<ImagePoint>((result.outliers ?? []).map(o => o.imagePoint));
-  for (const vp of project.viewpoints) {
-    const viewpoint = vp as Viewpoint;
-    if (!viewpoint.enabledInSolve || excluded.has(viewpoint.name)) continue;
-    assertProperRotation(viewpoint);
-    assertPointsInFront(viewpoint, outliers);
+  solvedViewpoints(project, result).forEach(assertProperRotation);
+
+  const behind = findClickBehindCamera(project, result);
+  if (behind) {
+    const { imagePoint, depth } = behind;
+    throw new Error(
+      `Solver invariant violated: ${imagePoint.worldPoint.getName()} is observed by camera ${imagePoint.viewpoint.getName()} but solved at depth ${depth}`
+    );
   }
 }

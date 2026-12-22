@@ -40,7 +40,7 @@ import type { OptimizeProjectOptions, OptimizeProjectResult } from './types';
 import { getSolveQuality } from './types';
 import { applyCameraPerturbation, setAttemptSeed } from './multi-attempt';
 import { testAllCandidates } from './candidate-testing';
-import { assertSolutionInvariants } from './invariants';
+import { assertSolutionInvariants, findClickBehindCamera } from './invariants';
 import {
   applyScaleAndTranslateForTest,
   runFreeSolve,
@@ -415,8 +415,10 @@ export async function optimizeProject(
       damping,
       verbose
     );
-    // Snapshot state after Stage1 in case full solve diverges
-    stage1Snapshot = snapshotSolverState(worldPointArray, viewpointArray, project.circles, stage1Residual);
+    // Snapshot state after Stage1 in case full solve diverges; one with points behind a camera is no solution
+    if (!findClickBehindCamera(project, {})) {
+      stage1Snapshot = snapshotSolverState(worldPointArray, viewpointArray, project.circles, stage1Residual);
+    }
   }
 
   // PHASE 5: Full Optimization (LM Solver)

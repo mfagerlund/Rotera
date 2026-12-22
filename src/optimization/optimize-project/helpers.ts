@@ -413,7 +413,15 @@ export function runStage1Optimization(
   damping: number,
   verbose: boolean
 ): number {
-  // Stage1: optimize multi-camera points only (single-camera points handled in stage2)
+  // Stage1: optimize multi-camera points (single-camera points handled in stage2). A single-camera
+  // point whose place is known takes part too: without it nothing may hold the scale, the scene
+  // shrinks, and the point ends up behind its camera.
+  const stage1Points = new Set(multiCameraPoints);
+  for (const wp of singleCameraPoints) {
+    if (!wp.isFullyConstrained()) continue;
+    wp.optimizedXyz = wp.getEffectiveXyz() as [number, number, number];
+    stage1Points.add(wp);
+  }
   const stage1System = new ConstraintSystem({
     tolerance,
     maxIterations,
@@ -424,12 +432,12 @@ export function runStage1Optimization(
   });
 
   const { lines: stage1Lines, imagePoints: stage1ImagePoints } =
-    addPointsAndCameras(stage1System, project, multiCameraPoints, initializedViewpointSet);
+    addPointsAndCameras(stage1System, project, stage1Points, initializedViewpointSet);
   project.circles.forEach(circle => stage1System.addCircle(circle));
 
   if (verbose) {
     log(`[Stage1] WP positions BEFORE:`);
-    for (const wp of multiCameraPoints) {
+    for (const wp of stage1Points) {
       const pos = wp.optimizedXyz;
       if (pos) {
         const dist = Math.sqrt(pos[0]**2 + pos[1]**2 + pos[2]**2);
@@ -439,11 +447,11 @@ export function runStage1Optimization(
   }
 
   const stage1Result = stage1System.solve();
-  logProgress('Stage1', stage1Result.residual, `WP:${multiCameraPoints.size} L:${stage1Lines} IP:${stage1ImagePoints} conv=${stage1Result.converged} iter=${stage1Result.iterations}`);
+  logProgress('Stage1', stage1Result.residual, `WP:${stage1Points.size} L:${stage1Lines} IP:${stage1ImagePoints} conv=${stage1Result.converged} iter=${stage1Result.iterations}`);
 
   if (verbose) {
     log(`[Stage1] WP positions AFTER:`);
-    for (const wp of multiCameraPoints) {
+    for (const wp of stage1Points) {
       const pos = wp.optimizedXyz;
       if (pos) {
         const dist = Math.sqrt(pos[0]**2 + pos[1]**2 + pos[2]**2);
@@ -455,9 +463,9 @@ export function runStage1Optimization(
   }
 
   if (singleCameraPoints.size > 0) {
-    // A point whose place is known goes there; its lines and rays could only move it off its lock.
+    // A point whose place is known stays there; its lines and rays could only move it off its lock.
     for (const wp of singleCameraPoints) {
-      wp.optimizedXyz = wp.isFullyConstrained() ? (wp.getEffectiveXyz() as [number, number, number]) : undefined;
+      if (!stage1Points.has(wp)) wp.optimizedXyz = undefined;
     }
 
     const initResult = initializeSingleCameraPoints(

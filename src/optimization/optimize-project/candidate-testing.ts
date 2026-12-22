@@ -15,7 +15,8 @@ import { generateAllInferenceBranches, InferenceBranch } from '../inference-bran
 import { canInitializeWithVanishingPoints } from '../vanishing-points';
 import { QUALITY_THRESHOLDS } from '../quality-thresholds';
 import { log, logDebug, setCandidateProgress } from '../optimization-logger';
-import { OPTIMIZE_PROJECT_DEFAULTS, type OptimizeProjectOptions } from './types';
+import { OPTIMIZE_PROJECT_DEFAULTS, type OptimizeProjectOptions, type OptimizeProjectResult } from './types';
+import { findClickBehindCamera } from './invariants';
 import { getViableStrategies, STRATEGIES, type InitStrategyId } from '../camera-initialization/init-strategy';
 
 /**
@@ -40,7 +41,13 @@ export interface OptimizationCandidate {
 export interface ProbeResult {
   candidate: OptimizationCandidate;
   residual: number;
-  converged: boolean;
+  /** A point lies behind a camera it was clicked in, so the solution is impossible whatever its residual. */
+  isBehindCamera: boolean;
+}
+
+/** Possible solutions first, then by residual. */
+function byPossibleThenResidual(a: ProbeResult, b: ProbeResult): number {
+  return Number(a.isBehindCamera) - Number(b.isBehindCamera) || a.residual - b.residual;
 }
 
 /**
@@ -375,13 +382,16 @@ function buildProbeOptions(
  * @param project The project to optimize
  * @param options Optimization options
  * @param optimizeProject The optimization function to use for testing
+ * A candidate that leaves a point behind a camera that sees it is only used when no other is possible,
+ * and when the winner's full solve ends that way, the next best candidate is solved instead.
+ *
  * @returns The best result, or null if candidate testing is disabled
  */
 export async function testAllCandidates(
   project: Project,
   options: OptimizeProjectOptions,
-  optimizeProject: (project: Project, options: OptimizeProjectOptions) => Promise<any>
-): Promise<any | null> {
+  optimizeProject: (project: Project, options: OptimizeProjectOptions) => Promise<OptimizeProjectResult>
+): Promise<OptimizeProjectResult | null> {
   // Generate all candidates
   const candidates = generateAllCandidates(project, options);
 
@@ -417,7 +427,7 @@ export async function testAllCandidates(
     const TIER1_ITERATIONS = 50;
     log(`[Candidates] Two-tier probing: ${candidates.length} candidates, tier1=${TIER1_ITERATIONS} iter`);
 
-    const tier1Results: { candidate: OptimizationCandidate; residual: number }[] = [];
+    const tier1Results: ProbeResult[] = [];
     let goodEnough = false;
 
     for (let i = 0; i < candidates.length; i++) {
@@ -428,10 +438,11 @@ export async function testAllCandidates(
       try {
         const probeResult = await optimizeProject(project, buildProbeOptions(candidate, options, TIER1_ITERATIONS));
         const residual = probeResult.residual ?? Infinity;
-        tier1Results.push({ candidate, residual });
-        goodEnough ||= isGoodEnough(residual, probeResult.rmsReprojectionError ?? Infinity);
+        const isBehindCamera = findClickBehindCamera(project, probeResult) !== undefined;
+        tier1Results.push({ candidate, residual, isBehindCamera });
+        goodEnough ||= !isBehindCamera && isGoodEnough(residual, probeResult.rmsReprojectionError ?? Infinity);
       } catch {
-        tier1Results.push({ candidate, residual: Infinity });
+        tier1Results.push({ candidate, residual: Infinity, isBehindCamera: false });
       }
 
       if (goodEnough && endsStartGroup(candidates, i)) {
@@ -440,8 +451,8 @@ export async function testAllCandidates(
       }
     }
 
-    // Sort by residual and keep top 8
-    tier1Results.sort((a, b) => a.residual - b.residual);
+    // Keep the best 8
+    tier1Results.sort(byPossibleThenResidual);
     const top = tier1Results.slice(0, 8);
     candidatesToTest = top.map(t => t.candidate);
     log(`[Candidates] Tier 1 done. Top 8 residuals: [${top.map(t => t.residual.toFixed(1)).join(', ')}]`);
@@ -452,7 +463,7 @@ export async function testAllCandidates(
 
   let bestResidual = Infinity;
   let bestRms = Infinity;
-  let bestCandidate: OptimizationCandidate | null = null;
+  const probes: ProbeResult[] = [];
   const probedStrategies = new Map<InitStrategyId | undefined, number>();
   const groupResiduals: number[] = [];
   let groupResidual = Infinity;
@@ -472,15 +483,17 @@ export async function testAllCandidates(
       const probeResult = await optimizeProject(project, buildProbeOptions(candidate, options, PROBE_ITERATIONS));
 
       const residual = probeResult.residual ?? Infinity;
-      logDebug(`[Candidate] #${i + 1}/${candidatesToTest.length}: ${candidate.description} -> residual=${residual.toFixed(1)}`);
+      const isBehindCamera = findClickBehindCamera(project, probeResult) !== undefined;
+      logDebug(`[Candidate] #${i + 1}/${candidatesToTest.length}: ${candidate.description} -> residual=${residual.toFixed(1)}${isBehindCamera ? ' (point behind camera)' : ''}`);
 
-      groupResidual = Math.min(groupResidual, residual);
-      if (residual < bestResidual) {
-        bestResidual = residual;
-        bestRms = probeResult.rmsReprojectionError ?? Infinity;
-        bestCandidate = candidate;
+      if (residual < Infinity) probes.push({ candidate, residual, isBehindCamera });
+      if (!isBehindCamera) {
+        groupResidual = Math.min(groupResidual, residual);
+        if (residual < bestResidual) {
+          bestResidual = residual;
+          bestRms = probeResult.rmsReprojectionError ?? Infinity;
+        }
       }
-
     } catch {
       logDebug(`[Candidate] #${i + 1}/${candidatesToTest.length}: ${candidate.description} -> FAILED (exception)`);
     }
@@ -490,8 +503,8 @@ export async function testAllCandidates(
       groupResiduals.push(groupResidual);
       groupResidual = Infinity;
     }
-    if (groupDone && bestCandidate && isGoodEnough(bestResidual, bestRms)) {
-      log(`[Candidate] Early winner: ${bestCandidate.description} - skipping remaining start groups`);
+    if (groupDone && isGoodEnough(bestResidual, bestRms)) {
+      log(`[Candidate] Good enough after ${i + 1} of ${candidatesToTest.length} - skipping remaining start groups`);
       break;
     }
   }
@@ -499,27 +512,31 @@ export async function testAllCandidates(
   // Clear candidate progress
   setCandidateProgress(0, 0);
 
-  // Re-run full optimization with best candidate's parameters
-  if (bestCandidate) {
-    log(`[Candidate] Winner: ${bestCandidate.description} (probe residual=${bestResidual.toFixed(1)})`);
+  // Full optimization of the best candidate, or of the next best while a point ends up behind a camera
+  probes.sort(byPossibleThenResidual);
+  let fullResult: OptimizeProjectResult | null = null;
+  for (const { candidate, residual } of probes) {
+    log(`[Candidate] Winner: ${candidate.description} (probe residual=${residual.toFixed(1)})`);
     log(`[Candidate] Running full optimization with user's maxIterations...`);
 
     restoreProjectState(project, originalState);
 
-    const fullResult = await optimizeProject(project, {
+    fullResult = await optimizeProject(project, {
       ...options,
       _skipCandidateTesting: true,
       _skipBranching: true,
-      _branch: bestCandidate.branch ?? undefined,
-      _seed: bestCandidate.seed,
-      _alignmentSign: bestCandidate.alignmentSign,
-      _perturbCameras: bestCandidate.perturbCameras,
-      _initStrategy: bestCandidate.initStrategy,
+      _branch: candidate.branch ?? undefined,
+      _seed: candidate.seed,
+      _alignmentSign: candidate.alignmentSign,
+      _perturbCameras: candidate.perturbCameras,
+      _initStrategy: candidate.initStrategy,
       _attempt: 1,
     });
 
-    return fullResult;
+    const behind = findClickBehindCamera(project, fullResult);
+    if (!behind) break;
+    log(`[Candidate] Rejected: ${behind.imagePoint.worldPoint.getName()} is behind ${behind.imagePoint.viewpoint.getName()}`);
   }
 
-  return null;
+  return fullResult;
 }

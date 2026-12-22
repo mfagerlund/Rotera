@@ -277,6 +277,14 @@ describe('Regression - Calibration', () => {
     expect(spread).toBeLessThan(1)
   })
 
+  // Only one image sees the locked marker corners. Left out of the first solver stage, nothing held the scale: the
+  // scene shrank and the corners ended up behind the camera. A 3 px difference in one click decided whether the
+  // rest of the solve recovered; with these clicks it threw a solver invariant.
+  it.concurrent('Battery Holder Behind.rotera', async () => {
+    const result = await runTest('Battery Holder Behind.rotera', 1.5)
+    expect(result.rmsReprojectionError!).toBeLessThan(1.5)
+  })
+
   // Every Optimize must start from the same place. The first solve moves the principal points; the second one
   // used to start from them and solved WP7, locked at [0, 0, 10] and joined to the origin by a Z line, to z = 1.99.
   it('Battery Holder Z Line.rotera - solving again gives the same result', async () => {
