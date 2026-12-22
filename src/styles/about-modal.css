@@ -153,31 +153,14 @@
   background: rgba(0, 0, 0, 0.1);
 }
 
-/* Image placeholders */
-.about-modal__image-placeholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background: var(--bg-primary);
-  border: 2px dashed var(--border);
+/* Images */
+.about-modal__content img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 40px 20px;
-  margin: 16px 0;
-  text-align: center;
-}
-
-.about-modal__image-placeholder span {
-  color: var(--text-muted);
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.about-modal__image-placeholder small {
-  color: var(--text-disabled);
-  font-size: 12px;
-  margin-top: 4px;
-  font-family: monospace;
 }
 
 /* Blockquotes */

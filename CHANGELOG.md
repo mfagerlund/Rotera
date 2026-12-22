@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Added
+- The About window shows real screenshots in place of the grey placeholders. `npm run docs:screenshots` makes
+  them from the bundled examples (`scripts/docs-screenshots.ts`) and saves them in `public/docs/screenshots/`.
 - A warning when an added image looks cropped: its size does not match the full frame in the EXIF data, or its
   shape is not one a camera produces. The image gets a crop icon on its thumbnail, and a solve below Excellent
   names the cropped images as a possible reason. Unticking "Image may be cropped" in Edit image
@@ -77,6 +79,8 @@
   coplanar, collinear, fixed-point); several were wrong.
 
 ### Fixed
+- The About window named keys that do nothing: Space to pan and S to optimize. It now lists Ctrl + drag and the
+  tool keys.
 - The +X, +Y and +Z arrows in the image view point along the positive axis also when its vanishing point lies
   behind the camera. They used to point the opposite way there.
 - Deleting a line, point, image or constraint removes every reference to it. A line deleted with a

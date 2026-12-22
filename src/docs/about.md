@@ -2,7 +2,7 @@
 
 Rotera helps you **extract 3D information from photographs**. Point at features in your photos, tell it what you know about them (distances, alignments, coordinates), and Rotera figures out where your cameras were and where things are in 3D space.
 
-![Overview of Rotera interface](screenshots/overview.png)
+![Overview of Rotera interface](docs/screenshots/overview.webp)
 
 ## What Can You Do With It?
 
@@ -26,7 +26,7 @@ Rotera helps you **extract 3D information from photographs**. Point at features 
 | Known measurements | Limited | **Distances, angles, coordinates, planes** |
 | Export | Camera to Blender | **Camera + geometry to Blender** |
 
-![Comparison: single vs multi-camera](screenshots/fspy-comparison.png)
+![Comparison: single vs multi-camera](docs/screenshots/fspy-comparison.webp)
 
 ---
 
@@ -36,7 +36,7 @@ Rotera helps you **extract 3D information from photographs**. Point at features 
 
 A **World Point** is a 3D point in your scene. It represents a real location—a corner, an edge, a feature you can identify.
 
-![World point marked on a corner](screenshots/world-point.png)
+![World point marked on a corner](docs/screenshots/world-point.webp)
 
 World Points can be:
 - **Free** — Position computed by the solver
@@ -53,7 +53,7 @@ A **Viewpoint** is a camera—a photo you've loaded. Each viewpoint has:
 
 You don't set these directly. Instead, you mark points in the image and add constraints, and Rotera computes the camera parameters.
 
-![Camera viewpoint with background image](screenshots/viewpoint.png)
+![Camera viewpoint with background image](docs/screenshots/viewpoint.webp)
 
 ### Image Points
 
@@ -61,7 +61,7 @@ An **Image Point** connects a World Point to a specific pixel location in a phot
 
 The same World Point can have Image Points in multiple photos—that's how Rotera links cameras together.
 
-![Image point connecting world point to pixel](screenshots/image-point.png)
+![Image point connecting world point to pixel](docs/screenshots/image-point.webp)
 
 ### Lines
 
@@ -70,7 +70,7 @@ A **Line** connects two World Points. Lines are useful for:
 - **Distance constraints** — Set the length of a line
 - **Visual reference** — See edges and structures in your reconstruction
 
-![Lines connecting world points](screenshots/lines.png)
+![Lines connecting world points](docs/screenshots/lines.webp)
 
 ---
 
@@ -82,7 +82,7 @@ Rotera has two main views that you'll switch between as you work.
 
 This is where you mark points on your photos. Each viewpoint shows its image, and you click to place Image Points that correspond to World Points.
 
-- Pan with **Space + drag** or middle mouse
+- Pan with **Ctrl + drag** or **middle mouse drag**
 - Zoom with **scroll wheel**
 - Click to place or select points
 
@@ -91,7 +91,7 @@ This is where you mark points on your photos. Each viewpoint shows its image, an
 See your reconstruction in 3D. Camera positions, world points, and lines are all visualized here. Use this to verify your solve looks correct.
 
 - Rotate with **left mouse drag**
-- Pan with **middle mouse drag** or **Space + drag**
+- Pan with **middle mouse drag** or **Ctrl + drag**
 - Zoom with **scroll wheel**
 
 ### Viewpoint List
@@ -103,7 +103,7 @@ The left panel shows all your loaded images (viewpoints). You can:
 - **Resize individual viewpoint thumbnails** for a better overview
 - **Drag to reorder** viewpoints
 
-![Interface overview](screenshots/interface-views.png)
+![Interface overview](docs/screenshots/interface-views.webp)
 
 ---
 
@@ -120,7 +120,7 @@ Lock any combination of X, Y, Z coordinates on a World Point.
 - Lock X=0, Y=0, Z=0 for your origin point
 - Lock Z=2.4 for ceiling points (if ceiling is 2.4m high)
 
-![Coordinate locking panel](screenshots/constraint-coordinate.png)
+![Coordinate locking panel](docs/screenshots/constraint-coordinate.webp)
 
 ### Distance Constraints
 
@@ -130,7 +130,7 @@ Set the exact distance between two World Points.
 - "These two corners are 5 meters apart"
 - "This doorway is 0.9m wide"
 
-![Distance constraint between points](screenshots/constraint-distance.png)
+![Distance constraint between points](docs/screenshots/constraint-distance.webp)
 
 ### Axis Alignment
 
@@ -150,7 +150,7 @@ Constrain a Line to be parallel to a world axis.
 - Floor edges → XZ plane
 - Wall edges → X or Z axis
 
-![Axis alignment options](screenshots/constraint-axis.png)
+![Axis alignment options](docs/screenshots/constraint-axis.webp)
 
 ### Coplanar Points
 
@@ -161,7 +161,7 @@ Force multiple points to lie on the same plane.
 - Window frame corners share a plane
 - Tabletop points are coplanar
 
-![Coplanar constraint on floor points](screenshots/constraint-coplanar.png)
+![Coplanar constraint on floor points](docs/screenshots/constraint-coplanar.webp)
 
 ### Other Constraints
 
@@ -208,7 +208,7 @@ Export your project as a `.rotera` file and import it into Blender using the add
 - 3D geometry from your World Points and Lines
 - Ready for camera projection and 3D modeling
 
-![Blender with imported Rotera project](screenshots/blender-export.png)
+![Blender with imported Rotera project](docs/screenshots/blender-export.webp)
 
 ---
 
@@ -225,11 +225,16 @@ Export your project as a `.rotera` file and import it into Blender using the add
 
 | Key | Action |
 |-----|--------|
-| **Space** | Pan view |
+| **Ctrl + drag** | Pan view |
 | **Scroll** | Zoom |
 | **Delete** | Delete selected |
 | **Escape** | Deselect |
-| **S** | Optimize |
+| **W** | World point tool |
+| **L** | Line tool |
+| **O** | Loop tool |
+| **E** | Corner tool |
+| **V** | Vanishing line tool |
+| **+** / **-** / **0** | Zoom in, zoom out, fit the image |
 
 ---
 

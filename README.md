@@ -121,6 +121,7 @@ npm run dev        # Start dev server
 npm test           # Run tests
 npm run build      # Production build
 bash check.sh      # Run all checks (types, tests, lint)
+npm run docs:screenshots  # Remake the About window's images (needs Blender 5 for one of them)
 ```
 
 ## License

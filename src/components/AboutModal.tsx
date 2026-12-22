@@ -23,16 +23,9 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isVisible, onClose }) =>
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             components={{
-              img: ({ src, alt }) => {
-                // Handle relative paths for screenshots
-                // In production these would be served from public/ or bundled
-                return (
-                  <div className="about-modal__image-placeholder">
-                    <span>{alt || 'Screenshot'}</span>
-                    <small>{src}</small>
-                  </div>
-                )
-              },
+              img: ({ src, alt }) => (
+                <img src={`${import.meta.env.BASE_URL}${src}`} alt={alt} loading="lazy" />
+              ),
               table: ({ children }) => (
                 <table className="about-modal__table">{children}</table>
               ),

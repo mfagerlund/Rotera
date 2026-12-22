@@ -19,6 +19,7 @@
     "test:components": "jest --testPathPattern=components",
     "test:services": "jest --testPathPattern=services",
     "test:hooks": "jest --testPathPattern=hooks",
+    "docs:screenshots": "tsx scripts/docs-screenshots.ts",
     "duplication": "jscpd src --reporters console --min-lines 5 --min-tokens 50 --ignore \"src/docstore/**,**/*.json,**/__tests__/**,**/*.test.ts,**/*.test.tsx\""
   },
   "dependencies": {
@@ -60,6 +61,7 @@
     "jest": "^29.7.0",
     "jest-environment-jsdom": "^29.7.0",
     "jscpd": "^4.0.5",
+    "playwright": "1.65.2",
     "postcss": "^8.5.6",
     "postcss-cli": "^11.0.1",
     "postcss-combine-duplicated-selectors": "^10.0.3",
