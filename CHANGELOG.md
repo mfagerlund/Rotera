@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Fixed
+- The spray can example solves about 7 times faster (31.4 s to 4.6 s side by side on a busy machine), with the same
+  result. A marker on the wrong one of its two tilts is now found after a short solve instead of after full ones that
+  ran out of iterations, and placing circles and factoring the equations cost less.
+- "Image may be cropped" was ticked for every added image. It is now ticked only when the size does not match the frame
+  in EXIF or is not a shape a camera produces.
 - Changes made to a line in the Lines manager were dropped when you clicked Update.
 - With many markers the detection dialog grew taller than the window and its button was out of reach. It scrolls now,
   as does the calibration sheet dialog.
