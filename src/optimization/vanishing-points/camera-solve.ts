@@ -1,4 +1,5 @@
 import { WorldPoint } from '../../entities/world-point'
+import { pinhole_axis_grad } from '../residuals/gradients/pinhole-axis-gradient'
 import { normalize, solveLinearSystem3x3 } from './math-utils'
 
 /**
@@ -174,6 +175,7 @@ export function refineTranslation(
 ): [number, number, number] {
   let position: [number, number, number] = [...initialPosition] as [number, number, number]
 
+  const [uRow, vRow, depthRow] = rotationMatrix.map(([x, y, z]) => ({ x, y, z }))
   const maxIterations = 10
 
   for (let iter = 0; iter < maxIterations; iter++) {
@@ -186,42 +188,23 @@ export function refineTranslation(
     let usedPoints = 0
 
     for (const { effectiveXyz, imagePoint } of points) {
-      const rel = [
-        effectiveXyz[0] - position[0],
-        effectiveXyz[1] - position[1],
-        effectiveXyz[2] - position[2]
-      ]
-      const cam = [
-        rotationMatrix[0][0] * rel[0] + rotationMatrix[0][1] * rel[1] + rotationMatrix[0][2] * rel[2],
-        rotationMatrix[1][0] * rel[0] + rotationMatrix[1][1] * rel[1] + rotationMatrix[1][2] * rel[2],
-        rotationMatrix[2][0] * rel[0] + rotationMatrix[2][1] * rel[1] + rotationMatrix[2][2] * rel[2]
-      ]
+      const point = { x: effectiveXyz[0], y: effectiveXyz[1], z: effectiveXyz[2] }
+      const camera = { x: position[0], y: position[1], z: position[2] }
+      const depth =
+        depthRow.x * (point.x - camera.x) + depthRow.y * (point.y - camera.y) + depthRow.z * (point.z - camera.z)
 
-      if (cam[2] <= 1e-6) {
+      if (depth <= 1e-6) {
         continue
       }
 
       usedPoints++
 
-      const projU = principalPoint.u + focalLength * (cam[0] / cam[2])
-      const projV = principalPoint.v + focalLength * (cam[1] / cam[2])
-      const ru = projU - imagePoint.u
-      const rv = projV - imagePoint.v
-
-      const invZ = 1 / cam[2]
-      const invZ2 = invZ * invZ
-
-      const dCam0 = [-rotationMatrix[0][0], -rotationMatrix[0][1], -rotationMatrix[0][2]]
-      const dCam1 = [-rotationMatrix[1][0], -rotationMatrix[1][1], -rotationMatrix[1][2]]
-      const dCam2 = [-rotationMatrix[2][0], -rotationMatrix[2][1], -rotationMatrix[2][2]]
-
-      const du: number[] = []
-      const dv: number[] = []
-
-      for (let j = 0; j < 3; j++) {
-        du[j] = focalLength * ((dCam0[j] * cam[2] - cam[0] * dCam2[j]) * invZ2)
-        dv[j] = focalLength * ((dCam1[j] * cam[2] - cam[1] * dCam2[j]) * invZ2)
-      }
+      const u = pinhole_axis_grad(camera, point, uRow, depthRow, focalLength, principalPoint.u, imagePoint.u)
+      const v = pinhole_axis_grad(camera, point, vRow, depthRow, focalLength, principalPoint.v, imagePoint.v)
+      const ru = u.value
+      const rv = v.value
+      const du = [u.dposition.x, u.dposition.y, u.dposition.z]
+      const dv = [v.dposition.x, v.dposition.y, v.dposition.z]
 
       for (let r = 0; r < 3; r++) {
         for (let c = 0; c < 3; c++) {

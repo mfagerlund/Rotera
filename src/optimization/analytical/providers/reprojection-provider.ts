@@ -7,7 +7,7 @@
  * Uses chain rule composition:
  * 1. Transform world point to camera frame: cam = R(q) * (worldPoint - cameraPos)
  * 2. Use dcam gradient for projection: dResidual/dcam
- * 3. Chain rule: dResidual/dX = dResidual/dcam * dcam/dX
+ * 3. Pull dResidual/dcam back to the point and the pose with the generated rotated_dot gradient
  *
  * Supports both fixed and optimized intrinsics:
  * - Fixed intrinsics (index = -1): uses locked values
@@ -22,6 +22,7 @@ import { AnalyticalResidualProvider } from '../types';
 import { quatRotate } from '../quat-rotate';
 import { reprojection_u_dcam, reprojection_u_dcam_grad } from '../../residuals/gradients/reprojection-u-dcam-gradient';
 import { reprojection_v_dcam, reprojection_v_dcam_grad } from '../../residuals/gradients/reprojection-v-dcam-gradient';
+import { rotated_dot_grad } from '../../residuals/gradients/rotated-dot-gradient';
 
 type Point3D = { x: number; y: number; z: number };
 type Quaternion = { w: number; x: number; y: number; z: number };
@@ -157,52 +158,32 @@ function createReprojectionComponentProvider(
       const t = { x: wp.x - cp.x, y: wp.y - cp.y, z: wp.z - cp.z };
       const cam = quatRotate(q, t);
 
-      // g = dResidual/dcam
-      let gx = 0;
-      let gy = 0;
-      let gz = -PENALTY_SCALE;
+      // Behind the near plane only the penalty on cam.z is left
+      let dcam: Point3D = { x: 0, y: 0, z: -PENALTY_SCALE };
       if (cam.z >= NEAR_PLANE) {
         const d = axis.gradient(
           cam.x, cam.y, cam.z, focalOf(variables), centerOf(variables), k1, k2, k3, p1, p2, observed
         );
-        gx = d.dcamX;
-        gy = d.dcamY;
-        gz = d.dcamZ;
+        dcam = { x: d.dcamX, y: d.dcamY, z: d.dcamZ };
 
         // The variable is the horizontal focal length, focal = variable * focalScale
         if (focalSlot >= 0) grad[focalSlot] = d.dfocal * focalScale;
         if (centerSlot >= 0) grad[centerSlot] = d.dcenter;
       }
 
-      // cam = 2(v.t)v + (w^2 - |v|^2)t + 2w(v x t), with v the vector part of q
-      const { w, x: vx, y: vy, z: vz } = q;
-      const gDotV = gx * vx + gy * vy + gz * vz;
-      const vDotT = vx * t.x + vy * t.y + vz * t.z;
-      const gDotT = gx * t.x + gy * t.y + gz * t.z;
-      const scale = w * w - (vx * vx + vy * vy + vz * vz);
+      const { dt, dq } = rotated_dot_grad(t, q, dcam);
 
-      // dResidual/dt = 2(g.v)v + (w^2 - |v|^2)g + 2w(g x v)
-      const dtX = 2 * gDotV * vx + scale * gx + 2 * w * (gy * vz - gz * vy);
-      const dtY = 2 * gDotV * vy + scale * gy + 2 * w * (gz * vx - gx * vz);
-      const dtZ = 2 * gDotV * vz + scale * gz + 2 * w * (gx * vy - gy * vx);
+      if (wpX >= 0) grad[wpX] = dt.x;
+      if (wpY >= 0) grad[wpY] = dt.y;
+      if (wpZ >= 0) grad[wpZ] = dt.z;
+      if (cpX >= 0) grad[cpX] = -dt.x;
+      if (cpY >= 0) grad[cpY] = -dt.y;
+      if (cpZ >= 0) grad[cpZ] = -dt.z;
 
-      if (wpX >= 0) grad[wpX] = dtX;
-      if (wpY >= 0) grad[wpY] = dtY;
-      if (wpZ >= 0) grad[wpZ] = dtZ;
-      if (cpX >= 0) grad[cpX] = -dtX;
-      if (cpY >= 0) grad[cpY] = -dtY;
-      if (cpZ >= 0) grad[cpZ] = -dtZ;
-
-      // n = t x g, so that g.(v x t) = v.n
-      const nx = t.y * gz - t.z * gy;
-      const ny = t.z * gx - t.x * gz;
-      const nz = t.x * gy - t.y * gx;
-
-      // dResidual/dw = 2w(g.t) + 2v.n; dResidual/dv = 2(g.v)t + 2(v.t)g - 2(g.t)v + 2w n
-      if (qW >= 0) grad[qW] = 2 * (w * gDotT + vx * nx + vy * ny + vz * nz);
-      if (qX >= 0) grad[qX] = 2 * (gDotV * t.x + vDotT * gx - gDotT * vx + w * nx);
-      if (qY >= 0) grad[qY] = 2 * (gDotV * t.y + vDotT * gy - gDotT * vy + w * ny);
-      if (qZ >= 0) grad[qZ] = 2 * (gDotV * t.z + vDotT * gz - gDotT * vz + w * nz);
+      if (qW >= 0) grad[qW] = dq.w;
+      if (qX >= 0) grad[qX] = dq.x;
+      if (qY >= 0) grad[qY] = dq.y;
+      if (qZ >= 0) grad[qZ] = dq.z;
 
       return grad;
     },

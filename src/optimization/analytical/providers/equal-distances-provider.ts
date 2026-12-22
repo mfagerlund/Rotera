@@ -6,36 +6,19 @@
  */
 
 import { AnalyticalResidualProvider } from '../types';
+import { line_length, line_length_grad } from '../../residuals/gradients/line-length-gradient';
 
 type Point3D = { x: number; y: number; z: number };
 
+const ZERO: Point3D = { x: 0, y: 0, z: 0 };
+
 /**
- * Compute distance and its gradient with respect to both points.
- * Returns raw distance (not normalized by target).
+ * Gradient of the distance between two points. It is undefined for coincident points (where the
+ * generated code divides by zero), so those contribute nothing.
  */
-function computeDistanceAndGradient(
-  p1: Point3D,
-  p2: Point3D
-): {
-  dist: number;
-  dp1: Point3D;
-  dp2: Point3D;
-} {
-  const dx = p2.x - p1.x;
-  const dy = p2.y - p1.y;
-  const dz = p2.z - p1.z;
-  const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-
-  // Gradient of sqrt(dx^2 + dy^2 + dz^2) w.r.t. p1 and p2
-  // d(dist)/d(p1.x) = -dx / dist
-  // d(dist)/d(p2.x) = dx / dist
-  const invDist = dist > 1e-10 ? 1 / dist : 0;
-
-  return {
-    dist,
-    dp1: { x: -dx * invDist, y: -dy * invDist, z: -dz * invDist },
-    dp2: { x: dx * invDist, y: dy * invDist, z: dz * invDist },
-  };
+function distanceGradient(p1: Point3D, p2: Point3D): { dpA: Point3D; dpB: Point3D } {
+  const result = line_length_grad(p1, p2, 0, 1);
+  return result.value > 1e-10 ? result : { dpA: ZERO, dpB: ZERO };
 }
 
 interface PointPairInfo {
@@ -103,10 +86,7 @@ export function createEqualDistancesProviders(
         const p1_2 = pair2.getP1(variables);
         const p2_2 = pair2.getP2(variables);
 
-        const { dist: dist1 } = computeDistanceAndGradient(p1_1, p2_1);
-        const { dist: dist2 } = computeDistanceAndGradient(p1_2, p2_2);
-
-        return dist1 - dist2;
+        return line_length(p1_1, p2_1, 0, 1) - line_length(p1_2, p2_2, 0, 1);
       },
 
       computeGradient(variables: Float64Array): Float64Array {
@@ -115,8 +95,8 @@ export function createEqualDistancesProviders(
         const p1_2 = pair2.getP1(variables);
         const p2_2 = pair2.getP2(variables);
 
-        const { dp1: dp1_1, dp2: dp2_1 } = computeDistanceAndGradient(p1_1, p2_1);
-        const { dp1: dp1_2, dp2: dp2_2 } = computeDistanceAndGradient(p1_2, p2_2);
+        const { dpA: dp1_1, dpB: dp2_1 } = distanceGradient(p1_1, p2_1);
+        const { dpA: dp1_2, dpB: dp2_2 } = distanceGradient(p1_2, p2_2);
 
         const grad = new Float64Array(activeIndices.length);
 
