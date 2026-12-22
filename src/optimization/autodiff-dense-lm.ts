@@ -87,6 +87,10 @@ export interface TransparentLMOptions extends NonlinearLeastSquaresOptions {
   analyticalValidationTolerance?: number;
 }
 
+/** Range of the adaptive damping factor lambda. */
+const MIN_DAMPING = 1e-10;
+const MAX_DAMPING = 1e10;
+
 /**
  * Solve (JtJ + lambda * I) * delta = negJtr using dense Cholesky.
  * Takes pre-computed normal equations (J^T J and -J^T r) directly.
@@ -240,7 +244,6 @@ export function transparentLM(
 
   const numVariables = initialValues.length;
   const startTime = performance.now();
-  const maxInnerIterations = 10;
 
   // Copy initial values to working array
   const variables = new Float64Array(initialValues);
@@ -339,10 +342,13 @@ export function transparentLM(
     }
 
     // Inner loop for damping adjustment
+    // Damping rises until a step lowers the cost or the step becomes negligible. Good steps
+    // take lambda down to MIN_DAMPING, so a fixed number of tries would give up while lambda
+    // is still too small to matter, far from any optimum.
     let accepted = false;
-    let innerIterations = 0;
+    let dampingExhausted = false;
 
-    while (!accepted && innerIterations < maxInnerIterations) {
+    while (!accepted && !dampingExhausted) {
       const effectiveLambda = adaptiveDamping ? lambda : 0;
 
       // Solve normal equations
@@ -370,15 +376,15 @@ export function transparentLM(
       if (adaptiveDamping) {
         if (newCost < cost) {
           // Accept step, decrease damping
-          lambda = Math.max(lambda / dampingDecreaseFactor, 1e-10);
+          lambda = Math.max(lambda / dampingDecreaseFactor, MIN_DAMPING);
           accepted = true;
         } else {
           // Reject step, restore values and increase damping
           for (let j = 0; j < numVariables; j++) {
             variables[j] = oldValues[j];
           }
-          lambda = Math.min(lambda * dampingIncreaseFactor, 1e10);
-          innerIterations++;
+          dampingExhausted = lambda >= MAX_DAMPING;
+          lambda = Math.min(Math.max(lambda, MIN_DAMPING) * dampingIncreaseFactor, MAX_DAMPING);
         }
       } else {
         accepted = true;

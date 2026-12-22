@@ -5,6 +5,7 @@
  */
 
 import { transparentLM } from '../autodiff-dense-lm';
+import type { AnalyticalResidualProvider } from '../analytical/types';
 import { ConstraintSystem } from '../constraint-system/ConstraintSystem';
 import { WorldPoint } from '../../entities/world-point/WorldPoint';
 import { Line } from '../../entities/line/Line';
@@ -14,6 +15,25 @@ import { DistanceConstraint } from '../../entities/constraints/distance-constrai
 
 describe('Analytical Solve', () => {
   describe('basic optimization', () => {
+    it('raises damping until a step is accepted, however small it starts', () => {
+      // Far out on atan's flat tail the undamped step overshoots by orders of magnitude. The first
+      // damping that lowers the cost is eleven decades above the initial one.
+      const scale = 1e5;
+      const flatTail: AnalyticalResidualProvider = {
+        variableIndices: [0],
+        computeResidual: (v) => scale * Math.atan(v[0]),
+        computeGradient: (v) => new Float64Array([scale / (1 + v[0] * v[0])]),
+      };
+
+      const result = transparentLM(new Float64Array([1000]), null, {
+        analyticalProviders: [flatTail],
+        initialDamping: 1e-10,
+      });
+
+      expect(result.convergenceReason).not.toBe('Damping adjustment failed');
+      expect(Math.abs(result.variableValues[0])).toBeLessThan(1e-3);
+    });
+
     it('solves distance constraint with analytical path', () => {
       // Create 2 points with distance constraint
       const pointA = WorldPoint.create('A', { lockedXyz: [0, 0, 0] });
