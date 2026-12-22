@@ -70,6 +70,16 @@ export function resetOptimizationState(project: Project): void {
 }
 
 /**
+ * Focal length and principal point before anything is known about the lens.
+ * `focalScale` is the guessed focal length relative to the longest side of the image.
+ */
+export function resetIntrinsics(viewpoint: Viewpoint, focalScale: number): void {
+  viewpoint.focalLength = focalScale * Math.max(viewpoint.imageWidth, viewpoint.imageHeight);
+  viewpoint.principalPointX = viewpoint.imageWidth / 2;
+  viewpoint.principalPointY = viewpoint.imageHeight / 2;
+}
+
+/**
  * Reset cameras and world points for a fresh initialization.
  * Called when autoInitializeCameras is true.
  */
@@ -89,9 +99,7 @@ export function resetCamerasForInitialization(project: Project): void {
 
     // The user never sets focal length or principal point, so any other value was solved by an earlier run.
     // Starting from it would place the camera differently than the first solve did.
-    v.focalLength = Math.max(v.imageWidth, v.imageHeight);
-    v.principalPointX = v.imageWidth / 2;
-    v.principalPointY = v.imageHeight / 2;
+    resetIntrinsics(v, 1);
   }
 
   // BUG FIX: Clear optimizedXyz on ALL world points, not just unconstrained

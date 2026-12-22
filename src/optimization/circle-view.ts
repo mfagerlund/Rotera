@@ -1,13 +1,13 @@
 /**
  * What one image of a circle says about it. Rays through the outline form a cone; the planes that cut that cone
  * in circles have two possible normals (the mirror ambiguity), and the circle's size and distance are only known
- * together. So a view gives two candidates, each for a circle of radius one.
+ * together. So a view gives two candidates, each for a circle of radius one, or a single one when the normal is known.
  */
 
 import type { CurveClick } from '../entities/circle';
 import type { Viewpoint } from '../entities/viewpoint';
 import { viewpointIntrinsics } from '../utils/projection';
-import { cross, dot, normalize, scale } from '../utils/vec3';
+import { add, cross, dot, normalize, scale, sqrMagnitude, subtract } from '../utils/vec3';
 import type { Vec3Array } from '../utils/vec3';
 import { pixelToCameraRay } from './analytical/project-point-plain';
 import { jacobiEigenDecomposition } from './essential-matrix/svd';
@@ -34,6 +34,55 @@ export function circleViews(clicks: readonly CurveClick[], viewpoint: Viewpoint)
     return [ray[0] / ray[2], ray[1] / ray[2]];
   }));
   return cone ? circularSections(cone) : [];
+}
+
+/**
+ * The circle through the clicks when its normal is known, given in the camera frame. Seen from straight above its plane
+ * the outline is a true circle: three unknowns instead of an ellipse's five, and no mirror candidate. Null when the
+ * plane is seen from the edge.
+ */
+export function circleViewFacing(clicks: readonly CurveClick[], viewpoint: Viewpoint, normal: Vec3Array): UnitCircleView | null {
+  if (clicks.length < MIN_CLICKS_TO_PLACE) return null;
+  const intrinsics = viewpointIntrinsics(viewpoint);
+  const rays = clicks.map(click => pixelToCameraRay(click.u, click.v, intrinsics)).map(ray => scale(ray, 1 / ray[2]));
+  const away = normalize(dot(normal, rays[0]) < 0 ? scale(normal, -1) : normal);
+  if (rays.some(ray => dot(away, ray) < 1e-3)) return null;
+
+  // The plane at distance one, with coordinates along it around the middle of the clicks
+  const onPlane = rays.map(ray => scale(ray, 1 / dot(away, ray)));
+  const middle = scale(onPlane.reduce((sum, at) => add(sum, at)), 1 / rays.length);
+  const right = normalize(cross(away, Math.abs(away[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0]));
+  const up = cross(away, right);
+
+  // Each round weighs the clicks by how far a pixel reaches at the circle of the round before
+  let center = middle;
+  let radius = 0;
+  let weights = rays.map(() => 1);
+  for (let round = 0; round < 10; round++) {
+    const matrix = Array.from({ length: 3 }, () => [0, 0, 0]);
+    const target = [0, 0, 0];
+    onPlane.forEach((at, i) => {
+      const from = subtract(at, middle);
+      const row = [2 * dot(from, right), 2 * dot(from, up), 1];
+      for (let j = 0; j < 3; j++) {
+        target[j] += weights[i] * row[j] * sqrMagnitude(from);
+        for (let k = 0; k < 3; k++) matrix[j][k] += weights[i] * row[j] * row[k];
+      }
+    });
+    const inverse = invert3x3(matrix);
+    if (!inverse) return null;
+    const [x, y, rest] = matrixVectorMultiply(inverse, target);
+    const squaredRadius = rest + x * x + y * y;
+    if (!(squaredRadius > 0)) return null;
+    radius = Math.sqrt(squaredRadius);
+    center = add(middle, add(scale(right, x), scale(up, y)));
+    weights = onPlane.map((at, i) => {
+      const out = subtract(at, center);
+      const [du, dv] = scale(subtract(out, scale(away, dot(out, at))), 1 / dot(away, rays[i]));
+      return 1 / Math.max(du * du + dv * dv, 1e-12);
+    });
+  }
+  return { center: scale(center, 1 / radius), normal: scale(away, -1) };
 }
 
 /** Least-squares conic xᵀCx = 0 through points of the plane z = 1 */

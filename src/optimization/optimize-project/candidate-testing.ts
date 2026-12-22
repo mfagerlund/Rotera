@@ -32,6 +32,8 @@ export interface OptimizationCandidate {
   branch: InferenceBranch | null;
   alignmentSign: 'positive' | 'negative' | undefined;
   perturbCameras: number | undefined;
+  /** Which starting camera pair to take: 0 is the one that fits the shared points best */
+  pairRank: number | undefined;
   description: string;
 }
 
@@ -44,6 +46,20 @@ export interface ProbeResult {
   /** A point lies behind a camera it was clicked in, so the solution is impossible whatever its residual. */
   isBehindCamera: boolean;
 }
+
+interface Attempt {
+  seed: number;
+  /** Scale of the random moves of the starting cameras */
+  perturbCameras: number | undefined;
+  pairRank: number;
+}
+
+/** The camera pair that fits best, the next best with another focal length, and the best one moved at random. */
+const ATTEMPTS: Attempt[] = [
+  { seed: 42, perturbCameras: undefined, pairRank: 0 },
+  { seed: 12345, perturbCameras: undefined, pairRank: 1 },
+  { seed: 98768, perturbCameras: 1.5, pairRank: 0 },
+];
 
 /** Residuals this close are the same solution or its mirror image: only rounding tells them apart. */
 const SAME_RESIDUAL_RATIO = 1.01;
@@ -87,6 +103,7 @@ export function generateAllCandidates(
       branch: options._branch ?? null,
       alignmentSign: options._alignmentSign,
       perturbCameras: options._perturbCameras,
+      pairRank: options._pairRank,
       description: 'single-candidate',
     }];
   }
@@ -99,7 +116,7 @@ export function generateAllCandidates(
   const branchesToTest: (InferenceBranch | null)[] = hasMultipleBranches ? branches : [null];
 
   // Seed attempts
-  const attempts = maxAttempts > 1 ? [1, 2, 3] : [1];
+  const attempts = maxAttempts > 1 ? ATTEMPTS : ATTEMPTS.slice(0, 1);
 
   // Compute viable strategies from project state
   const viewpointArray = (Array.from(project.viewpoints) as Viewpoint[]).filter(vp => vp.enabledInSolve);
@@ -149,35 +166,29 @@ export function generateAllCandidates(
       const seedsForStrategy = strategyDef.isDeterministic ? [attempts[0]] : attempts;
 
       for (const attempt of seedsForStrategy) {
-        const seed = attempt === 1 ? 42 : attempt === 2 ? 12345 : 98765 + attempt;
-        const perturbScale = attempt > 1 ? 0.5 * attempt : undefined;
-
         for (const branch of branchesToTest) {
           if (strategyDef.hasAlignmentAmbiguity) {
             candidates.push({
               initStrategy: strategy,
-              seed,
+              ...attempt,
               branch,
               alignmentSign: 'positive',
-              perturbCameras: perturbScale,
-              description: makeDescription(strategy, seed, branch, 'positive'),
+              description: makeDescription(strategy, attempt.seed, branch, 'positive'),
             });
             candidates.push({
               initStrategy: strategy,
-              seed,
+              ...attempt,
               branch,
               alignmentSign: 'negative',
-              perturbCameras: perturbScale,
-              description: makeDescription(strategy, seed, branch, 'negative'),
+              description: makeDescription(strategy, attempt.seed, branch, 'negative'),
             });
           } else {
             candidates.push({
               initStrategy: strategy,
-              seed,
+              ...attempt,
               branch,
               alignmentSign: undefined,
-              perturbCameras: perturbScale,
-              description: makeDescription(strategy, seed, branch, undefined),
+              description: makeDescription(strategy, attempt.seed, branch, undefined),
             });
           }
         }
@@ -191,35 +202,29 @@ export function generateAllCandidates(
     const mightUseEssentialMatrix = viewpointArray.length === 2;
 
     for (const attempt of attempts) {
-      const seed = attempt === 1 ? 42 : attempt === 2 ? 12345 : 98765 + attempt;
-      const perturbScale = attempt > 1 ? 0.5 * attempt : undefined;
-
       for (const branch of branchesToTest) {
         if (mightUseEssentialMatrix) {
           candidates.push({
             initStrategy: undefined,
-            seed,
+            ...attempt,
             branch,
             alignmentSign: 'positive',
-            perturbCameras: perturbScale,
-            description: makeDescription(undefined, seed, branch, 'positive'),
+            description: makeDescription(undefined, attempt.seed, branch, 'positive'),
           });
           candidates.push({
             initStrategy: undefined,
-            seed,
+            ...attempt,
             branch,
             alignmentSign: 'negative',
-            perturbCameras: perturbScale,
-            description: makeDescription(undefined, seed, branch, 'negative'),
+            description: makeDescription(undefined, attempt.seed, branch, 'negative'),
           });
         } else {
           candidates.push({
             initStrategy: undefined,
-            seed,
+            ...attempt,
             branch,
             alignmentSign: undefined,
-            perturbCameras: perturbScale,
-            description: makeDescription(undefined, seed, branch, undefined),
+            description: makeDescription(undefined, attempt.seed, branch, undefined),
           });
         }
       }
@@ -383,6 +388,7 @@ function buildProbeOptions(
     _seed: candidate.seed,
     _alignmentSign: candidate.alignmentSign,
     _perturbCameras: candidate.perturbCameras,
+    _pairRank: candidate.pairRank,
     _initStrategy: candidate.initStrategy,
     _attempt: 1,
     _isProbe: true,
@@ -548,6 +554,7 @@ export async function testAllCandidates(
       _seed: candidate.seed,
       _alignmentSign: candidate.alignmentSign,
       _perturbCameras: candidate.perturbCameras,
+      _pairRank: candidate.pairRank,
       _initStrategy: candidate.initStrategy,
       _attempt: 1,
     });

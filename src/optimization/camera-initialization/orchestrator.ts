@@ -42,6 +42,9 @@ export interface InitializeCamerasOptions {
   /** Whether a camera left uninitialized here can still be placed by the circles it shows */
   circlesCanPlaceCameras: boolean;
 
+  /** Which starting camera pair to take: 0 is the one that fits the shared points best */
+  pairRank: number;
+
   /** Explicit strategy to use (from candidate testing). If undefined, uses legacy cascade. */
   strategy?: InitStrategyId;
 }
@@ -115,7 +118,7 @@ function initializeCamerasWithStrategy(options: InitializeCamerasOptions): Camer
       const vp2 = uninitializedCameras[1];
 
       // In strategy mode, never skip VP hybrid - let it try the best it can
-      const emResult = runEssentialMatrixInitialization(vp1, vp2, false);
+      const emResult = runEssentialMatrixInitialization(vp1, vp2, false, options.pairRank);
 
       if (emResult.success) {
         camerasInitialized.push(vp1.name, vp2.name);
@@ -222,7 +225,7 @@ function initializeCamerasLegacy(options: InitializeCamerasOptions): CameraIniti
       const vp1 = uninitializedCameras[0];
       const vp2 = uninitializedCameras[1];
 
-      const emResult = runEssentialMatrixInitialization(vp1, vp2, diagnostics.steppedVPInitReverted);
+      const emResult = runEssentialMatrixInitialization(vp1, vp2, diagnostics.steppedVPInitReverted, options.pairRank);
 
       if (emResult.success) {
         camerasInitialized.push(vp1.name, vp2.name);

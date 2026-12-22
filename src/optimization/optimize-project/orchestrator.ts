@@ -126,6 +126,7 @@ export async function optimizeProject(
     verbose = false,
     optimizeCameraIntrinsics = 'auto',
     lockVPCameras = false,
+    _pairRank: pairRank = 0,
   } = options;
 
   resetOptimizationState(project);
@@ -192,6 +193,7 @@ export async function optimizeProject(
         lockedPoints,
         canAnyUseVPStrict: canAnyUninitCameraUseVPStrict,
         canAnyUseVPRelaxed: canAnyUninitCameraUseVPRelaxed,
+        pairRank,
         strategy: options._initStrategy,
         circlesCanPlaceCameras: uninitializedCameras.some(vp => canCirclesPlace(vp, project.circles)),
       });

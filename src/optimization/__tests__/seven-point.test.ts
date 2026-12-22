@@ -111,7 +111,7 @@ describe('7-Point Essential Matrix Algorithm', () => {
     }
 
     console.log('\nInitializing cameras with Essential Matrix (7-point algorithm)...');
-    const result = initializeCamerasWithEssentialMatrix(camera1, camera2, 10.0);
+    const result = initializeCamerasWithEssentialMatrix(camera1, camera2, 0, 10.0);
 
     console.log(`\nResult: ${result.success ? 'SUCCESS' : 'FAILED'}`);
     if (!result.success) {
@@ -204,7 +204,7 @@ describe('7-Point Essential Matrix Algorithm', () => {
     const baseline = Math.sqrt(15 * 15 + 5 * 5);
 
     console.log('\nInitializing cameras with Essential Matrix (8-point algorithm)...');
-    const result = initializeCamerasWithEssentialMatrix(camera1, camera2, baseline);
+    const result = initializeCamerasWithEssentialMatrix(camera1, camera2, 0, baseline);
 
     console.log(`\nResult: ${result.success ? 'SUCCESS' : 'FAILED'}`);
     if (!result.success) {
@@ -255,7 +255,7 @@ describe('7-Point Essential Matrix Algorithm', () => {
     }
 
     console.log('Testing with only 6 points...');
-    const result = initializeCamerasWithEssentialMatrix(camera1, camera2, 10.0);
+    const result = initializeCamerasWithEssentialMatrix(camera1, camera2, 0, 10.0);
 
     console.log(`Result: ${result.success ? 'SUCCESS' : 'FAILED (expected)'}`);
     if (!result.success) {

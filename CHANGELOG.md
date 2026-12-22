@@ -17,6 +17,9 @@
 - Two images that share seven or more points are now placed correctly from those points alone. The 7-point estimate was
   computed from a wrong equation, and a camera moved straight sideways, up or forward was refused with "Failed
   to find valid non-degenerate decomposition".
+- The first two images are placed by the camera pair that fits their shared points best. The solver used to take the
+  first pair that fitted loosely, and always guessed the same focal length. One click more or less could then end in a
+  wrong solution. It now tries four focal lengths and starts from the two that fit best.
 - Images that share fewer than seven points no longer stop Optimize with an error when lines, locked points or other
   constraints are enough to place them. When no image can be placed, the message says what to add.
 - A good final solution was sometimes thrown away for the one of the first solver stage.
@@ -39,8 +42,9 @@
 - One photo of circles alone could put a circle of known diameter at the origin although another circle on its axis
   held the locked point. The circle with the most clicks among them now places the camera.
 - One photo with both markers and circles: the circles were placed before the focal length was solved, and the solve
-  ended tens of pixels off. The camera is now settled on the markers and locked points first. A circle that shows only a short arc starts on the axis of the
-  better-clicked circles on its line.
+  ended tens of pixels off. The camera is now settled on the markers and locked points first. A circle that shows only a
+  short arc starts on the axis of the better-clicked circles on its line, and a circle whose axis direction is already
+  known starts with that direction instead of the two its outline allows.
 - The 20 cm calibration sheet no longer runs 5 mm off the right edge of the A4 page, which cut the square.
 - Optimizing a project that was already solved could fail with "Solver invariant violated" and leave a collapsed
   scene, for example after declaring a line between two locked points as Z-aligned. Each solve started from the

@@ -23,21 +23,16 @@ import type { EssentialMatrixInitResult } from '../initialization-types';
  * @param vp1 - First camera
  * @param vp2 - Second camera
  * @param skipVPHybrid - If true, skip the VP+EM hybrid step
+ * @param pairRank - Which camera pair to take: 0 is the one that fits the shared points best
  * @returns Result with success, cameras, and vpEmHybridApplied flag
  */
 export function runEssentialMatrixInitialization(
   vp1: Viewpoint,
   vp2: Viewpoint,
-  skipVPHybrid: boolean
+  skipVPHybrid: boolean,
+  pairRank: number
 ): EssentialMatrixInitResult {
-  // Reset intrinsics to safe defaults for Essential Matrix
-  for (const vp of [vp1, vp2]) {
-    vp.focalLength = Math.max(vp.imageWidth, vp.imageHeight);
-    vp.principalPointX = vp.imageWidth / 2;
-    vp.principalPointY = vp.imageHeight / 2;
-  }
-
-  const result = initializeCamerasWithEssentialMatrix(vp1, vp2, 10.0);
+  const result = initializeCamerasWithEssentialMatrix(vp1, vp2, pairRank, 10.0);
 
   if (!result.success) {
     return {

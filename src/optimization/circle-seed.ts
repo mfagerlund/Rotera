@@ -20,7 +20,7 @@ import { projectPointToPixel } from './analytical/project-point-plain';
 import { cameraPoseOf } from './camera-pose';
 import { nearestAngleFinder, solvedCircleShape } from './circle-geometry';
 import type { CircleShape } from './circle-geometry';
-import { circleViews, MIN_CLICKS_TO_PLACE } from './circle-view';
+import { circleViewFacing, circleViews, MIN_CLICKS_TO_PLACE } from './circle-view';
 import { scaleScene } from './initialization-phases';
 import { log } from './optimization-logger';
 
@@ -254,7 +254,8 @@ function seedGroup(
     const shapes = circle === anchor?.circle ? [anchor.shape] : [...ownShapes(circle, mateRadius)];
     if (circle !== anchor?.circle && axisMate >= 0) {
       const onAxis = shapeOnAxis(circle, chosen[axisMate], placed, mateRadius, shapeError);
-      if (onAxis) shapes.splice(0, shapes.length, onAxis, ...shapes.slice(0, 1));
+      // Its own place only competes while the tilt of the axis is still a guess
+      if (onAxis) shapes.splice(0, shapes.length, onAxis, ...(fixedNormal(circle) ? [] : shapes.slice(0, 1)));
     }
     for (const shape of depth < MAX_BRANCHING_CIRCLES ? shapes : shapes.slice(0, 1)) {
       chosen.push(shape);
@@ -288,7 +289,7 @@ function shapeOnAxis(
   let best: { shape: CircleShape; error: number } | null = null;
   for (const viewpoint of circle.viewpoints) {
     if (!placed.has(viewpoint)) continue;
-    for (const { from, toCenter } of worldCandidates(circle, viewpoint)) {
+    for (const { from, toCenter } of worldCandidates(circle, viewpoint, normal)) {
       const reach = crossing ?? alongFirst(center, normal, from, normalize(toCenter));
       if (reach === null) continue;
       const at = add(center, scale(normal, reach));
@@ -316,13 +317,13 @@ function candidateShapes(
   radius: number | null,
   shapeError: ShapeError
 ): CircleShape[] {
+  const normal = fixedNormal(circle);
   const views = circle.viewpoints
     .filter(vp => placed.has(vp))
     .sort((a, b) => circle.clicksIn(b).length - circle.clicksIn(a).length)
     .slice(0, MAX_CANDIDATE_VIEWS)
-    .map(viewpoint => ({ viewpoint, candidates: worldCandidates(circle, viewpoint) }));
+    .map(viewpoint => ({ viewpoint, candidates: worldCandidates(circle, viewpoint, normal) }));
 
-  const normal = fixedNormal(circle);
   const known = circle.center.getEffectiveXyz();
   const scored: Array<{ shape: CircleShape; error: number }> = [];
   views.forEach(({ viewpoint, candidates }, i) => {
@@ -366,9 +367,12 @@ export function squaredShapeError(circle: Circle, shape: CircleShape, viewpoints
   return total;
 }
 
-function worldCandidates(circle: Circle, viewpoint: Viewpoint): WorldCandidate[] {
+/** The candidates of one view; only one when the normal is known */
+function worldCandidates(circle: Circle, viewpoint: Viewpoint, normal: Vec3Array | null): WorldCandidate[] {
   const toWorld = quaternionInverse(viewpoint.rotation);
-  return circleViews(circle.clicksIn(viewpoint), viewpoint).map(view => ({
+  const clicks = circle.clicksIn(viewpoint);
+  const facing = normal && circleViewFacing(clicks, viewpoint, quaternionRotateVector(viewpoint.rotation, normal));
+  return (facing ? [facing] : circleViews(clicks, viewpoint)).map(view => ({
     from: viewpoint.position,
     toCenter: quaternionRotateVector(toWorld, view.center),
     normal: quaternionRotateVector(toWorld, view.normal),
