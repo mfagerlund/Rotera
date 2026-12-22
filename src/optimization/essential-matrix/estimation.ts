@@ -8,6 +8,7 @@
 
 import type { Correspondence } from './types';
 import { svd3x3, jacobiEigenDecomposition9x9 } from './svd';
+import { det3x3 } from './matrix-utils';
 
 /**
  * Estimate Essential Matrix using the 7-point algorithm.
@@ -114,40 +115,25 @@ export function estimateEssentialMatrix7Point(correspondences: Correspondence[])
 }
 
 /**
- * Compute coefficients of cubic equation det(α·F1 + (1-α)·F2) = 0
- * Returns [a3, a2, a1, a0] such that a3·α³ + a2·α² + a1·α + a0 = 0
+ * Coefficients [a3, a2, a1, a0] of det(α·F1 + (1-α)·F2) = a3·α³ + a2·α² + a1·α + a0.
+ * With D = F1 - F2 this is det(F2 + α·D), and the mixed terms are products with the cofactors.
  */
 function computeDetConstraintCubic(F1: number[][], F2: number[][]): [number, number, number, number] {
-  const det = (M: number[][]): number => {
-    return M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1])
-         - M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0])
-         + M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0]);
-  };
+  const D = F1.map((row, i) => row.map((value, j) => value - F2[i][j]));
+  return [det3x3(D), dotCofactors(F2, D), dotCofactors(D, F2), det3x3(F2)];
+}
 
-  const a3 = det(F1);
-
-  const M2: number[][] = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+/** Sum over all elements of A times the cofactor of the same element in B */
+function dotCofactors(A: number[][], B: number[][]): number {
+  let sum = 0;
   for (let i = 0; i < 3; i++) {
+    const [r1, r2] = [B[(i + 1) % 3], B[(i + 2) % 3]];
     for (let j = 0; j < 3; j++) {
-      M2[i][j] = F1[i][j] - F2[i][j];
+      const [c1, c2] = [(j + 1) % 3, (j + 2) % 3];
+      sum += A[i][j] * (r1[c1] * r2[c2] - r1[c2] * r2[c1]);
     }
   }
-
-  const a2 = 3 * (
-    F1[0][0] * (M2[1][1] * F1[2][2] - M2[1][2] * F1[2][1] + F1[1][1] * M2[2][2] - F1[1][2] * M2[2][1])
-    - F1[0][1] * (M2[1][0] * F1[2][2] - M2[1][2] * F1[2][0] + F1[1][0] * M2[2][2] - F1[1][2] * M2[2][0])
-    + F1[0][2] * (M2[1][0] * F1[2][1] - M2[1][1] * F1[2][0] + F1[1][0] * M2[2][1] - F1[1][1] * M2[2][0])
-  );
-
-  const a1 = 3 * (
-    M2[0][0] * (M2[1][1] * F1[2][2] - M2[1][2] * F1[2][1] + F1[1][1] * M2[2][2] - F1[1][2] * M2[2][1])
-    - M2[0][1] * (M2[1][0] * F1[2][2] - M2[1][2] * F1[2][0] + F1[1][0] * M2[2][2] - F1[1][2] * M2[2][0])
-    + M2[0][2] * (M2[1][0] * F1[2][1] - M2[1][1] * F1[2][0] + F1[1][0] * M2[2][1] - F1[1][1] * M2[2][0])
-  );
-
-  const a0 = det(F2);
-
-  return [a3, a2, a1, a0];
+  return sum;
 }
 
 /**

@@ -175,38 +175,3 @@ export function checkCheirality(
 
   return inFrontOfBoth;
 }
-
-export function selectCorrectDecomposition(
-  E_solutions: DecomposedEssentialMatrix[],
-  correspondences: Correspondence[]
-): DecomposedEssentialMatrix & { score: number } {
-  let bestSolution = E_solutions[0];
-  let maxInFront = 0;
-
-  for (let i = 0; i < E_solutions.length; i++) {
-    const solution = E_solutions[i];
-    const numInFront = checkCheirality(correspondences, solution.R, solution.t, false);
-    if (numInFront > maxInFront) {
-      maxInFront = numInFront;
-      bestSolution = solution;
-    }
-  }
-
-  return { ...bestSolution, score: maxInFront };
-}
-
-/**
- * Check if a translation vector is degenerate (nearly axis-aligned).
- * A degenerate translation has two components near zero, meaning
- * the Essential Matrix decomposition failed to recover the full 3D motion.
- *
- * @param t - Translation vector [x, y, z]
- * @param threshold - Components below this are considered zero (default 0.1)
- * @returns true if translation is degenerate
- */
-export function isTranslationDegenerate(t: number[], threshold: number = 0.1): boolean {
-  const absT = t.map(v => Math.abs(v));
-  const nearZeroCount = absT.filter(v => v < threshold).length;
-  // If 2 or more components are near zero, it's degenerate
-  return nearZeroCount >= 2;
-}

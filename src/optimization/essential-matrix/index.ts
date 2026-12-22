@@ -11,8 +11,6 @@ import type { Correspondence } from './types';
 import { rotationMatrixToQuaternion } from './matrix-utils';
 import { pixelToCameraRay } from '../analytical/project-point-plain';
 import { viewpointIntrinsics } from '../../utils/projection';
-import { estimateEssentialMatrix7Point, estimateEssentialMatrix8Point } from './estimation';
-import { decomposeEssentialMatrix, selectCorrectDecomposition, isTranslationDegenerate } from './decomposition';
 import { ransacEssentialMatrix } from './validation';
 import { log } from '../optimization-logger';
 
@@ -43,69 +41,18 @@ export function initializeCamerasWithEssentialMatrix(
     };
   }
 
-  let bestDecomposition: { R: number[][], t: number[] } | null = null;
-  let bestE: number[][] | null = null;
-
-  // Try RANSAC first if we have enough correspondences (>= 8 for meaningful sampling)
-  if (correspondences.length >= 8) {
-    const ransacResult = ransacEssentialMatrix(correspondences, 100, 0.01);
-
-    if (ransacResult && !isTranslationDegenerate(ransacResult.t)) {
-      bestDecomposition = { R: ransacResult.R, t: ransacResult.t };
-      bestE = ransacResult.E;
-    }
-  }
-
-  // Fall back to deterministic algorithms if RANSAC didn't find a good solution
-  if (!bestDecomposition) {
-    let allCandidates: number[][][] = [];
-
-    if (correspondences.length === 7) {
-      allCandidates = estimateEssentialMatrix7Point(correspondences);
-    } else {
-      const E = estimateEssentialMatrix8Point(correspondences);
-      allCandidates = [E];
-    }
-
-    let bestScore = -1;
-
-    for (let candidateIdx = 0; candidateIdx < allCandidates.length; candidateIdx++) {
-      const E = allCandidates[candidateIdx];
-      const decompositions = decomposeEssentialMatrix(E);
-      const candidateDecomp = selectCorrectDecomposition(decompositions, correspondences);
-
-      // Skip degenerate solutions
-      if (isTranslationDegenerate(candidateDecomp.t)) {
-        continue;
-      }
-
-      if (candidateDecomp.score > bestScore) {
-        bestScore = candidateDecomp.score;
-        bestDecomposition = candidateDecomp;
-        bestE = E;
-      }
-    }
-  }
-
-  if (!bestDecomposition || !bestE) {
+  const best = ransacEssentialMatrix(correspondences, 100, 0.01);
+  if (!best) {
     return {
       success: false,
-      error: 'Failed to find valid non-degenerate decomposition. Try adding more point correspondences with better spatial distribution.'
-    };
-  }
-
-  // Check if the selected solution is degenerate
-  if (isTranslationDegenerate(bestDecomposition.t)) {
-    return {
-      success: false,
-      error: 'All Essential Matrix solutions are degenerate. The scene geometry may be too planar or the camera motion is ambiguous.'
+      error: 'No camera pair has most of the points in front of both cameras. Try adding more shared points with better spatial distribution.'
     };
   }
 
   const tNorm = Math.sqrt(
-    bestDecomposition.t[0] * bestDecomposition.t[0] +
-    bestDecomposition.t[1] * bestDecomposition.t[1] +
-    bestDecomposition.t[2] * bestDecomposition.t[2]
+    best.t[0] * best.t[0] +
+    best.t[1] * best.t[1] +
+    best.t[2] * best.t[2]
   );
 
   if (tNorm < 1e-10) {
@@ -113,9 +60,9 @@ export function initializeCamerasWithEssentialMatrix(
   }
 
   const tScaled = [
-    bestDecomposition.t[0] / tNorm * baselineScale,
-    bestDecomposition.t[1] / tNorm * baselineScale,
-    bestDecomposition.t[2] / tNorm * baselineScale
+    best.t[0] / tNorm * baselineScale,
+    best.t[1] / tNorm * baselineScale,
+    best.t[2] / tNorm * baselineScale
   ];
 
   vp1.position = [0, 0, 0];
@@ -127,7 +74,7 @@ export function initializeCamerasWithEssentialMatrix(
   //
   // The camera CENTER C2 in world coordinates is: C2 = -R^T * t
   // (since t = -R * C2, we solve for C2)
-  const R = bestDecomposition.R;
+  const R = best.R;
   const RT = [
     [R[0][0], R[1][0], R[2][0]],
     [R[0][1], R[1][1], R[2][1]],
@@ -139,7 +86,7 @@ export function initializeCamerasWithEssentialMatrix(
     -(RT[2][0] * tScaled[0] + RT[2][1] * tScaled[1] + RT[2][2] * tScaled[2])
   ];
 
-  const quat = rotationMatrixToQuaternion(bestDecomposition.R);
+  const quat = rotationMatrixToQuaternion(best.R);
   vp2.position = [camera2Center[0], camera2Center[1], camera2Center[2]];
   vp2.rotation = [quat[0], quat[1], quat[2], quat[3]];
 

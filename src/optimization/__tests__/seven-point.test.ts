@@ -135,6 +135,7 @@ describe('7-Point Essential Matrix Algorithm', () => {
     console.log(`  Camera2 position norm: ${camera2PosNorm.toFixed(3)} (expected: 10.0)`);
 
     expect(camera2PosNorm).toBeCloseTo(10.0, 0);
+    camera2.position.forEach((value, i) => expect(value).toBeCloseTo(groundTruthCamera2.position[i], 3));
 
     console.log('\n=== Test Passed ===\n');
   });
@@ -220,6 +221,7 @@ describe('7-Point Essential Matrix Algorithm', () => {
     console.log(`  Camera2 position norm: ${camera2PosNorm.toFixed(3)} (expected: ${baseline.toFixed(3)})`);
 
     expect(camera2PosNorm).toBeCloseTo(baseline, 0);
+    camera2.position.forEach((value, i) => expect(value).toBeCloseTo(groundTruthCamera2.position[i], 3));
 
     console.log('\n=== Test Passed ===\n');
   });

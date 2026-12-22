@@ -14,6 +14,9 @@
   the same way every time, a solve no longer starts from the focal lengths of the previous one, and saving keeps all
   decimals of a solution.
 - The solver takes curved steps, so solves that used to stop at the iteration limit converge.
+- Two images that share seven or more points are now placed correctly from those points alone. The 7-point estimate was
+  computed from a wrong equation, and a camera moved straight sideways, up or forward was refused with "Failed
+  to find valid non-degenerate decomposition".
 - A good final solution was sometimes thrown away for the one of the first solver stage.
 - The 20 cm calibration sheet no longer runs 5 mm off the right edge of the A4 page, which cut the square.
 - Optimizing a project that was already solved could fail with "Solver invariant violated" and leave a collapsed

@@ -3,8 +3,8 @@
  */
 
 import type { Correspondence, RansacResult } from './types';
-import { estimateEssentialMatrix7Point } from './estimation';
-import { decomposeEssentialMatrix, checkCheirality, isTranslationDegenerate } from './decomposition';
+import { estimateEssentialMatrix7Point, estimateEssentialMatrix8Point } from './estimation';
+import { decomposeEssentialMatrix, checkCheirality } from './decomposition';
 import { createRng } from '../seeded-random';
 
 /**
@@ -68,14 +68,13 @@ export function computeTotalSampsonError(
 }
 
 /**
- * RANSAC-based Essential Matrix estimation using the 7-point algorithm.
- * Samples random 7-point subsets, estimates Essential Matrix candidates,
- * and selects the best non-degenerate solution based on inlier count.
+ * RANSAC-based Essential Matrix estimation using the 7-point algorithm, plus the least-squares estimate over
+ * all points. Selects the solution with the most points in front of both cameras, then inliers, then lowest error.
  *
  * @param correspondences - All point correspondences
  * @param maxIterations - Maximum RANSAC iterations (default 100)
  * @param inlierThreshold - Sampson error threshold for inliers (default 0.01)
- * @returns Best Essential Matrix and its decomposition, or null if all solutions are degenerate
+ * @returns Best Essential Matrix and its decomposition, or null if none has half the points in front of both cameras
  */
 export function ransacEssentialMatrix(
   correspondences: Correspondence[],
@@ -102,7 +101,6 @@ export function ransacEssentialMatrix(
     return indices;
   };
 
-  let degenerateCount = 0;
   let totalCandidates = 0;
 
   // For small point counts, try all combinations exhaustively
@@ -136,13 +134,8 @@ export function ransacEssentialMatrix(
     }
     const sample = sampleIndices.map(i => correspondences[i]);
 
-    // Estimate Essential Matrix candidates using 7-point algorithm
-    let candidates: number[][][];
-    try {
-      candidates = estimateEssentialMatrix7Point(sample);
-    } catch {
-      continue;
-    }
+    const candidates = estimateEssentialMatrix7Point(sample);
+    if (iter === 0 && n >= 8) candidates.push(estimateEssentialMatrix8Point(correspondences));
 
     totalCandidates += candidates.length;
 
@@ -152,12 +145,6 @@ export function ransacEssentialMatrix(
       const decompositions = decomposeEssentialMatrix(E);
 
       for (const decomp of decompositions) {
-        // Check for degenerate translation
-        if (isTranslationDegenerate(decomp.t)) {
-          degenerateCount++;
-          continue;
-        }
-
         // Count cheirality (points in front of both cameras)
         const cheiralityScore = checkCheirality(correspondences, decomp.R, decomp.t, false);
 
