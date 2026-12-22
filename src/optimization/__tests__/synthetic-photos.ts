@@ -31,7 +31,7 @@ export function clickOutline(
 ): void {
   projectCircle(shape, pose, count).slice(0, count).forEach(pixel => {
     if (!pixel) throw new Error('Behind the camera')
-    circle.addClick(view, pixel[0] + noise(), pixel[1] + noise())
+    circle.clicks.add(view, pixel[0] + noise(), pixel[1] + noise())
   })
 }
 

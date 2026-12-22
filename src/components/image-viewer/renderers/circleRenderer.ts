@@ -18,7 +18,7 @@ export function renderCircles({ ctx, viewpoint, circles, selectedCircles, scale,
     const shape = solvedCircleShape(circle)
     const outline = shape && camera ? projectCircle(shape, camera, OUTLINE_POINTS)
       .map(pixel => pixel && imageToCanvas(pixel[0], pixel[1], scale, offset)) : []
-    const clicks = circle.clicksIn(viewpoint).map(click => imageToCanvas(click.u, click.v, scale, offset))
+    const clicks = circle.clicks.in(viewpoint).map(click => imageToCanvas(click.u, click.v, scale, offset))
 
     ctx.save()
     ctx.lineJoin = 'round'

@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef } from 'react'
-import type { Circle, CurveClick } from '../entities/circle'
+import type { Circle } from '../entities/circle'
+import type { CurveClick } from '../entities/curve-click'
 import { Line } from '../entities/line'
 import type { Project } from '../entities/project'
 import type { Viewpoint } from '../entities/viewpoint'
@@ -34,7 +35,7 @@ export interface CircleTool extends Omit<UseCircleToolParams, 'createCircle' | '
 
 function clickNear(circle: Circle, viewpoint: Viewpoint, { u, v }: ImageCoords, radius: number): CurveClick | null {
   const distance = (click: CurveClick) => Math.hypot(click.u - u, click.v - v)
-  const nearest = circle.clicksIn(viewpoint).sort((a, b) => distance(a) - distance(b))[0]
+  const nearest = circle.clicks.in(viewpoint).sort((a, b) => distance(a) - distance(b))[0]
   return nearest && distance(nearest) <= radius ? nearest : null
 }
 
@@ -48,7 +49,7 @@ export function useCircleTool({
     if (!viewpoint) return
     const target = circle ?? createCircle(center)
     if (!circle) onSelect(target)
-    grabbed.current = clickNear(target, viewpoint, at, grabRadius) ?? target.addClick(viewpoint, at.u, at.v)
+    grabbed.current = clickNear(target, viewpoint, at, grabRadius) ?? target.clicks.add(viewpoint, at.u, at.v)
   }, [viewpoint, circle, center, onSelect, createCircle])
 
   const drag = useCallback(({ u, v }: ImageCoords) => {
@@ -61,7 +62,7 @@ export function useCircleTool({
 
   const removeAt = useCallback((at: ImageCoords, grabRadius: number) => {
     const click = circle && viewpoint && clickNear(circle, viewpoint, at, grabRadius)
-    if (click) circle.removeClick(click)
+    if (click) circle.clicks.delete(click)
   }, [circle, viewpoint])
 
   const clickHandlers = useMemo(() => ({ press, drag, release, removeAt }), [press, drag, release, removeAt])

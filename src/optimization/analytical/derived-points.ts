@@ -6,6 +6,7 @@
  */
 
 import { circle_point_dot_grad } from '../residuals/gradients/circle-point-dot-gradient';
+import { line_point_dot_grad } from '../residuals/gradients/line-point-dot-gradient';
 import { marker_arm_dot_grad } from '../residuals/gradients/marker-arm-dot-gradient';
 import { circleCurve } from '../circle-geometry';
 import { quatRotate } from './quat-rotate';
@@ -67,6 +68,29 @@ export function circleCurvePoint(
       const { dn, dr, dt } =
         circle_point_dot_grad(normal.get(variables), reference, radius.get(variables), variables[angleIndex], g);
       return [g.x, g.y, g.z, ...normal.pullBack(dn), dr, dt];
+    },
+  };
+}
+
+/** A point at a fraction of the way between the ends of a line, the fraction being a variable of its own. */
+export function lineCurvePoint(
+  indices: Indices3,
+  a: { indices: Indices3; get: Getter<Xyz> },
+  b: { indices: Indices3; get: Getter<Xyz> },
+  fractionIndex: number
+): DerivedPoint {
+  return {
+    indices,
+    variableIndices: [...a.indices, ...b.indices, fractionIndex],
+    getPosition(variables) {
+      const from = a.get(variables);
+      const to = b.get(variables);
+      const s = variables[fractionIndex];
+      return { x: from.x + s * (to.x - from.x), y: from.y + s * (to.y - from.y), z: from.z + s * (to.z - from.z) };
+    },
+    pullBack(variables, g) {
+      const { da, db, ds } = line_point_dot_grad(a.get(variables), b.get(variables), variables[fractionIndex], g);
+      return [da.x, da.y, da.z, db.x, db.y, db.z, ds];
     },
   };
 }

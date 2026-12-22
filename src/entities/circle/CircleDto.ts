@@ -1,11 +1,5 @@
+import type { CurveClickDto } from '../curve-click'
 import type { AxisName } from './Circle'
-
-export interface CurveClickDto {
-  viewpointId: string
-  u: number
-  v: number
-  optimizedXyz: [number, number, number] | null
-}
 
 export interface CircleDto {
   id: string

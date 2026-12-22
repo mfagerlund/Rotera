@@ -42,7 +42,7 @@ describe('CirclesManager', () => {
   it('lists the clicks and the axis, and follows new clicks', () => {
     const { first, viewpoint } = openList()
     expect(rows()[0]).toContain('C1 axis0 in 0Unsolved')
-    act(() => { first.addClick(viewpoint, 1, 2) })
+    act(() => { first.clicks.add(viewpoint, 1, 2) })
     expect(rows()[0]).toContain('C1 axis1 in 1Unsolved')
   })
 
@@ -83,9 +83,9 @@ describe('CircleTool panel', () => {
 
 it('gives a circle the pixel error of its clicks once they are solved', () => {
   const { first, viewpoint } = cylinder()
-  const [a, b] = [first.addClick(viewpoint, 10, 10), first.addClick(viewpoint, 20, 10)]
-  expect(first.rmsPixels).toBeNull()
+  const [a, b] = [first.clicks.add(viewpoint, 10, 10), first.clicks.add(viewpoint, 20, 10)]
+  expect(first.clicks.rmsPixels).toBeNull()
   a.lastResiduals = [3, 4]
   b.lastResiduals = [0, 5]
-  expect(first.rmsPixels).toBeCloseTo(5)
+  expect(first.clicks.rmsPixels).toBeCloseTo(5)
 })

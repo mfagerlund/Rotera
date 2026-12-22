@@ -55,7 +55,7 @@ function scaleSources(project: Project, anchor: ArucoMarker): ScaleSource[] {
   };
 
   const isCirclePlaced = (circle: Circle): boolean => {
-    const photos = circle.viewpoints.filter(vp => vp.enabledInSolve && isPlaceable(circle, new Set([vp]))).length;
+    const photos = circle.clicks.viewpoints.filter(vp => vp.enabledInSolve && isPlaceable(circle, new Set([vp]))).length;
     return photos >= 2 || (photos === 1 && isPlaced(circle.center));
   };
 

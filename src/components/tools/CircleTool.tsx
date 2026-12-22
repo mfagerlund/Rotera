@@ -83,7 +83,7 @@ export const CircleTool: React.FC<{ tool: CircleToolState }> = observer(({ tool 
   const { project, viewpoint, circle, center, onSelect, addOtherEnd } = tool
   if (!project) return null
 
-  const clickCount = circle && viewpoint ? circle.clicksIn(viewpoint).length : 0
+  const clickCount = circle && viewpoint ? circle.clicks.in(viewpoint).length : 0
 
   return (
     <div className="circle-tool">

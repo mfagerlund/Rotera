@@ -1,9 +1,10 @@
 import { action, makeObservable, observable } from 'mobx'
 import type { Viewpoint } from '../viewpoint'
-import type { Circle } from './Circle'
+import type { Circle } from '../circle'
+import type { Line } from '../line'
 
 /** The curves an image click can lie on. */
-export type ClickableCurve = Circle
+export type ClickableCurve = Circle | Line
 
 /**
  * An image click somewhere on a curve in space, rather than on a point that can be recognised in other images.

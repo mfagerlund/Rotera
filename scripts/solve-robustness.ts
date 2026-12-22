@@ -32,6 +32,7 @@ import * as path from 'path'
 import { fork } from 'child_process'
 import { fileURLToPath } from 'url'
 import type { ProjectDto } from '../src/entities/project/ProjectDto'
+import type { CurveClickDto } from '../src/entities/curve-click'
 import type { LineDirection } from '../src/entities/line'
 import { loadProjectFromJson, saveProjectToJson } from '../src/store/project-serialization'
 import { optimizeProject, getSolveQuality } from '../src/optimization/optimize-project'
@@ -54,7 +55,7 @@ interface Solution {
   /** Place of each world point, in the project's order */
   points: ([number, number, number] | undefined)[]
   /** Distance of each click on a circle to that circle, circle by circle */
-  circleErrors: number[]
+  curveErrors: number[]
 }
 
 type Failure = 'throws' | 'unconverged' | 'colour' | 'differs'
@@ -120,9 +121,14 @@ async function solve(project: ReturnType<typeof loadProjectFromJson>, title: str
   }
   const content = saveProjectToJson(project)
   const points = Array.from(project.worldPoints, wp => wp.optimizedXyz)
-  const circleErrors = Array.from(project.circles).flatMap(circle =>
-    Array.from(circle.clicks).map(click => Math.hypot(...click.lastResiduals)))
-  return { content, converged: result.converged, rms: result.rmsReprojectionError, residual: result.residual, points, circleErrors }
+  const curveErrors = [...project.circles, ...project.lines].flatMap(({ clicks }) =>
+    Array.from(clicks).map(click => Math.hypot(...click.lastResiduals)))
+  return { content, converged: result.converged, rms: result.rmsReprojectionError, residual: result.residual, points, curveErrors }
+}
+
+/** The clicks on circles and then those along edges, as in a solution's `curveErrors` */
+function curveClicks({ circles, lines }: ProjectDto): CurveClickDto[] {
+  return [...(circles ?? []), ...lines].flatMap(({ clicks }) => clicks ?? [])
 }
 
 /** RMS of the known solution against the changed clicks: what the solver can reach at the least */
@@ -140,10 +146,10 @@ function knownRms(solution: Solution, changed: ProjectDto): number {
     const px = xyz && ip.viewpoint.enabledInSolve && projectToPixel(xyz, ip.viewpoint)
     if (px) squares.push((px.u - ip.u) ** 2 + (px.v - ip.v) ** 2)
   }
-  // The distance to a circle grows by no more than the click moved
-  const before = (solved.circles ?? []).flatMap(circle => circle.clicks)
-  const after = (changed.circles ?? []).flatMap(circle => circle.clicks)
-  solution.circleErrors.forEach((error, i) => {
+  // The distance to a circle or an edge grows by no more than the click moved
+  const before = curveClicks(solved)
+  const after = curveClicks(changed)
+  solution.curveErrors.forEach((error, i) => {
     squares.push((error + Math.hypot(after[i].u - before[i].u, after[i].v - before[i].v)) ** 2)
   })
   return squares.length ? Math.sqrt(squares.reduce((sum, s) => sum + s, 0) / squares.length) : 0
@@ -163,7 +169,7 @@ function vary(doc: ProjectDoc, variant: string): { dto: ProjectDto; change: stri
   // The first numbers of close seeds are close too
   for (let i = 0; i < 8; i++) rng.random()
   const pick = <T>(items: T[]): T => items[rng.randomInt(0, items.length - 1)]
-  const clicks = [...dto.imagePoints, ...(dto.circles ?? []).flatMap(c => c.clicks)]
+  const clicks = [...dto.imagePoints, ...curveClicks(dto)]
   const nameOf = (id: string) => dto.worldPoints.find(wp => wp.id === id)?.name ?? id
   const photoOf = (id: string) => dto.viewpoints.find(vp => vp.id === id)?.name ?? id
   const move = (click: { u: number; v: number }, from: number, to: number): string => {
@@ -357,7 +363,7 @@ function readProjects(): ProjectDoc[] {
     const key = JSON.stringify([
       worldPoints.map(wp => wp.lockedXyz),
       viewpoints.map(vp => [vp.imageWidth, vp.imageHeight, vp.isPossiblyCropped, vp.isPoseLocked, vp.enabledInSolve]),
-      lines.map(l => [l.direction, l.targetLength, l.pointAId, l.pointBId]),
+      lines.map(l => [l.direction, l.targetLength, l.pointAId, l.pointBId, l.clicks?.map(k => [k.u, k.v])]),
       imagePoints.map(ip => [ip.u, ip.v]),
       constraints.map(c => ({ ...c, id: '', name: '', lastResiduals: [] })),
       (arucoMarkers ?? []).map(m => m.size),

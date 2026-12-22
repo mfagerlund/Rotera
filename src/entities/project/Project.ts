@@ -278,8 +278,8 @@ export class Project {
 
     removeViewpoint(viewpoint: Viewpoint): void {
         this.viewpoints.delete(viewpoint)
-        for (const circle of this.circles) {
-            circle.clicksIn(viewpoint).forEach(click => circle.removeClick(click))
+        for (const { clicks } of [...this.circles, ...this.lines]) {
+            clicks.in(viewpoint).forEach(click => clicks.delete(click))
         }
     }
 
@@ -338,6 +338,7 @@ export class Project {
         for (const line of this.lines) {
             line.referencingConstraints.clear()
             line.coincidentPoints.clear()
+            line.clicks.clear()
         }
         // Then clear top-level collections
         this.worldPoints.clear()

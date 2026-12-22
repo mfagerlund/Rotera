@@ -114,9 +114,9 @@ export function checkOptimizationReadiness(project: Project): OptimizationReadin
   }
 
   // Check basic requirements
-  const circleClickCount = circles.reduce((sum, circle) =>
-    sum + viewpointArray.reduce((inViews, vp) => inViews + circle.clicksIn(vp as Viewpoint).length, 0), 0)
-  const effectiveConstraintCount = project.constraints.size + lineConstraintCount + pnpObservationCount + circleClickCount
+  const curveClickCount = [...circles, ...lineArray].reduce((sum, { clicks }) =>
+    sum + viewpointArray.reduce((inViews, vp) => inViews + clicks.in(vp as Viewpoint).length, 0), 0)
+  const effectiveConstraintCount = project.constraints.size + lineConstraintCount + pnpObservationCount + curveClickCount
   const hasEnoughEntities = unlockedPoints.length > 0 || viewpointArray.length > 0
 
   if (!hasEnoughEntities) {
@@ -433,6 +433,14 @@ function findUnderconstrainedPoints(project: Project, enabledViewpoints: Viewpoi
   for (const circle of project.circles) {
     if (enabledViewpoints.some(vp => canCirclesPlace(vp, [circle]))) {
       sharedPoints.add(circle.center)
+    }
+  }
+  // An end of an edge that is clicked in another photo lies where its ray meets the plane of that edge
+  for (const { pointA, pointB, clicks } of project.lines) {
+    const clickedIn = enabledViewpoints.filter(vp => clicks.in(vp).length > 0)
+    if (clickedIn.length === 0) continue
+    for (const end of [pointA, pointB]) {
+      if (new Set([...clickedIn, ...(pointToViewpoints.get(end) ?? [])]).size >= 2) sharedPoints.add(end)
     }
   }
   // One photo with all four corners places a marker, because its size is known

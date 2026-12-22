@@ -9,14 +9,18 @@
  */
 
 import { PROVISIONAL_EDGE, type ArucoMarker } from '../../entities/aruco-marker';
-import type { Circle, CurveClick } from '../../entities/circle';
+import type { Circle } from '../../entities/circle';
+import type { CurveClick } from '../../entities/curve-click';
+import type { Line } from '../../entities/line';
 import type { Viewpoint } from '../../entities/viewpoint';
 import type { WorldPoint } from '../../entities/world-point/WorldPoint';
 import type { IOptimizableCamera } from '../IOptimizable';
 import { fitMarkerPose, markerCornerOffsets, meanSide, solvedCornerPositions } from '../marker-pose';
+import { pixelToWorldRay } from '../../utils/projection';
+import { alongFirst, distance, normalize, subtract } from '../../utils/vec3';
 import { cameraPoseOf } from '../camera-pose';
 import { nearestAngleFinder, referenceFor, solvedCircleShape } from '../circle-geometry';
-import { circleCurvePoint, markerCornerPoint, type NormalSource } from './derived-points';
+import { circleCurvePoint, lineCurvePoint, markerCornerPoint, type NormalSource } from './derived-points';
 import type { CircleVariables, DerivedPoint, MarkerPoseVariables, VariableLayout } from './types';
 
 /**
@@ -45,8 +49,9 @@ export class VariableLayoutBuilder {
   private markers: MarkerPoseVariables[] = [];
 
   private circles = new Map<Circle, { radiusIndex: number; normalIndices: [number, number, number] | null }>();
-  /** Starting angle and variable of every click on a circle */
-  private clickAngles = new Map<CurveClick, number>();
+  /** The variable of every click: its angle along a circle, its fraction of the way along a line */
+  private circleClicks = new Map<CurveClick, number>();
+  private lineClicks = new Map<CurveClick, { line: Line; fractionIndex: number }>();
 
   // Camera position indices: [x, y, z], -1 for locked
   private cameraPosIndices = new Map<string, [number, number, number]>();
@@ -150,7 +155,7 @@ export class VariableLayoutBuilder {
       const finder = finders.get(click.viewpoint) ?? nearestAngleFinder(shape, cameraPoseOf(click.viewpoint));
       finders.set(click.viewpoint, finder);
       const nearest = finder([click.u, click.v]);
-      this.clickAngles.set(click, this.allocate(nearest?.angle ?? 0));
+      this.circleClicks.set(click, this.allocate(nearest?.angle ?? 0));
     }
     const sharing = [...this.circles].find(([other]) => other.radiusOwner === circle.radiusOwner);
     this.circles.set(circle, {
@@ -159,6 +164,16 @@ export class VariableLayoutBuilder {
         ? [this.allocate(shape.normal[0]), this.allocate(shape.normal[1]), this.allocate(shape.normal[2])]
         : null,
     });
+  }
+
+  /**
+   * Add clicks along a line, whose ends must be in the layout too. A click starts where the line passes closest to
+   * what the click looks at.
+   */
+  addLineClicks(line: Line, clicks: Iterable<CurveClick>): void {
+    for (const click of clicks) {
+      this.lineClicks.set(click, { line, fractionIndex: this.allocate(fractionSeenAt(line, click) ?? 0.5) });
+    }
   }
 
   /**
@@ -312,7 +327,7 @@ export class VariableLayoutBuilder {
         get: (variables: Float64Array) => radiusIndex >= 0 ? variables[radiusIndex] : shape.radius,
       };
       for (const click of circle.clicks) {
-        const angleIndex = this.clickAngles.get(click);
+        const angleIndex = this.circleClicks.get(click);
         if (angleIndex === undefined) continue;
         curvePoints.set(click, circleCurvePoint(
           placeholders(), pointSource(circle.center), normal, referenceFor(shape.normal), radius, angleIndex));
@@ -320,12 +335,19 @@ export class VariableLayoutBuilder {
       return { circle, normalIndices, getNormal: normal.get, getRadius: radius.get };
     });
 
+    for (const [click, { line, fractionIndex }] of this.lineClicks) {
+      curvePoints.set(click, lineCurvePoint(
+        placeholders(), pointSource(line.pointA), pointSource(line.pointB), fractionIndex));
+    }
+
     return {
       numVariables,
       initialValues,
       markerPoses: [...this.markers],
       circles,
       derivedPoints: [...cornerPoints.values(), ...curvePoints.values()],
+
+      curveClicks: [...curvePoints.keys()],
 
       getCurvePoint(click: CurveClick): DerivedPoint {
         const point = curvePoints.get(click);
@@ -469,4 +491,13 @@ export function createQuaternionGetter(
     y: yIdx >= 0 ? variables[yIdx] : yLocked,
     z: zIdx >= 0 ? variables[zIdx] : zLocked,
   });
+}
+
+/** Where the line passes closest to what a click looks at, as a fraction of the way between its ends. */
+function fractionSeenAt({ pointA, pointB }: Line, { u, v, viewpoint }: CurveClick): number | null {
+  const [a, b] = [pointA.optimizedXyz, pointB.optimizedXyz];
+  const length = a && b ? distance(a, b) : 0;
+  if (!a || !b || length === 0) return null;
+  const along = alongFirst(a, normalize(subtract(b, a)), viewpoint.position, pixelToWorldRay(u, v, viewpoint));
+  return along === null ? null : along / length;
 }

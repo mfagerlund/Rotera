@@ -484,7 +484,7 @@ export const OptimizationResults: React.FC<OptimizationResultsProps> = observer(
                           <td>{circle.getName()}</td>
                           <td>{circle.radius === null ? '-' : formatNumber(2 * circle.radius)}</td>
                           <td>{circle.clicks.size}</td>
-                          <td>{circle.rmsPixels === null ? '-' : formatNumber(circle.rmsPixels)}</td>
+                          <td>{circle.clicks.rmsPixels === null ? '-' : formatNumber(circle.clicks.rmsPixels)}</td>
                         </tr>
                       ))}
                     </tbody>
