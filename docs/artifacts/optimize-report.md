@@ -39,6 +39,7 @@ describes a mirror image of the real scene, and no right-handed camera can fit t
 
 The "Then" column was measured on scratch copies with the world Y axis mirrored, in the locks and in the
 stored positions. The repo's own fixtures with these names had the same fault and were converted earlier.
+Corrected project files and the comparison with the old camera are in [bisect-report.md](bisect-report.md).
 
 ## Blue and yellow: the clicks don't agree
 

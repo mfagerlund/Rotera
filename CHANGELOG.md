@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Added
+- `docs/artifacts/bisect-report.md`: the 41 imported projects before and after the right-handed camera.
+  Three have the up axis locked with the wrong sign and need a data correction; the solver is unchanged.
 - docstore client as a git submodule at `src/docstore` (type-only TS imported with `.ts`
   extensions; its own node:test suite is excluded from jest, lint and jscpd).
 - Privacy policy and terms pages (`public/privacy.html`, `public/terms.html`), linked from the
