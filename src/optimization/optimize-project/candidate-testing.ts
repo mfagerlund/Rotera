@@ -12,6 +12,7 @@ import { WorldPoint } from '../../entities/world-point';
 import { Viewpoint } from '../../entities/viewpoint';
 import { generateAllInferenceBranches, InferenceBranch } from '../inference-branching';
 import { canInitializeWithVanishingPoints } from '../vanishing-points';
+import { QUALITY_THRESHOLDS } from '../quality-thresholds';
 import { log, logDebug, setCandidateProgress } from '../optimization-logger';
 import { OPTIMIZE_PROJECT_DEFAULTS, type OptimizeProjectOptions } from './types';
 import { getViableStrategies, STRATEGIES, type InitStrategyId } from '../camera-initialization/init-strategy';
@@ -373,8 +374,11 @@ export async function testAllCandidates(
     return null;
   }
 
-  // Use residual (sum of squared errors) as the quality metric
-  const GOOD_ENOUGH_THRESHOLD = 10.0;
+  // Candidates are ranked on the residual (norm over all residuals, constraints included).
+  // It grows with the number of clicks, so whether a probe is good enough to stop the search
+  // is also judged on its RMS reprojection error. When only the residual is good enough, the
+  // strategies not tried yet are still probed, but not further seeds of those already tried.
+  const GOOD_ENOUGH_RESIDUAL = 10.0;
 
   // Save original state
   const originalState = saveProjectState(project);
@@ -413,10 +417,17 @@ export async function testAllCandidates(
   const PROBE_ITERATIONS = Math.min(options.maxIterations ?? 200, 200);
 
   let bestResidual = Infinity;
+  let bestRms = Infinity;
   let bestCandidate: OptimizationCandidate | null = null;
+  const probedStrategies = new Map<InitStrategyId | undefined, number>();
 
   for (let i = 0; i < candidatesToTest.length; i++) {
     const candidate = candidatesToTest[i];
+    const probedSeed = probedStrategies.get(candidate.initStrategy);
+    if (bestResidual < GOOD_ENOUGH_RESIDUAL && probedSeed !== undefined && probedSeed !== candidate.seed) {
+      continue;
+    }
+    probedStrategies.set(candidate.initStrategy, candidate.seed);
     setCandidateProgress(i + 1, candidatesToTest.length);
     restoreProjectState(project, originalState);
 
@@ -428,6 +439,7 @@ export async function testAllCandidates(
 
       if (residual < bestResidual) {
         bestResidual = residual;
+        bestRms = probeResult.rmsReprojectionError ?? Infinity;
         bestCandidate = candidate;
       }
 
@@ -439,7 +451,8 @@ export async function testAllCandidates(
     // stop early only once a whole start group (strategy + seed) has been probed.
     const next = candidatesToTest[i + 1];
     const groupDone = !next || next.initStrategy !== candidate.initStrategy || next.seed !== candidate.seed;
-    if (groupDone && bestCandidate && bestResidual < GOOD_ENOUGH_THRESHOLD) {
+    const goodEnough = bestResidual < GOOD_ENOUGH_RESIDUAL && bestRms < QUALITY_THRESHOLDS.EXCELLENT;
+    if (groupDone && bestCandidate && goodEnough) {
       log(`[Candidate] Early winner: ${bestCandidate.description} - skipping remaining start groups`);
       break;
     }

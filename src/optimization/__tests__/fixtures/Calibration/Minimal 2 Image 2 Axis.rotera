@@ -1,0 +1,745 @@
+{
+  "formatVersion": 1,
+  "name": "Minimal 2 Image 2 Axis",
+  "worldPoints": [
+    {
+      "id": "WorldPoint_0",
+      "name": "O",
+      "lockedXyz": [
+        0,
+        0,
+        0
+      ],
+      "inferredXyz": [
+        0,
+        0,
+        0
+      ],
+      "optimizedXyz": [
+        0,
+        0,
+        0
+      ],
+      "color": "#FF6B6B",
+      "lastResiduals": [
+        -0.033887906,
+        0.023314169,
+        0.027040883,
+        -0.040928261
+      ]
+    },
+    {
+      "id": "WorldPoint_1",
+      "name": "Y",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        0,
+        -10,
+        0
+      ],
+      "optimizedXyz": [
+        0,
+        -10,
+        0
+      ],
+      "color": "#4ECDC4",
+      "lastResiduals": [
+        0.23331547,
+        -0.1662762,
+        -0.22483995,
+        0.17916783
+      ]
+    },
+    {
+      "id": "WorldPoint_2",
+      "name": "WP3",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        0,
+        0
+      ],
+      "optimizedXyz": [
+        -9.990071,
+        0,
+        0
+      ],
+      "color": "#45B7D1",
+      "lastResiduals": [
+        -0.087505048,
+        0.062186962,
+        0.086467896,
+        -0.064641242
+      ]
+    },
+    {
+      "id": "WorldPoint_3",
+      "name": "WP4",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "optimizedXyz": [
+        0.14587945,
+        -0.006940344,
+        -9.9321694
+      ],
+      "color": "#FFA07A",
+      "lastResiduals": [
+        0.056629768,
+        -0.038268135,
+        -0.061921234,
+        0.044391628
+      ]
+    },
+    {
+      "id": "WorldPoint_4",
+      "name": "WP5",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "optimizedXyz": [
+        -9.9699564,
+        -9.954676,
+        -10.001743
+      ],
+      "color": "#98D8C8",
+      "lastResiduals": [
+        0.13029442,
+        -0.08854497,
+        -0.13116663,
+        0.093556952
+      ]
+    },
+    {
+      "id": "WorldPoint_5",
+      "name": "WP6",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "optimizedXyz": [
+        -10.074247,
+        -9.9597219,
+        -0.040996644
+      ],
+      "color": "#F7DC6F",
+      "lastResiduals": [
+        -0.10828891,
+        0.069422231,
+        0.10278089,
+        -0.077192326
+      ]
+    },
+    {
+      "id": "WorldPoint_6",
+      "name": "WP7",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "optimizedXyz": [
+        0.015030168,
+        -10.010389,
+        -9.9871752
+      ],
+      "color": "#BB8FCE",
+      "lastResiduals": [
+        -0.26187576,
+        0.18551399,
+        0.27623285,
+        -0.18963862
+      ]
+    },
+    {
+      "id": "WorldPoint_7",
+      "name": "WP8",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "optimizedXyz": [
+        -9.9096613,
+        0.059061816,
+        -9.9957626
+      ],
+      "color": "#85C1E2",
+      "lastResiduals": [
+        0.1422892,
+        -0.09255801,
+        -0.1481526,
+        0.10986679
+      ]
+    },
+    {
+      "id": "WorldPoint_8",
+      "name": "WP9",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "optimizedXyz": [
+        -4.9604829,
+        0.025056488,
+        -5.0008391
+      ],
+      "color": "#F8B739",
+      "lastResiduals": [
+        -0.067832598,
+        0.0435993,
+        0.070316449,
+        -0.052691822
+      ]
+    }
+  ],
+  "viewpoints": [
+    {
+      "id": "Viewpoint_9",
+      "name": "C1",
+      "filename": "C1.png",
+      "imageHash": "bf9a8c135e0045339d6e3c1b540c7139e3b3591ec98c4beb90298af760b5bd17",
+      "imageWidth": 1107,
+      "imageHeight": 793,
+      "focalLength": 1956.6682,
+      "principalPointX": 553.5,
+      "principalPointY": 396.5,
+      "skewCoefficient": 0,
+      "aspectRatio": 1,
+      "useSimpleIntrinsics": true,
+      "isPossiblyCropped": false,
+      "radialDistortion": [
+        0,
+        0,
+        0
+      ],
+      "tangentialDistortion": [
+        0,
+        0
+      ],
+      "position": [
+        51.460437,
+        -41.734624,
+        59.757261
+      ],
+      "rotation": [
+        0.16369,
+        0.91864752,
+        -0.063175936,
+        -0.35397899
+      ],
+      "calibrationAccuracy": 0,
+      "isProcessed": false,
+      "opacity": 1,
+      "color": "#ffff00",
+      "isPoseLocked": false,
+      "lastResiduals": [
+        -7.6272322e-14,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "Viewpoint_10",
+      "name": "C2",
+      "filename": "C2.png",
+      "imageHash": "4192ec7321f9b0cb16586220d5c83012469a9b9fd14677b79b1831ff2960c1ae",
+      "imageWidth": 1105,
+      "imageHeight": 797,
+      "focalLength": 2035.0565,
+      "principalPointX": 552.5,
+      "principalPointY": 398.5,
+      "skewCoefficient": 0,
+      "aspectRatio": 1,
+      "useSimpleIntrinsics": true,
+      "isPossiblyCropped": false,
+      "radialDistortion": [
+        0,
+        0,
+        0
+      ],
+      "tangentialDistortion": [
+        0,
+        0
+      ],
+      "position": [
+        76.96516,
+        12.295388,
+        33.877988
+      ],
+      "rotation": [
+        -0.099319262,
+        0.85212889,
+        0.058785903,
+        -0.51044712
+      ],
+      "calibrationAccuracy": 0,
+      "isProcessed": false,
+      "opacity": 1,
+      "color": "#ffff00",
+      "isPoseLocked": false,
+      "lastResiduals": [
+        -4.5630166e-14,
+        0,
+        0
+      ]
+    }
+  ],
+  "lines": [
+    {
+      "id": "Line_9",
+      "name": "",
+      "pointAId": "WorldPoint_0",
+      "pointBId": "WorldPoint_1",
+      "color": "#0696d7",
+      "isConstruction": false,
+      "lineStyle": "solid",
+      "thickness": 1,
+      "direction": "y",
+      "targetLength": 10,
+      "tolerance": 0.001,
+      "lastResiduals": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "Line_10",
+      "name": "",
+      "pointAId": "WorldPoint_0",
+      "pointBId": "WorldPoint_2",
+      "color": "#0696d7",
+      "isConstruction": false,
+      "lineStyle": "solid",
+      "thickness": 1,
+      "direction": "x",
+      "tolerance": 0.001,
+      "lastResiduals": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "Line_11",
+      "name": "",
+      "pointAId": "WorldPoint_0",
+      "pointBId": "WorldPoint_3",
+      "color": "#0696d7",
+      "isConstruction": false,
+      "lineStyle": "solid",
+      "thickness": 1,
+      "direction": "free",
+      "tolerance": 0.001
+    },
+    {
+      "id": "Line_12",
+      "name": "",
+      "pointAId": "WorldPoint_5",
+      "pointBId": "WorldPoint_2",
+      "color": "#0696d7",
+      "isConstruction": false,
+      "lineStyle": "solid",
+      "thickness": 1,
+      "direction": "free",
+      "tolerance": 0.001
+    },
+    {
+      "id": "Line_13",
+      "name": "",
+      "pointAId": "WorldPoint_5",
+      "pointBId": "WorldPoint_4",
+      "color": "#0696d7",
+      "isConstruction": false,
+      "lineStyle": "solid",
+      "thickness": 1,
+      "direction": "free",
+      "tolerance": 0.001
+    },
+    {
+      "id": "Line_14",
+      "name": "",
+      "pointAId": "WorldPoint_6",
+      "pointBId": "WorldPoint_4",
+      "color": "#0696d7",
+      "isConstruction": false,
+      "lineStyle": "solid",
+      "thickness": 1,
+      "direction": "free",
+      "tolerance": 0.001
+    },
+    {
+      "id": "Line_15",
+      "name": "",
+      "pointAId": "WorldPoint_6",
+      "pointBId": "WorldPoint_1",
+      "color": "#0696d7",
+      "isConstruction": false,
+      "lineStyle": "solid",
+      "thickness": 1,
+      "direction": "free",
+      "tolerance": 0.001
+    },
+    {
+      "id": "Line_16",
+      "name": "",
+      "pointAId": "WorldPoint_1",
+      "pointBId": "WorldPoint_5",
+      "color": "#0696d7",
+      "isConstruction": false,
+      "lineStyle": "solid",
+      "thickness": 1,
+      "direction": "free",
+      "tolerance": 0.001
+    },
+    {
+      "id": "Line_17",
+      "name": "",
+      "pointAId": "WorldPoint_6",
+      "pointBId": "WorldPoint_3",
+      "color": "#0696d7",
+      "isConstruction": false,
+      "lineStyle": "solid",
+      "thickness": 1,
+      "direction": "free",
+      "tolerance": 0.001
+    },
+    {
+      "id": "Line_18",
+      "name": "",
+      "pointAId": "WorldPoint_7",
+      "pointBId": "WorldPoint_2",
+      "color": "#0696d7",
+      "isConstruction": false,
+      "lineStyle": "solid",
+      "thickness": 1,
+      "direction": "free",
+      "tolerance": 0.001
+    },
+    {
+      "id": "Line_19",
+      "name": "",
+      "pointAId": "WorldPoint_3",
+      "pointBId": "WorldPoint_7",
+      "color": "#0696d7",
+      "isConstruction": false,
+      "lineStyle": "solid",
+      "thickness": 1,
+      "direction": "free",
+      "tolerance": 0.001
+    },
+    {
+      "id": "Line_20",
+      "name": "",
+      "pointAId": "WorldPoint_4",
+      "pointBId": "WorldPoint_7",
+      "color": "#0696d7",
+      "isConstruction": false,
+      "lineStyle": "solid",
+      "thickness": 1,
+      "direction": "free",
+      "tolerance": 0.001
+    }
+  ],
+  "imagePoints": [
+    {
+      "id": "ImagePoint_21",
+      "worldPointId": "WorldPoint_0",
+      "viewpointId": "Viewpoint_10",
+      "u": 397.22,
+      "v": 573.18,
+      "confidence": 1,
+      "lastResiduals": [
+        -0.033887906,
+        0.023314169
+      ]
+    },
+    {
+      "id": "ImagePoint_22",
+      "worldPointId": "WorldPoint_1",
+      "viewpointId": "Viewpoint_10",
+      "u": 401.34251,
+      "v": 340.34076,
+      "confidence": 1,
+      "lastResiduals": [
+        0.23331547,
+        -0.1662762
+      ]
+    },
+    {
+      "id": "ImagePoint_23",
+      "worldPointId": "WorldPoint_2",
+      "viewpointId": "Viewpoint_10",
+      "u": 308.42,
+      "v": 601.1,
+      "confidence": 1,
+      "lastResiduals": [
+        -0.087505048,
+        0.062186962
+      ]
+    },
+    {
+      "id": "ImagePoint_24",
+      "worldPointId": "WorldPoint_3",
+      "viewpointId": "Viewpoint_10",
+      "u": 606.98,
+      "v": 588.54,
+      "confidence": 1,
+      "lastResiduals": [
+        0.056629768,
+        -0.038268135
+      ]
+    },
+    {
+      "id": "ImagePoint_25",
+      "worldPointId": "WorldPoint_0",
+      "viewpointId": "Viewpoint_9",
+      "u": 596.38,
+      "v": 660.58,
+      "confidence": 1,
+      "lastResiduals": [
+        0.027040883,
+        -0.040928261
+      ]
+    },
+    {
+      "id": "ImagePoint_26",
+      "worldPointId": "WorldPoint_1",
+      "viewpointId": "Viewpoint_9",
+      "u": 598.42,
+      "v": 454.94,
+      "confidence": 1,
+      "lastResiduals": [
+        -0.22483995,
+        0.17916783
+      ]
+    },
+    {
+      "id": "ImagePoint_27",
+      "worldPointId": "WorldPoint_2",
+      "viewpointId": "Viewpoint_9",
+      "u": 440.42,
+      "v": 595.18,
+      "confidence": 1,
+      "lastResiduals": [
+        0.086467896,
+        -0.064641242
+      ]
+    },
+    {
+      "id": "ImagePoint_28",
+      "worldPointId": "WorldPoint_3",
+      "viewpointId": "Viewpoint_9",
+      "u": 732.58,
+      "v": 589.9,
+      "confidence": 1,
+      "lastResiduals": [
+        -0.061921234,
+        0.044391628
+      ]
+    },
+    {
+      "id": "ImagePoint_29",
+      "worldPointId": "WorldPoint_4",
+      "viewpointId": "Viewpoint_10",
+      "u": 505.1,
+      "v": 412.06,
+      "confidence": 1,
+      "lastResiduals": [
+        0.13029442,
+        -0.08854497
+      ]
+    },
+    {
+      "id": "ImagePoint_30",
+      "worldPointId": "WorldPoint_4",
+      "viewpointId": "Viewpoint_9",
+      "u": 578.74,
+      "v": 350.86,
+      "confidence": 1,
+      "lastResiduals": [
+        -0.13116663,
+        0.093556952
+      ]
+    },
+    {
+      "id": "ImagePoint_31",
+      "worldPointId": "WorldPoint_5",
+      "viewpointId": "Viewpoint_10",
+      "u": 314.7,
+      "v": 389.66,
+      "confidence": 1,
+      "lastResiduals": [
+        -0.10828891,
+        0.069422231
+      ]
+    },
+    {
+      "id": "ImagePoint_32",
+      "worldPointId": "WorldPoint_6",
+      "viewpointId": "Viewpoint_10",
+      "u": 605.82,
+      "v": 366.94,
+      "confidence": 1,
+      "lastResiduals": [
+        -0.26187576,
+        0.18551399
+      ]
+    },
+    {
+      "id": "ImagePoint_33",
+      "worldPointId": "WorldPoint_7",
+      "viewpointId": "Viewpoint_10",
+      "u": 504.18,
+      "v": 615.54,
+      "confidence": 1,
+      "lastResiduals": [
+        0.1422892,
+        -0.09255801
+      ]
+    },
+    {
+      "id": "ImagePoint_34",
+      "worldPointId": "WorldPoint_5",
+      "viewpointId": "Viewpoint_9",
+      "u": 435.54,
+      "v": 401.62,
+      "confidence": 1,
+      "lastResiduals": [
+        0.10278089,
+        -0.077192326
+      ]
+    },
+    {
+      "id": "ImagePoint_35",
+      "worldPointId": "WorldPoint_6",
+      "viewpointId": "Viewpoint_9",
+      "u": 737.5,
+      "v": 396.3,
+      "confidence": 1,
+      "lastResiduals": [
+        0.27623285,
+        -0.18963862
+      ]
+    },
+    {
+      "id": "ImagePoint_36",
+      "worldPointId": "WorldPoint_7",
+      "viewpointId": "Viewpoint_9",
+      "u": 578.66,
+      "v": 533.62,
+      "confidence": 1,
+      "lastResiduals": [
+        -0.1481526,
+        0.10986679
+      ]
+    },
+    {
+      "id": "ImagePoint_37",
+      "worldPointId": "WorldPoint_8",
+      "viewpointId": "Viewpoint_10",
+      "u": 454.68,
+      "v": 595.72,
+      "confidence": 1,
+      "lastResiduals": [
+        -0.067832598,
+        0.0435993
+      ]
+    },
+    {
+      "id": "ImagePoint_38",
+      "worldPointId": "WorldPoint_8",
+      "viewpointId": "Viewpoint_9",
+      "u": 586.72,
+      "v": 592.64,
+      "confidence": 1,
+      "lastResiduals": [
+        0.070316449,
+        -0.052691822
+      ]
+    }
+  ],
+  "constraints": [],
+  "showPointNames": true,
+  "autoSave": true,
+  "theme": "dark",
+  "measurementUnits": "meters",
+  "precisionDigits": 3,
+  "showConstraintGlyphs": true,
+  "showMeasurements": true,
+  "autoOptimize": false,
+  "gridVisible": true,
+  "snapToGrid": false,
+  "defaultWorkspace": "world",
+  "showConstructionGeometry": true,
+  "enableSmartSnapping": true,
+  "constraintPreview": true,
+  "visualFeedbackLevel": "standard",
+  "viewSettings": {
+    "visibility": {
+      "worldPoints": true,
+      "lines": true,
+      "planes": true,
+      "vanishingLines": true,
+      "vanishingPoints": true,
+      "perspectiveGrid": false,
+      "reprojectionErrors": false,
+      "cameraVanishingGeometry": true
+    },
+    "locking": {
+      "worldPoints": false,
+      "lines": false,
+      "planes": false,
+      "vanishingLines": false
+    },
+    "isExpanded": false
+  },
+  "optimizationMaxIterations": 2000,
+  "leftSidebarWidth": 180,
+  "imageHeights": {},
+  "lockCameraPoses": false
+}
