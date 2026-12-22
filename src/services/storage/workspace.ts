@@ -8,12 +8,11 @@ import { useSyncExternalStore } from 'react'
 import { DocstoreClient } from '../../docstore/core/client.ts'
 import { DocstoreWorkspace } from '../../docstore/browser/workspace.ts'
 import type { ReadableStore } from '../../docstore/browser/store.ts'
-import { dirOf } from '../../docstore/core/paths.ts'
 import { localStorageTokens } from '../../docstore/index.ts'
 import { DOCSTORE_APP, DOCSTORE_URL, PROJECT_KIND } from './config'
+import { copyDeviceProjects } from './device-projects'
 import { setImageStore } from './images'
 import { LocalClient } from './local-client'
-import { createProject, projectFromContent } from './project-storage'
 
 const cloudClient = new DocstoreClient({
   url: import.meta.env.VITE_DOCSTORE_URL ?? DOCSTORE_URL,
@@ -54,29 +53,9 @@ export async function countDeviceProjects(): Promise<number> {
   return (await local.manifest()).length
 }
 
-/**
- * Copy every project made on this device into the account, images first, then delete the device
- * copies that landed. Returns how many came across.
- */
-export async function uploadDeviceProjects(): Promise<number> {
-  let copied = 0
-  for (const entry of await local.manifest()) {
-    try {
-      const doc = await local.read(entry.path)
-      if (!doc) continue
-      const project = projectFromContent(doc.content, entry.path)
-      for (const vp of project.viewpoints) {
-        if (vp.imageHash) await cloud.putBlob(await local.getBlob(vp.imageHash))
-      }
-      const { result } = await createProject(cloud, dirOf(entry.path), project)
-      if (!result.ok) continue
-      await local.remove(entry.path)
-      copied++
-    } catch (error) {
-      console.error(`Failed to copy project "${entry.path}" to the account:`, error)
-    }
-  }
-  return copied
+/** Copy this device's projects into the account; returns how many the server confirmed. */
+export function uploadDeviceProjects(): Promise<number> {
+  return copyDeviceProjects(local, cloud)
 }
 
 /** React binding for any docstore store. */

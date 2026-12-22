@@ -11,7 +11,8 @@ import { Project } from '../../../entities/project'
 import { Viewpoint } from '../../../entities/viewpoint/Viewpoint'
 import { WorldPoint } from '../../../entities/world-point/WorldPoint'
 import { setImageStore, storeImage, imageBlob, blobToDataUrl } from '../images'
-import { createProject, openProject, projectFromContent, saveProject } from '../project-storage'
+import { copyDeviceProjects } from '../device-projects'
+import { createProject, openProject, projectFromContent, projectStats, saveProject } from '../project-storage'
 import { exportRoteraText, importRoteraText } from '../rotera-file'
 import { LocalClient } from '../local-client'
 
@@ -88,6 +89,60 @@ describe('project storage', () => {
     await createProject(ws, '', second)
     expect(second.name).toBe('House (2)')
     expect(server.rows.has('House (2)')).toBe(true)
+  })
+})
+
+describe('project cards', () => {
+  it('gives each signed-out project its own counts', async () => {
+    const ws = server.workspace()
+    await ws.start()
+    const withPoint = await projectWithImage()
+    await createProject(ws, '', withPoint)
+    await createProject(ws, '', Project.create('Empty'))
+    await ws.refresh()
+
+    const cachedContent = { getContent: async (path: string) => {
+      const row = server.rows.get(path)
+      return row && { hash: row.entry.hash, content: row.content }
+    } }
+    Object.assign(ws.sync, { cache: cachedContent }) // no IndexedDB in jsdom
+
+    const stats = new Map<string, number | undefined>()
+    for (const entry of ws.entries.get()) {
+      stats.set(entry.path, (await projectStats(ws, entry))?.worldPointCount)
+    }
+    expect(stats.get('House')).toBe(1)
+    expect(stats.get('Empty')).toBe(0)
+  })
+})
+
+describe('copying device projects to the account', () => {
+  const deviceWithProject = async () => {
+    const device = new TestServer()
+    setImageStore(device.workspace())
+    await createProject(device.workspace(), '', await projectWithImage())
+    return device
+  }
+
+  it('deletes the device copy once the server has the project', async () => {
+    const device = await deviceWithProject()
+
+    expect(await copyDeviceProjects(device, server.workspace())).toBe(1)
+
+    expect(server.rows.has('House')).toBe(true)
+    expect(await device.manifest()).toHaveLength(0)
+  })
+
+  it('keeps the device copy when the write was only queued', async () => {
+    const device = await deviceWithProject()
+    const cloud = server.workspace()
+    const create = cloud.create.bind(cloud)
+    jest.spyOn(cloud, 'create').mockImplementation(path =>
+      Object.assign(create(path), { save: () => Promise.resolve({ ok: 'queued' }) }))
+
+    expect(await copyDeviceProjects(device, cloud)).toBe(0)
+
+    expect(await device.manifest()).toHaveLength(1)
   })
 })
 

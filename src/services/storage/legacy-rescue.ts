@@ -72,8 +72,8 @@ export async function importLegacyProjects(ws: DocstoreWorkspace): Promise<numbe
           const viewpoint = dto.viewpoints?.find(v => v.filename === image.metadata.originalFilename)
           if (viewpoint) viewpoint.url = await blobToDataUrl(image.blob)
         }
-        await createProject(ws, folderPath(stored.folderId), await importRoteraText(JSON.stringify(dto)))
-        imported++
+        const { result } = await createProject(ws, folderPath(stored.folderId), await importRoteraText(JSON.stringify(dto)))
+        if (result.ok) imported++
       } catch (error) {
         console.error(`Failed to rescue project "${stored.name}":`, error)
       }

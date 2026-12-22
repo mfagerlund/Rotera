@@ -92,11 +92,13 @@ export async function moveProject(ws: DocstoreWorkspace, path: string, folder: s
   return outcome.ok
 }
 
+/** By document and content: signed out, the hash is only a version number that every project shares. */
 const statsCache = new Map<string, ProjectStats | null>()
 
 /** Counts for a project card, from the locally cached content. Null when not cached. */
 export async function projectStats(ws: DocstoreWorkspace, entry: DocEntry): Promise<ProjectStats | null> {
-  const known = statsCache.get(entry.hash)
+  const key = `${entry.id}:${entry.hash}`
+  const known = statsCache.get(key)
   if (known !== undefined) return known
   const cached = await ws.sync.cache?.getContent(entry.path)
   if (!cached || cached.hash !== entry.hash) return null
@@ -111,6 +113,6 @@ export async function projectStats(ws: DocstoreWorkspace, entry: DocEntry): Prom
   } catch {
     stats = null
   }
-  statsCache.set(entry.hash, stats)
+  statsCache.set(key, stats)
   return stats
 }

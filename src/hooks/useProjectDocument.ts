@@ -9,6 +9,7 @@ import { saveProject } from '../services/storage/project-storage'
 import { attachThumbnail } from '../services/storage/thumbnail'
 
 const SAVE_DELAY_MS = 1500
+const SAVE_RETRY_MS = 15000
 const THUMBNAIL_INTERVAL_MS = 20000
 
 /** Where the open project stands against the server. */
@@ -20,6 +21,7 @@ export function useProjectDocument(doc: OpenDocument, project: Project | null) {
   const dirty = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const inflight = useRef<Promise<void> | null>(null)
+  const active = useRef(false)
   const lastThumbnail = useRef(0)
 
   const write = useCallback(async () => {
@@ -57,11 +59,16 @@ export function useProjectDocument(doc: OpenDocument, project: Project | null) {
     } finally {
       inflight.current = null
     }
+    // Still dirty with no edit waiting: the save failed. Try again without needing another edit.
+    if (active.current && dirty.current && !timer.current) {
+      timer.current = setTimeout(() => void flush(), SAVE_RETRY_MS)
+    }
   }, [write])
 
   useEffect(() => {
     if (!project) return
     lastThumbnail.current = 0
+    active.current = true
     const dispose = reaction(
       () => Serialization.serialize(project),
       () => {
@@ -73,9 +80,25 @@ export function useProjectDocument(doc: OpenDocument, project: Project | null) {
     )
     return () => {
       dispose()
+      active.current = false
       if (timer.current) clearTimeout(timer.current)
+      timer.current = null
     }
   }, [project, flush])
+
+  // Closing or leaving the tab inside the save delay must not lose the last edits.
+  useEffect(() => {
+    const flushHidden = () => {
+      if (document.visibilityState === 'hidden') void flush()
+    }
+    const flushNow = () => void flush()
+    document.addEventListener('visibilitychange', flushHidden)
+    window.addEventListener('pagehide', flushNow)
+    return () => {
+      document.removeEventListener('visibilitychange', flushHidden)
+      window.removeEventListener('pagehide', flushNow)
+    }
+  }, [flush])
 
   // A queued write the outbox later flushed, or a resolved conflict, settles the state.
   useEffect(() => doc.conflict.subscribe(conflict => {
@@ -87,6 +110,7 @@ export function useProjectDocument(doc: OpenDocument, project: Project | null) {
   const markSaved = useCallback(() => {
     dirty.current = false
     if (timer.current) clearTimeout(timer.current)
+    timer.current = null
     setState('saved')
   }, [])
 
