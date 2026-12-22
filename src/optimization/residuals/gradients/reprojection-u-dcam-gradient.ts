@@ -5,14 +5,16 @@ export interface ReprojectionUDcamGradResult {
   dcamX: number;
   dcamY: number;
   dcamZ: number;
+  dfocal: number;
+  dcenter: number;
 }
 
 export function reprojection_u_dcam(
   camX: number,
   camY: number,
   camZ: number,
-  fx: number,
-  cx: number,
+  focal: number,
+  center: number,
   k1: number,
   k2: number,
   k3: number,
@@ -29,7 +31,7 @@ export function reprojection_u_dcam(
   const radial = 1 + k1 * r2 + k2 * r4 + k3 * r6;
   const tangX = 2 * p1 * normX * normY + p2 * (r2 + 2 * normX * normX);
   const distortedX = normX * radial + tangX;
-  const u = fx * distortedX + cx;
+  const u = focal * distortedX + center;
   return u - observedU;
 }
 
@@ -37,8 +39,8 @@ export function reprojection_u_dcam_grad(
   camX: number,
   camY: number,
   camZ: number,
-  fx: number,
-  cx: number,
+  focal: number,
+  center: number,
   k1: number,
   k2: number,
   k3: number,
@@ -55,7 +57,7 @@ export function reprojection_u_dcam_grad(
   const radial = 1 + k1 * r2 + k2 * r4 + k3 * r6;
   const tangX = 2 * p1 * normX * normY + p2 * (r2 + 2 * normX * normX);
   const distortedX = normX * radial + tangX;
-  const u = fx * distortedX + cx;
+  const u = focal * distortedX + center;
   const value = u - observedU;
 
   // Gradients
@@ -74,14 +76,18 @@ export function reprojection_u_dcam_grad(
   const _tmp16 = -_tmp24 - _tmp25;
   const _tmp18 = 2 * r2 * _tmp16;
 
-  const dcamX = fx * (2 * p2 * _tmp0 * (normX + 2 * normX) + _tmp0 * _tmp1 + normX * (2 * (k1 * _tmp4 + k2 * _tmp5) + k3 * 2 * (r2 * _tmp5 + r4 * _tmp4)));
-  const dcamY = fx * (p2 * _tmp20 + normX * (2 * (k1 * _tmp8 + k2 * _tmp9) + k3 * 2 * (r2 * _tmp9 + r4 * _tmp8) + p1 * _tmp0 * 2));
-  const dcamZ = fx * (p2 * 2 * (_tmp24 * -3 - _tmp25) + normX * ((2 * (k1 * _tmp16 + k2 * _tmp18) + k3 * 2 * (r2 * _tmp18 + r4 * _tmp16)) - p1 * _tmp23 * 2) - _tmp22 * _tmp1);
+  const dcamX = focal * (2 * p2 * _tmp0 * (normX + 2 * normX) + _tmp0 * _tmp1 + normX * (2 * (k1 * _tmp4 + k2 * _tmp5) + k3 * 2 * (r2 * _tmp5 + r4 * _tmp4)));
+  const dcamY = focal * (p2 * _tmp20 + normX * (2 * (k1 * _tmp8 + k2 * _tmp9) + k3 * 2 * (r2 * _tmp9 + r4 * _tmp8) + p1 * _tmp0 * 2));
+  const dcamZ = focal * (p2 * 2 * (_tmp24 * -3 - _tmp25) + normX * ((2 * (k1 * _tmp16 + k2 * _tmp18) + k3 * 2 * (r2 * _tmp18 + r4 * _tmp16)) - p1 * _tmp23 * 2) - _tmp22 * _tmp1);
+  const dfocal = distortedX;
+  const dcenter = 1;
 
   return {
     value,
     dcamX,
     dcamY,
     dcamZ,
+    dfocal,
+    dcenter,
   };
 }
