@@ -25,7 +25,6 @@ interface UseBottomPanelHandlersProps {
   setEditingCoplanarConstraint: (constraint: CoplanarPointsConstraint | null) => void
   setActiveTool: (tool: ActiveTool) => void
   closeWorldPointEdit: () => void
-  saveProject: () => void
   worldViewRef: React.RefObject<WorldViewRef>
 }
 
@@ -43,7 +42,6 @@ export const useBottomPanelHandlers = ({
   setEditingCoplanarConstraint,
   setActiveTool,
   closeWorldPointEdit,
-  saveProject,
   worldViewRef,
 }: UseBottomPanelHandlersProps) => {
   const handleEditLine = useCallback((line: Line) => {
@@ -55,10 +53,6 @@ export const useBottomPanelHandlers = ({
     if (!project) return
     Array.from(project.lines).forEach(line => deleteLine(line))
   }, [project, deleteLine])
-
-  const handleUpdateLine = useCallback(() => {
-    saveProject()
-  }, [saveProject])
 
   const handleSelectLine = useCallback((line: Line) => {
     handleEntityClick(line, false, false)
@@ -151,7 +145,6 @@ export const useBottomPanelHandlers = ({
   return {
     handleEditLine,
     handleDeleteAllLines,
-    handleUpdateLine,
     handleSelectLine,
     handleDeleteAllImagePoints,
     handleDeleteAllConstraints,

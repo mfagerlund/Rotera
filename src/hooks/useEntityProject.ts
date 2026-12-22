@@ -59,14 +59,9 @@ export const useEntityProject = () => {
     setEntityProject(newProject)
   }
 
-  const saveProject = () => {
-    // No-op for now - IndexedDB save is handled by MainLayout
-  }
-
   return {
     project: entityProject,
     setProject: handleSetProject,
-    saveProject,
     currentViewpoint,
     setCurrentViewpoint,
     isLoading,

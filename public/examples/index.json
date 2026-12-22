@@ -152,6 +152,14 @@
       "file": "Calibration/Fixture With 2 Images.rotera",
       "difficulty": "intermediate",
       "concepts": ["multi-camera"]
+    },
+    {
+      "id": "spray-can-markers",
+      "name": "Spray Can With Markers",
+      "description": "Three photos of a can on a sheet of 30 mm markers. Circles give its height and the diameter of its rim.",
+      "file": "Spray Can/Spray Can With Markers.rotera",
+      "difficulty": "intermediate",
+      "concepts": ["markers", "circles", "multi-camera"]
     }
   ]
 }

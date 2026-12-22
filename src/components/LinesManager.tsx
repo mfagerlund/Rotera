@@ -11,6 +11,7 @@ import { Line } from '../entities/line'
 import { WorldPoint } from '../entities/world-point'
 import { useConfirm } from './ConfirmDialog'
 import { getEntityKey } from '../utils/entityKeys'
+import type { LineUpdates } from '../hooks/useDomainOperations'
 
 interface LinesManagerProps {
   isOpen: boolean
@@ -21,7 +22,7 @@ interface LinesManagerProps {
   onEditLine?: (line: Line) => void
   onDeleteLine?: (line: Line) => void
   onDeleteAllLines?: () => void
-  onUpdateLine?: (updatedLine: Line) => void
+  onUpdateLine?: (line: Line, updates: LineUpdates) => void
   onToggleLineVisibility?: (line: Line) => void
   onSelectLine?: (line: Line) => void
   onCreateLine?: (pointA: WorldPoint, pointB: WorldPoint, constraints?: any) => void
@@ -52,8 +53,8 @@ export const LinesManager: React.FC<LinesManagerProps> = observer(({
     setEditingLine(null)
   }
 
-  const handleUpdateLine = (updatedLine: Line) => {
-    onUpdateLine?.(updatedLine)
+  const handleUpdateLine = (line: Line, updates: LineUpdates) => {
+    onUpdateLine?.(line, updates)
     setEditingLine(null)
   }
 

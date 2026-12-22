@@ -95,7 +95,7 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
         <button className="about-modal__close" onClick={onClose}>
           <FontAwesomeIcon icon={faTimes} />
         </button>
-        <div style={{ padding: '20px' }}>
+        <div style={{ padding: '20px', overflowY: 'auto' }}>
           <h3 style={{ margin: '0 0 12px 0' }}>
             Detect Markers — {viewpoint.getName()}
           </h3>

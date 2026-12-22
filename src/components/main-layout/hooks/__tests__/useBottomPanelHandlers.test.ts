@@ -29,7 +29,6 @@ function setup() {
     setEditingCoplanarConstraint: noop,
     setActiveTool: noop,
     closeWorldPointEdit: noop,
-    saveProject: noop,
     worldViewRef: { current: null },
   }))
   return { project, vp1, vp2, wp, handlers: result.current }

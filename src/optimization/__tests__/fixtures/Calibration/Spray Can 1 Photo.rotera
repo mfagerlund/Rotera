@@ -1,0 +1,1240 @@
+{
+  "formatVersion": 5,
+  "name": "can",
+  "worldPoints": [
+    {
+      "id": "WorldPoint_0",
+      "name": "Marker_23_TL",
+      "lockedXyz": [
+        -30,
+        0,
+        -30
+      ],
+      "inferredXyz": [
+        -30,
+        0,
+        -30
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_1",
+      "name": "Marker_23_TR",
+      "lockedXyz": [
+        0,
+        0,
+        -30
+      ],
+      "inferredXyz": [
+        0,
+        0,
+        -30
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_2",
+      "name": "R",
+      "lockedXyz": [
+        0,
+        0,
+        0
+      ],
+      "inferredXyz": [
+        0,
+        0,
+        0
+      ],
+      "color": "#ff9800"
+    },
+    {
+      "id": "WorldPoint_3",
+      "name": "Marker_23_BL",
+      "lockedXyz": [
+        -30,
+        0,
+        0
+      ],
+      "inferredXyz": [
+        -30,
+        0,
+        0
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_4",
+      "name": "Marker_6_TL",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_5",
+      "name": "Marker_6_TR",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_6",
+      "name": "Marker_6_BR",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#ff9800"
+    },
+    {
+      "id": "WorldPoint_7",
+      "name": "Marker_6_BL",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_8",
+      "name": "Marker_5_TL",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_9",
+      "name": "Marker_5_TR",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_10",
+      "name": "Marker_5_BR",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#ff9800"
+    },
+    {
+      "id": "WorldPoint_11",
+      "name": "Marker_5_BL",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_12",
+      "name": "Marker_4_TL",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_13",
+      "name": "Marker_4_TR",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_14",
+      "name": "Marker_4_BR",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#ff9800"
+    },
+    {
+      "id": "WorldPoint_15",
+      "name": "Marker_4_BL",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_16",
+      "name": "Marker_22_TL",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_17",
+      "name": "Marker_22_TR",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_18",
+      "name": "Marker_22_BR",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#ff9800"
+    },
+    {
+      "id": "WorldPoint_19",
+      "name": "Marker_22_BL",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_20",
+      "name": "Marker_8_TL",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_21",
+      "name": "Marker_8_TR",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_22",
+      "name": "Marker_8_BR",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#ff9800"
+    },
+    {
+      "id": "WorldPoint_23",
+      "name": "Marker_8_BL",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_24",
+      "name": "Marker_7_TL",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_25",
+      "name": "Marker_7_TR",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_26",
+      "name": "Marker_7_BR",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#ff9800"
+    },
+    {
+      "id": "WorldPoint_27",
+      "name": "Marker_7_BL",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_28",
+      "name": "Marker_9_TL",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_29",
+      "name": "Marker_9_TR",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_30",
+      "name": "Marker_9_BR",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#ff9800"
+    },
+    {
+      "id": "WorldPoint_31",
+      "name": "Marker_9_BL",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#00e5ff"
+    },
+    {
+      "id": "WorldPoint_32",
+      "name": "base",
+      "lockedXyz": [
+        null,
+        0,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        0,
+        null
+      ],
+      "color": "#ffffff"
+    },
+    {
+      "id": "WorldPoint_33",
+      "name": "body",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#ffffff"
+    },
+    {
+      "id": "WorldPoint_34",
+      "name": "rim",
+      "lockedXyz": [
+        null,
+        null,
+        null
+      ],
+      "inferredXyz": [
+        null,
+        null,
+        null
+      ],
+      "color": "#ffffff"
+    }
+  ],
+  "viewpoints": [
+    {
+      "id": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "name": "20261222_154142",
+      "filename": "20261222_154142",
+      "imageHash": "",
+      "imageWidth": 1440,
+      "imageHeight": 1920,
+      "focalLength": 1920,
+      "principalPointX": 720,
+      "principalPointY": 960,
+      "skewCoefficient": 0,
+      "aspectRatio": 1,
+      "useSimpleIntrinsics": true,
+      "isPossiblyCropped": false,
+      "radialDistortion": [
+        0,
+        0,
+        0
+      ],
+      "tangentialDistortion": [
+        0,
+        0
+      ],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "calibrationAccuracy": 0,
+      "isProcessed": false,
+      "opacity": 1,
+      "color": "#ffff00",
+      "isPoseLocked": false
+    }
+  ],
+  "lines": [
+    {
+      "id": "Line_35",
+      "name": "axis",
+      "pointAId": "WorldPoint_32",
+      "pointBId": "WorldPoint_33",
+      "color": "#ffffff",
+      "isConstruction": false,
+      "lineStyle": "solid",
+      "thickness": 1,
+      "direction": "y",
+      "coincidentPointIds": [
+        "WorldPoint_34"
+      ]
+    }
+  ],
+  "imagePoints": [
+    {
+      "id": "ImagePoint_36",
+      "worldPointId": "WorldPoint_0",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 1156.776,
+      "v": 1524.9392,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_37",
+      "worldPointId": "WorldPoint_1",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 1019.9848,
+      "v": 1517.7178,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_38",
+      "worldPointId": "WorldPoint_2",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 1017.0209,
+      "v": 1387.5649,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_39",
+      "worldPointId": "WorldPoint_3",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 1146.177,
+      "v": 1391.6182,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_40",
+      "worldPointId": "WorldPoint_4",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 796.31989,
+      "v": 1699.8198,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_41",
+      "worldPointId": "WorldPoint_5",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 669.15421,
+      "v": 1688.6244,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_42",
+      "worldPointId": "WorldPoint_6",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 685.05575,
+      "v": 1549.5908,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_43",
+      "worldPointId": "WorldPoint_7",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 805.47506,
+      "v": 1556.4386,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_44",
+      "worldPointId": "WorldPoint_8",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 976.95639,
+      "v": 1716.4205,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_45",
+      "worldPointId": "WorldPoint_9",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 839.4933,
+      "v": 1703.8314,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_46",
+      "worldPointId": "WorldPoint_10",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 846.55302,
+      "v": 1558.9861,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_47",
+      "worldPointId": "WorldPoint_11",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 976.23543,
+      "v": 1567.0004,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_48",
+      "worldPointId": "WorldPoint_12",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 1173.4768,
+      "v": 1734.8562,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_49",
+      "worldPointId": "WorldPoint_13",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 1024.0178,
+      "v": 1720.8193,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_50",
+      "worldPointId": "WorldPoint_14",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 1021.1777,
+      "v": 1569.7801,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_51",
+      "worldPointId": "WorldPoint_15",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 1161.0564,
+      "v": 1578.0651,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_52",
+      "worldPointId": "WorldPoint_16",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 1142.6312,
+      "v": 1345.3284,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_53",
+      "worldPointId": "WorldPoint_17",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 1016.0261,
+      "v": 1342.2511,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_54",
+      "worldPointId": "WorldPoint_18",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 1013.0199,
+      "v": 1230.4814,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_55",
+      "worldPointId": "WorldPoint_19",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 1133.5787,
+      "v": 1230.6791,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_56",
+      "worldPointId": "WorldPoint_20",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 473.75731,
+      "v": 1671.1149,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_57",
+      "worldPointId": "WorldPoint_21",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 363.87546,
+      "v": 1661.334,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_58",
+      "worldPointId": "WorldPoint_22",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 394.25056,
+      "v": 1533.4316,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_59",
+      "worldPointId": "WorldPoint_23",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 499.80185,
+      "v": 1539.7176,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_60",
+      "worldPointId": "WorldPoint_24",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 629.32096,
+      "v": 1684.9557,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_61",
+      "worldPointId": "WorldPoint_25",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 511.02456,
+      "v": 1674.4681,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_62",
+      "worldPointId": "WorldPoint_26",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 534.83596,
+      "v": 1541.6806,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_63",
+      "worldPointId": "WorldPoint_27",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 646.6686,
+      "v": 1547.8184,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_64",
+      "worldPointId": "WorldPoint_28",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 508.38512,
+      "v": 1494.5958,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_65",
+      "worldPointId": "WorldPoint_29",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 403.61885,
+      "v": 1490.4795,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_66",
+      "worldPointId": "WorldPoint_30",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 429.55134,
+      "v": 1375.6704,
+      "confidence": 1
+    },
+    {
+      "id": "ImagePoint_67",
+      "worldPointId": "WorldPoint_31",
+      "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+      "u": 532.96123,
+      "v": 1377.6103,
+      "confidence": 1
+    }
+  ],
+  "constraints": [],
+  "arucoMarkers": [
+    {
+      "id": "ArucoMarker_68",
+      "name": "Marker_23",
+      "markerId": 23,
+      "size": 30,
+      "cornerIds": [
+        "WorldPoint_0",
+        "WorldPoint_1",
+        "WorldPoint_2",
+        "WorldPoint_3"
+      ]
+    },
+    {
+      "id": "ArucoMarker_69",
+      "name": "Marker_6",
+      "markerId": 6,
+      "size": 30,
+      "cornerIds": [
+        "WorldPoint_4",
+        "WorldPoint_5",
+        "WorldPoint_6",
+        "WorldPoint_7"
+      ]
+    },
+    {
+      "id": "ArucoMarker_70",
+      "name": "Marker_5",
+      "markerId": 5,
+      "size": 30,
+      "cornerIds": [
+        "WorldPoint_8",
+        "WorldPoint_9",
+        "WorldPoint_10",
+        "WorldPoint_11"
+      ]
+    },
+    {
+      "id": "ArucoMarker_71",
+      "name": "Marker_4",
+      "markerId": 4,
+      "size": 30,
+      "cornerIds": [
+        "WorldPoint_12",
+        "WorldPoint_13",
+        "WorldPoint_14",
+        "WorldPoint_15"
+      ]
+    },
+    {
+      "id": "ArucoMarker_72",
+      "name": "Marker_22",
+      "markerId": 22,
+      "size": 30,
+      "cornerIds": [
+        "WorldPoint_16",
+        "WorldPoint_17",
+        "WorldPoint_18",
+        "WorldPoint_19"
+      ]
+    },
+    {
+      "id": "ArucoMarker_73",
+      "name": "Marker_8",
+      "markerId": 8,
+      "size": 30,
+      "cornerIds": [
+        "WorldPoint_20",
+        "WorldPoint_21",
+        "WorldPoint_22",
+        "WorldPoint_23"
+      ]
+    },
+    {
+      "id": "ArucoMarker_74",
+      "name": "Marker_7",
+      "markerId": 7,
+      "size": 30,
+      "cornerIds": [
+        "WorldPoint_24",
+        "WorldPoint_25",
+        "WorldPoint_26",
+        "WorldPoint_27"
+      ]
+    },
+    {
+      "id": "ArucoMarker_75",
+      "name": "Marker_9",
+      "markerId": 9,
+      "size": 30,
+      "cornerIds": [
+        "WorldPoint_28",
+        "WorldPoint_29",
+        "WorldPoint_30",
+        "WorldPoint_31"
+      ]
+    }
+  ],
+  "circles": [
+    {
+      "id": "Circle_76",
+      "name": "bottom",
+      "centerId": "WorldPoint_32",
+      "normalAxis": null,
+      "normalLineId": "Line_35",
+      "knownRadius": 32.75,
+      "sameRadiusAsId": null,
+      "optimizedNormal": null,
+      "optimizedRadius": null,
+      "clicks": [
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 700,
+          "v": 1230,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 725,
+          "v": 1246,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 755,
+          "v": 1257.5,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 785,
+          "v": 1260.5,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 815,
+          "v": 1255,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 845,
+          "v": 1242.5,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 875,
+          "v": 1220,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 895,
+          "v": 1192.5,
+          "optimizedXyz": null
+        }
+      ]
+    },
+    {
+      "id": "Circle_77",
+      "name": "body",
+      "centerId": "WorldPoint_33",
+      "normalAxis": null,
+      "normalLineId": "Line_35",
+      "knownRadius": 32.75,
+      "sameRadiusAsId": null,
+      "optimizedNormal": null,
+      "optimizedRadius": null,
+      "clicks": [
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 535,
+          "v": 927.5,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 560,
+          "v": 936,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 590,
+          "v": 939,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 630,
+          "v": 931,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 665,
+          "v": 918.7,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 705,
+          "v": 900,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 740,
+          "v": 872.5,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 770,
+          "v": 835,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 783.7,
+          "v": 800,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 785,
+          "v": 775,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 777.5,
+          "v": 755,
+          "optimizedXyz": null
+        }
+      ]
+    },
+    {
+      "id": "Circle_78",
+      "name": "rim",
+      "centerId": "WorldPoint_34",
+      "normalAxis": null,
+      "normalLineId": "Line_35",
+      "knownRadius": null,
+      "sameRadiusAsId": null,
+      "optimizedNormal": null,
+      "optimizedRadius": null,
+      "clicks": [
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 580,
+          "v": 903,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 540,
+          "v": 898.7,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 505,
+          "v": 882.5,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 482.5,
+          "v": 858.7,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 470,
+          "v": 825,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 475,
+          "v": 792.5,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 490,
+          "v": 763.7,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 620,
+          "v": 896,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 660,
+          "v": 880,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 705,
+          "v": 853.7,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 740,
+          "v": 818.7,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 762.5,
+          "v": 775,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 765,
+          "v": 745,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 757.5,
+          "v": 717.5,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 735,
+          "v": 695,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 702.5,
+          "v": 678.7,
+          "optimizedXyz": null
+        },
+        {
+          "viewpointId": "af31be9f-5927-415e-8713-1e295654aa9a",
+          "u": 670,
+          "v": 673,
+          "optimizedXyz": null
+        }
+      ]
+    }
+  ],
+  "showPointNames": true,
+  "autoSave": true,
+  "theme": "dark",
+  "worldUnit": "mm",
+  "precisionDigits": 3,
+  "showConstraintGlyphs": true,
+  "showMeasurements": true,
+  "autoOptimize": false,
+  "gridVisible": true,
+  "snapToGrid": false,
+  "defaultWorkspace": "world",
+  "showConstructionGeometry": true,
+  "enableSmartSnapping": true,
+  "constraintPreview": true,
+  "visualFeedbackLevel": "standard",
+  "viewSettings": {
+    "visibility": {
+      "worldPoints": true,
+      "lines": true,
+      "planes": true,
+      "vanishingLines": true,
+      "vanishingPoints": true,
+      "perspectiveGrid": false,
+      "reprojectionErrors": false,
+      "cameraVanishingGeometry": true
+    },
+    "locking": {
+      "worldPoints": false,
+      "lines": false,
+      "planes": false,
+      "vanishingLines": false
+    },
+    "isExpanded": false
+  },
+  "leftSidebarWidth": 180,
+  "imageHeights": {},
+  "lockCameraPoses": false
+}
