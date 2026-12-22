@@ -8,7 +8,7 @@ import { useConfirm } from './ConfirmDialog'
 import type { ImagePointReference } from './ImagePointsManager'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCircleDot, faCrosshairs, faTrash } from '@fortawesome/free-solid-svg-icons'
-import { triggerInference } from '../store/project-store'
+import { getProject, triggerInference } from '../store/project-store'
 import { formatXyz } from '../utils/formatters'
 import { hasValidCameraPose, projectToPixel } from '../utils/projection'
 
@@ -283,7 +283,7 @@ export const WorldPointEditor: React.FC<WorldPointEditorProps> = observer(({
 
           {/* 3D Coordinates */}
           <div className="edit-section">
-            <h4>3D Coordinates</h4>
+            <h4>3D Coordinates ({getProject().worldUnit})</h4>
 
             {/* Constraint Status Indicator */}
             <div className="form-row" style={{ marginBottom: '12px' }}>

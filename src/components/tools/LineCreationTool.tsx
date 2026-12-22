@@ -5,6 +5,7 @@ import { observer } from 'mobx-react-lite'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faXmark } from '@fortawesome/free-solid-svg-icons'
 import { useConfirm } from '../ConfirmDialog'
+import { getProject } from '../../store/project-store'
 import { WorldPoint } from '../../entities/world-point'
 import { Line } from '../../entities/line'
 import { useLineCreation } from './useLineCreation'
@@ -162,6 +163,7 @@ export const LineCreationTool: React.FC<LineCreationToolProps> = observer(({
         onClearSlot2={clearSlot2}
         direction={direction}
         lengthValue={lengthValue}
+        worldUnit={getProject().worldUnit}
         onDirectionChange={setDirection}
         onLengthValueChange={setLengthValue}
         coincidentPoints={coincidentPoints}

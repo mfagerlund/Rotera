@@ -386,8 +386,8 @@ export const OptimizationResults: React.FC<OptimizationResultsProps> = observer(
                   <thead>
                     <tr>
                       <th>Name</th>
-                      <th>Coords</th>
-                      <th>Position</th>
+                      <th>Coords ({project.worldUnit})</th>
+                      <th>Position ({project.worldUnit})</th>
                       <th>RMS</th>
                     </tr>
                   </thead>
@@ -428,8 +428,8 @@ export const OptimizationResults: React.FC<OptimizationResultsProps> = observer(
                     <thead>
                       <tr>
                         <th>Name</th>
-                        <th>Length</th>
-                        <th>Target</th>
+                        <th>Length ({project.worldUnit})</th>
+                        <th>Target ({project.worldUnit})</th>
                         <th>Dir</th>
                         <th>RMS</th>
                       </tr>

@@ -65,6 +65,7 @@ describe('detectMarkers', () => {
     { name: 'near frontal', id: 1, corners: [{ u: 101.37, v: 81.62 }, { u: 352.81, v: 90.14 }, { u: 345.23, v: 335.48 }, { u: 96.55, v: 322.91 }] },
     { name: 'oblique and rotated', id: 2, corners: [{ u: 390.29, v: 340.73 }, { u: 92.18, v: 251.36 }, { u: 180.64, v: 92.57 }, { u: 402.92, v: 141.08 }] },
     { name: 'small', id: 3, corners: [{ u: 200.45, v: 150.21 }, { u: 262.13, v: 158.77 }, { u: 255.68, v: 217.34 }, { u: 197.82, v: 211.59 }] },
+    { name: 'foreign', id: 77, corners: [{ u: 101.37, v: 81.62 }, { u: 352.81, v: 90.14 }, { u: 345.23, v: 335.48 }, { u: 96.55, v: 322.91 }] },
   ]
 
   it.each(poses)('finds the corners of a $name marker within 0.1 px', ({ id, corners }) => {

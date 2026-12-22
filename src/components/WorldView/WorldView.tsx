@@ -118,7 +118,7 @@ export const WorldView = observer(React.forwardRef<WorldViewRef, WorldViewProps>
     renderCameras(ctx, project, selectedSet, null, project3DTo2D, handleImageLoaded, viewedViewpointRef.current)
     renderLines(ctx, project, selectedSet, hoverState.hoveredLine, project3DTo2D)
     renderWorldPoints(ctx, project, selectedSet, hoverState.hoveredPoint, project3DTo2D)
-  }, [project, selectedSet, hoverState, project3DTo2D, handleImageLoaded, renderTrigger])
+  }, [project, project.worldUnit, selectedSet, hoverState, project3DTo2D, handleImageLoaded, renderTrigger])
 
   // Handle mouse events
   const handleMouseDown = (event: React.MouseEvent<HTMLCanvasElement>) => {
@@ -404,7 +404,7 @@ export const WorldView = observer(React.forwardRef<WorldViewRef, WorldViewProps>
       <div className="world-view-info">
         <div className="view-state">
           {viewMatrix.cameraPosition ? (
-            <>Cam: {viewMatrix.cameraPosition[0].toFixed(1)}, {viewMatrix.cameraPosition[1].toFixed(1)}, {viewMatrix.cameraPosition[2].toFixed(1)} • </>
+            <>Cam: {viewMatrix.cameraPosition[0].toFixed(1)}, {viewMatrix.cameraPosition[1].toFixed(1)}, {viewMatrix.cameraPosition[2].toFixed(1)} {project.worldUnit} • </>
           ) : null}
           View rot.x: {(viewMatrix.rotation.x * 180 / Math.PI).toFixed(1)}° • rot.y: {(viewMatrix.rotation.y * 180 / Math.PI).toFixed(1)}° • rot.z: {(viewMatrix.rotation.z * 180 / Math.PI).toFixed(1)}° • Zoom: {viewMatrix.scale.toFixed(0)}
         </div>

@@ -1,0 +1,56 @@
+/** Format 4 gives a project one world unit, taken from its markers. */
+import type { Format3Dto } from '../../../scripts/format-3'
+import { convertToFormat4, type Format4Dto } from '../../../scripts/format-4'
+import { convertToFormat5 } from '../../../scripts/format-5'
+import { createMarker } from '../../calibration/apply-marker'
+import { Project } from '../project'
+import type { ProjectDto } from '../project/ProjectDto'
+import { Serialization } from '../Serialization'
+
+/** A project with two markers, and the same project as format 3 and format 4 stored it. */
+function formats(...units: ('mm' | 'cm' | 'm')[]): { current: ProjectDto; format4: Format4Dto; old: Format3Dto } {
+  const project = Project.create('P')
+  project.worldUnit = units[0] ?? 'm'
+  units.forEach((_, i) => createMarker(project, i, 5, 'floor'))
+  const current = JSON.parse(Serialization.serialize(project)) as ProjectDto
+  const { circles: _circles, ...withoutCircles } = current
+  const format4: Format4Dto = { ...withoutCircles, formatVersion: 4 }
+  const { worldUnit: _unit, ...rest } = format4
+  const old: Format3Dto = {
+    ...rest,
+    formatVersion: 3,
+    measurementUnits: 'meters',
+    arucoMarkers: current.arucoMarkers.map((marker, i) => ({ ...marker, unit: units[i] })),
+  }
+  return { current, format4, old }
+}
+
+describe('convertToFormat4', () => {
+  it('moves the unit of the markers to the project', () => {
+    const { format4, old } = formats('cm', 'cm')
+    const converted = convertToFormat4(old)
+    expect(converted).toEqual(format4)
+    expect(converted.worldUnit).toBe('cm')
+    expect(converted).not.toHaveProperty('measurementUnits')
+    expect(Serialization.deserialize(JSON.stringify(convertToFormat5(converted))).worldUnit).toBe('cm')
+  })
+
+  it('uses metres without a marker', () => {
+    const { format4, old } = formats()
+    expect(convertToFormat4(old)).toEqual(format4)
+    expect(format4.worldUnit).toBe('m')
+  })
+
+  it('refuses markers in different units, and other formats', () => {
+    expect(() => convertToFormat4(formats('cm', 'mm').old)).toThrow('is in mm, the first marker in cm')
+    expect(() => convertToFormat4({ ...formats().old, formatVersion: 2 })).toThrow('format 3')
+  })
+})
+
+describe('convertToFormat5', () => {
+  it('adds an empty list of circles', () => {
+    const { current, format4 } = formats('cm')
+    expect(convertToFormat5(format4)).toEqual(current)
+    expect(() => convertToFormat5(current)).toThrow('format 4')
+  })
+})

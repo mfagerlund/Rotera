@@ -91,12 +91,12 @@ export function renderLines(
     const targetLength = line.targetLength
     if (targetLength !== undefined) {
       // Driving length (user-specified) - no parentheses
-      displayText = `${line.name} ${directionGlyph} ${targetLength.toFixed(1)}`
+      displayText = `${line.name} ${directionGlyph} ${targetLength.toFixed(1)} ${project.worldUnit}`
     } else {
       const calculatedLength = line.length()
       if (calculatedLength !== null) {
         // Optimized length (computed) - in parentheses
-        displayText = `${line.name} ${directionGlyph} (${calculatedLength.toFixed(1)})`
+        displayText = `${line.name} ${directionGlyph} (${calculatedLength.toFixed(1)} ${project.worldUnit})`
       }
     }
 

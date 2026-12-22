@@ -6,13 +6,14 @@ import type { ConstraintDto } from '../constraints/ConstraintDto'
 import type { ArucoMarkerDto } from '../aruco-marker/ArucoMarkerDto'
 import type { CircleDto } from '../circle'
 import type { VanishingLineDto } from '../vanishing-line/VanishingLineDto'
-import type { MeasurementUnits, Theme, WorkspaceType, VisualFeedbackLevel, ImageSortOrder } from './Project'
+import type { WorldUnit, Theme, WorkspaceType, VisualFeedbackLevel, ImageSortOrder } from './Project'
 import type { ViewSettings } from '../../types/visibility'
 
 // Format 2: line directions are 'free', 'x', 'y', 'z', 'xy', 'xz', 'yz'; the stored solution belongs to
-// the right-handed camera. Format 3: ArUco markers are entities (arucoMarkers). Format 4: circles.
-// The app opens the current format only: scripts/convert-project-format.ts rewrites older files.
-export const CURRENT_FORMAT_VERSION = 4
+// the right-handed camera. Format 3: ArUco markers are entities (arucoMarkers). Format 4: the
+// project has one worldUnit, and marker sizes are in it. Format 5: circles. The app opens the current
+// format only: scripts/convert-project-format.ts rewrites older files.
+export const CURRENT_FORMAT_VERSION = 5
 
 export interface ProjectDto {
   formatVersion: number
@@ -29,7 +30,7 @@ export interface ProjectDto {
   showPointNames: boolean
   autoSave: boolean
   theme: Theme
-  measurementUnits: MeasurementUnits
+  worldUnit: WorldUnit
   precisionDigits: number
   showConstraintGlyphs: boolean
   showMeasurements: boolean

@@ -963,15 +963,26 @@ body {
   display: flex;
   align-items: center;
   padding: 0 var(--spacing-md);
-  gap: var(--spacing-lg);
+  gap: 12px;
+  white-space: nowrap;
   font-size: 12px;
   color: var(--text-secondary);
   flex-shrink: 0;
   overflow: visible;
 }
 
-.status-bar__toggle {
+.status-bar__unit {
   margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-bar__unit select {
+  font-size: 11px;
+}
+
+.status-bar__toggle {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -4335,8 +4346,17 @@ body {
   white-space: nowrap;
 }
 
+.entity-table .marker-size-input {
+  width: 70px;
+  text-align: right;
+}
+
 .entity-table .marker-name-input {
   width: 100%;
+}
+
+.entity-table .marker-name-input,
+.entity-table .marker-size-input {
   padding: 1px 4px;
   border: 1px solid transparent;
   border-radius: 3px;
@@ -4346,7 +4366,9 @@ body {
 }
 
 .entity-table .marker-name-input:hover,
-.entity-table .marker-name-input:focus {
+.entity-table .marker-name-input:focus,
+.entity-table .marker-size-input:hover,
+.entity-table .marker-size-input:focus {
   border-color: var(--border);
 }
 

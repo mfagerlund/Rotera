@@ -10,7 +10,11 @@ import {makeAutoObservable} from 'mobx'
 import { propagateCoordinateInferences, type InferenceConflict } from '../world-point/coordinate-inference'
 import { ViewSettings, DEFAULT_VIEW_SETTINGS } from '../../types/visibility'
 
-export type MeasurementUnits = 'meters' | 'feet' | 'inches'
+/** What one unit of every world coordinate and length in the project is. Changing it relabels, it does not rescale. */
+export type WorldUnit = 'mm' | 'cm' | 'm' | 'in' | 'ft'
+
+export const WORLD_UNITS: readonly WorldUnit[] = ['mm', 'cm', 'm', 'in', 'ft']
+
 export type Theme = 'dark' | 'light'
 export type WorkspaceType = 'image' | 'world'
 export type VisualFeedbackLevel = 'minimal' | 'standard' | 'detailed'
@@ -20,7 +24,7 @@ export type ProjectSettings = Pick<Project,
     'showPointNames' |
     'autoSave' |
     'theme' |
-    'measurementUnits' |
+    'worldUnit' |
     'precisionDigits' |
     'showConstraintGlyphs' |
     'showMeasurements' |
@@ -50,7 +54,7 @@ export class Project {
     showPointNames: boolean
     autoSave: boolean
     theme: Theme
-    measurementUnits: MeasurementUnits
+    worldUnit: WorldUnit
     precisionDigits: number
     showConstraintGlyphs: boolean
     showMeasurements: boolean
@@ -83,7 +87,7 @@ export class Project {
         showPointNames: boolean,
         autoSave: boolean,
         theme: Theme,
-        measurementUnits: MeasurementUnits,
+        worldUnit: WorldUnit,
         precisionDigits: number,
         showConstraintGlyphs: boolean,
         showMeasurements: boolean,
@@ -115,7 +119,7 @@ export class Project {
         this.showPointNames = showPointNames
         this.autoSave = autoSave
         this.theme = theme
-        this.measurementUnits = measurementUnits
+        this.worldUnit = worldUnit
         this.precisionDigits = precisionDigits
         this.showConstraintGlyphs = showConstraintGlyphs
         this.showMeasurements = showMeasurements
@@ -153,7 +157,7 @@ export class Project {
             true,
             true,
             'dark',
-            'meters',
+            'm',
             3,
             true,
             true,
@@ -186,7 +190,7 @@ export class Project {
         showPointNames: boolean,
         autoSave: boolean,
         theme: Theme,
-        measurementUnits: MeasurementUnits,
+        worldUnit: WorldUnit,
         precisionDigits: number,
         showConstraintGlyphs: boolean,
         showMeasurements: boolean,
@@ -219,7 +223,7 @@ export class Project {
             showPointNames,
             autoSave,
             theme,
-            measurementUnits,
+            worldUnit,
             precisionDigits,
             showConstraintGlyphs,
             showMeasurements,

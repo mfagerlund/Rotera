@@ -9,7 +9,16 @@
 import { MARKER_DEFINITIONS, UNIT_SCALE } from '../src/calibration/marker-registry'
 import type { ProjectDto } from '../src/entities/project/ProjectDto'
 import type { WorldPointDto } from '../src/entities/world-point/WorldPointDto'
-import type { WorldUnit } from '../src/entities/aruco-marker'
+import type { ArucoMarkerDto } from '../src/entities/aruco-marker'
+import type { WorldUnit } from '../src/entities/project'
+import type { Format4Dto } from './format-4'
+
+/** What format 4 changed (format-4.ts) */
+export type Format3Dto = Omit<Format4Dto, 'arucoMarkers' | 'worldUnit'> & {
+  arucoMarkers: (ArucoMarkerDto & { unit: WorldUnit })[]
+  /** Always "meters", and read by nothing */
+  measurementUnits?: string
+}
 
 type Vec3 = [number, number, number]
 
@@ -17,9 +26,9 @@ const UNITS: WorldUnit[] = ['cm', 'm', 'mm']
 /** Named corners whose edges are further than this share from the printed size are not that marker. */
 const MAX_SIZE_ERROR = 0.01
 
-export function convertToFormat3(source: ProjectDto): { project: ProjectDto; notes: string[] } {
+export function convertToFormat3(source: ProjectDto): { project: Format3Dto; notes: string[] } {
   if (source.formatVersion !== 2) throw new Error(`Expected a project of format 2, got ${source.formatVersion}.`)
-  const project = JSON.parse(JSON.stringify(source)) as ProjectDto
+  const project = JSON.parse(JSON.stringify(source)) as Format3Dto
   project.formatVersion = 3
   project.arucoMarkers = []
   const notes: string[] = []

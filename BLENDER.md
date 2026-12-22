@@ -126,7 +126,7 @@ Imported objects include metadata as custom properties:
 
 **Model too large/small**
 - Adjust the Scale import option
-- Rotera uses the units you specified (meters, feet, etc.)
+- The numbers are in the project's world unit (status bar: mm, cm, m, in or ft); Blender reads them as meters
 
 ## Scripting
 

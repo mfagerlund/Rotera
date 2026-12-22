@@ -6,7 +6,8 @@ import { Project } from '../../../entities/project'
 
 function openList() {
   const project = Project.create('P')
-  const [first, second] = [1, 1].map(id => createMarker(project, id, 'floor', 'cm'))
+  project.worldUnit = 'cm'
+  const [first, second] = [1, 1].map(id => createMarker(project, id, 5, 'floor'))
   const onSelectMarker = jest.fn()
   const onDeleteMarker = jest.fn()
   render(
@@ -23,15 +24,17 @@ function openList() {
   return { first, second, onSelectMarker, onDeleteMarker }
 }
 
+const sizeInputs = () => screen.getAllByRole('spinbutton') as HTMLInputElement[]
 const rows = () => Array.from(document.querySelectorAll('tbody tr'))
 
 describe('ArucoMarkersManager', () => {
   it('lists each placement of a print with its size and whether it is the anchor', () => {
     openList()
     expect(rows().map(row => row.textContent)).toEqual([
-      expect.stringContaining('15 cm0Anchor'),
-      expect.stringContaining('15 cm0Solved')
+      expect.stringContaining('1 cm0Anchor'),
+      expect.stringContaining('1 cm0Solved')
     ])
+    expect(sizeInputs().map(input => input.value)).toEqual(['5', '5'])
   })
 
   it('renames in place, without selecting the row', () => {
@@ -44,9 +47,35 @@ describe('ArucoMarkersManager', () => {
     expect(onSelectMarker).not.toHaveBeenCalled()
   })
 
+  it('takes a measured size when the field is left or Enter is pressed, without selecting the row', () => {
+    const { first, second, onSelectMarker } = openList()
+    const [anchorSize, secondSize] = sizeInputs()
+    fireEvent.click(anchorSize)
+    fireEvent.change(anchorSize, { target: { value: '4.9' } })
+    expect(first.size).toBe(5)
+    fireEvent.blur(anchorSize)
+    expect(first.size).toBe(4.9)
+    expect(first.corners[0].lockedXyz[0]).toBeCloseTo(-5.9)
+
+    secondSize.focus()
+    fireEvent.change(secondSize, { target: { value: '4.8' } })
+    fireEvent.keyDown(secondSize, { key: 'Enter' })
+    expect(second.size).toBe(4.8)
+    expect(onSelectMarker).not.toHaveBeenCalled()
+  })
+
+  it('goes back to the old size when the typed one is not a length', () => {
+    const { first } = openList()
+    const [input] = sizeInputs()
+    fireEvent.change(input, { target: { value: '0' } })
+    fireEvent.blur(input)
+    expect(first.size).toBe(5)
+    expect(input.value).toBe('5')
+  })
+
   it('selects the clicked marker', () => {
     const { first, onSelectMarker } = openList()
-    fireEvent.click(screen.getAllByText('5 cm')[0])
+    fireEvent.click(screen.getByText('Anchor'))
     expect(onSelectMarker).toHaveBeenCalledWith(first)
   })
 })

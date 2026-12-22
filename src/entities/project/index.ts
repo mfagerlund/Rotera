@@ -1,6 +1,6 @@
-export { Project } from './Project'
+export { Project, WORLD_UNITS } from './Project'
 export type {
-  MeasurementUnits,
+  WorldUnit,
   Theme,
   WorkspaceType,
   VisualFeedbackLevel,

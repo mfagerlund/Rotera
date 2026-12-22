@@ -5,13 +5,20 @@ import type { ISerializable } from '../serialization/ISerializable'
 import type { SerializationContext } from '../serialization/SerializationContext'
 import type { ISelectable, SelectableType } from '../../types/selectable'
 import type { ArucoMarkerDto } from './ArucoMarkerDto'
-
-export type WorldUnit = 'm' | 'cm' | 'mm'
+import { round6 } from '../../utils/round6'
 
 /** Corner order everywhere: clockwise from the top left, as printed. */
 export const MARKER_CORNER_LABELS = ['TL', 'TR', 'BR', 'BL'] as const
 
 export type MarkerCornerPoints = readonly [WorldPoint, WorldPoint, WorldPoint, WorldPoint]
+
+export function isValidMarkerSize(size: number): boolean {
+  return size > 0 && Number.isFinite(size)
+}
+
+function assertValidSize(name: string, size: number): void {
+  if (!isValidMarkerSize(size)) throw new Error(`Marker "${name}" needs a positive size, got ${size}`)
+}
 
 /**
  * One printed ArUco marker in one fixed placement relative to the subject: a rigid square of known size.
@@ -24,35 +31,34 @@ export class ArucoMarker implements ISerializable<ArucoMarkerDto>, ISelectable {
   name: string
   /** The number encoded in the printed pattern */
   readonly markerId: number
-  /** Edge length of the printed square, in `unit` */
-  readonly size: number
-  /** The unit world coordinates are expressed in */
-  readonly unit: WorldUnit
+  /** Edge length of the black square as measured on the print, in the project's world unit */
+  size: number
   readonly corners: MarkerCornerPoints
   private selected = false
 
-  private constructor(name: string, markerId: number, size: number, unit: WorldUnit, corners: MarkerCornerPoints) {
-    if (!(size > 0)) throw new Error(`Marker "${name}" needs a positive size, got ${size}`)
+  private constructor(name: string, markerId: number, size: number, corners: MarkerCornerPoints) {
+    assertValidSize(name, size)
     if (new Set(corners).size !== 4) throw new Error(`Marker "${name}" needs four different corner points`)
 
     this.name = name
     this.markerId = markerId
     this.size = size
-    this.unit = unit
     this.corners = corners
 
     makeObservable<ArucoMarker, 'selected'>(this, {
       name: observable,
+      size: observable,
       selected: observable,
       viewpoints: computed,
       isAnchored: computed,
       setName: action,
+      setSize: action,
       setSelected: action,
     })
   }
 
-  static create(name: string, markerId: number, size: number, unit: WorldUnit, corners: MarkerCornerPoints): ArucoMarker {
-    return new ArucoMarker(name, markerId, size, unit, corners)
+  static create(name: string, markerId: number, size: number, corners: MarkerCornerPoints): ArucoMarker {
+    return new ArucoMarker(name, markerId, size, corners)
   }
 
   /** The viewpoints where all four corners are marked */
@@ -75,6 +81,26 @@ export class ArucoMarker implements ISerializable<ArucoMarkerDto>, ISelectable {
 
   setName(name: string): void {
     this.name = name
+  }
+
+  /**
+   * Corrects the measured edge length. Locked corners say how large the square is too, so they are moved to the
+   * new size around the bottom right corner, the reference point.
+   */
+  setSize(size: number): void {
+    assertValidSize(this.name, size)
+    this.size = size
+
+    const locks = this.corners.map(corner => corner.lockedXyz)
+    if (locks.some(lock => lock.some(value => value === null))) return
+    const [, , reference, bottomLeft] = locks as [number, number, number][]
+    const lockedEdge = Math.hypot(...reference.map((value, axis) => value - bottomLeft[axis]))
+    if (lockedEdge === 0) return
+    this.corners.forEach((corner, i) => {
+      const [x, y, z] = (locks[i] as [number, number, number]).map((value, axis) =>
+        round6(reference[axis] + (value - reference[axis]) * size / lockedEdge))
+      corner.lockedXyz = [x, y, z]
+    })
   }
 
   getType(): SelectableType {
@@ -118,7 +144,6 @@ export class ArucoMarker implements ISerializable<ArucoMarkerDto>, ISelectable {
       name: this.name,
       markerId: this.markerId,
       size: this.size,
-      unit: this.unit,
       cornerIds: [cornerId(tl), cornerId(tr), cornerId(br), cornerId(bl)],
     }
   }
@@ -131,7 +156,7 @@ export class ArucoMarker implements ISerializable<ArucoMarkerDto>, ISelectable {
     }
     const [tl, tr, br, bl] = dto.cornerIds
     const marker = new ArucoMarker(
-      dto.name, dto.markerId, dto.size, dto.unit, [corner(tl), corner(tr), corner(br), corner(bl)])
+      dto.name, dto.markerId, dto.size, [corner(tl), corner(tr), corner(br), corner(bl)])
     context.registerEntity(marker, dto.id)
     return marker
   }

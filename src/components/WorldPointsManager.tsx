@@ -5,6 +5,7 @@ import { observer } from 'mobx-react-lite'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faPencil, faTrash, faCamera, faLocationDot, faCrosshairs } from '@fortawesome/free-solid-svg-icons'
 import FloatingWindow from './FloatingWindow'
+import { getProject } from '../store/project-store'
 import { WorldPoint } from '../entities/world-point'
 import { Viewpoint } from '../entities/viewpoint'
 import { useConfirm } from './ConfirmDialog'
@@ -129,9 +130,9 @@ export const WorldPointsManager: React.FC<WorldPointsManagerProps> = observer(({
                 <tr>
                   <th>Name</th>
                   <th>Images</th>
-                  <th>Locked</th>
-                  <th>Inferred</th>
-                  <th>Optimized</th>
+                  <th>Locked ({getProject().worldUnit})</th>
+                  <th>Inferred ({getProject().worldUnit})</th>
+                  <th>Optimized ({getProject().worldUnit})</th>
                   <th>Residual</th>
                   <th></th>
                 </tr>

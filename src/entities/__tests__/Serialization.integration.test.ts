@@ -122,7 +122,7 @@ describe('Serialization Integration Tests', () => {
   test('complex project round-trip preserves all data', () => {
     const project = Project.create('Complex Project')
     project.theme = 'dark'
-    project.measurementUnits = 'meters'
+    project.worldUnit = 'ft'
     project.showPointNames = true
 
     const p1 = WorldPoint.create('Corner1', { lockedXyz: [0, 0, 0], optimizedXyz: [0, 0, 0] })
@@ -164,7 +164,7 @@ describe('Serialization Integration Tests', () => {
 
     expect(deserialized.name).toBe('Complex Project')
     expect(deserialized.theme).toBe('dark')
-    expect(deserialized.measurementUnits).toBe('meters')
+    expect(deserialized.worldUnit).toBe('ft')
     expect(deserialized.showPointNames).toBe(true)
 
     expect(deserialized.worldPoints.size).toBe(4)

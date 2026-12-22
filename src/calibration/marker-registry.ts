@@ -1,14 +1,19 @@
-import type { WorldUnit } from '../entities/aruco-marker'
+import type { WorldUnit } from '../entities/project'
+import { round6 } from '../utils/round6'
 
 /** World units per meter */
 export const UNIT_SCALE: Record<WorldUnit, number> = {
   m: 1,
   cm: 100,
   mm: 1000,
+  in: 1 / 0.0254,
+  ft: 1 / 0.3048,
 }
 
+/** A calibration sheet Rotera prints */
 export interface MarkerDefinition {
   id: number
+  /** The edge the sheet has when it is printed at 100% */
   edgeSizeMeters: number
   label: string
 }
@@ -35,10 +40,24 @@ export function getMarkerGapMeters(def: MarkerDefinition): number {
   return Math.ceil(def.edgeSizeMeters / 7 * 100) / 100
 }
 
+
+/** The edge length, in `unit`, that the printed number suggests; null for a marker that is not from a Rotera sheet. */
+export function getSuggestedMarkerSize(id: number, unit: WorldUnit): number | null {
+  const definition = getMarkerDefinition(id)
+  return definition ? round6(definition.edgeSizeMeters * UNIT_SCALE[unit]) : null
+}
+
+/** The gap of the Rotera sheet with this number, in `unit`; 0 for other markers, which have no printed axes. */
+export function getMarkerGap(id: number, unit: WorldUnit): number {
+  const definition = getMarkerDefinition(id)
+  return definition ? round6(getMarkerGapMeters(definition) * UNIT_SCALE[unit]) : 0
+}
+
 /**
  * World coordinates for the 4 ArUco corners.
  * Origin (0,0,0) is at the axis intersection on the calibration sheet.
  * BR corner = reference point R, offset by the gap.
+ * A marker without a gap has its BR corner at the origin.
  * ArUco corners are ordered: TL, TR, BR, BL (clockwise from top-left).
  *
  * Floor mode (Y=0 plane):
@@ -49,11 +68,12 @@ export function getMarkerGapMeters(def: MarkerDefinition): number {
  *                            gap
  */
 export function getMarkerCornerPositions(
-  def: MarkerDefinition,
+  size: number,
+  gap: number,
   placement: 'floor' | 'wall'
 ): [[number, number, number], [number, number, number], [number, number, number], [number, number, number]] {
-  const s = def.edgeSizeMeters
-  const g = getMarkerGapMeters(def)
+  const s = size
+  const g = gap
   if (placement === 'floor') {
     return [
       [-s - g, 0, -s - g], // TL

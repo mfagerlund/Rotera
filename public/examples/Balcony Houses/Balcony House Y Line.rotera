@@ -1,5 +1,5 @@
 {
-  "formatVersion": 4,
+  "formatVersion": 5,
   "name": "Balcony House Y Line",
   "worldPoints": [
     {
@@ -419,7 +419,7 @@
   "showPointNames": true,
   "autoSave": true,
   "theme": "dark",
-  "measurementUnits": "meters",
+  "worldUnit": "m",
   "precisionDigits": 3,
   "showConstraintGlyphs": true,
   "showMeasurements": true,

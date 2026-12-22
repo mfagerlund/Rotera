@@ -1,6 +1,7 @@
 import { RenderParams, AXIS_COLORS } from './types'
 import type { LineDirection } from '../../../entities/line'
 import { imagePointToCanvas } from './renderUtils'
+import { getProject } from '../../../store/project-store'
 
 /**
  * Returns the axis color for direction-constrained lines, or null for non-axis-aligned lines.
@@ -97,9 +98,9 @@ export function renderLines(params: RenderParams): void {
 
     let displayText = ''
     if (directionGlyph && line.targetLength) {
-      displayText = `${directionGlyph} ${line.targetLength.toFixed(1)}`
+      displayText = `${directionGlyph} ${line.targetLength.toFixed(1)} ${getProject().worldUnit}`
     } else if (line.targetLength) {
-      displayText = `${line.targetLength.toFixed(1)}`
+      displayText = `${line.targetLength.toFixed(1)} ${getProject().worldUnit}`
     } else if (directionGlyph) {
       displayText = directionGlyph
     } else {

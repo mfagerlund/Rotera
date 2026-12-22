@@ -16,7 +16,7 @@ The entity layer has been completely refactored and stabilized. Any changes to e
 - `ImagePoint.ts` - Stable ✓
 - `Project.ts` - Stable ✓ (includes automatic inference propagation)
 - `Serialization.ts` - Stable ✓
-- `ArucoMarker.ts` - printed number, size, unit and four corner points
+- `ArucoMarker.ts` - printed number, measured size and four corner points
 
 ## Recent Addition: Coordinate Inference System
 
@@ -57,6 +57,11 @@ Project automatically runs `propagateInferences()` when:
 - ImageViewer: Small colored dot in center of each point
 - WorldPointEditor: Status badge + inferred coordinates display
 
+## World Unit
+
+`Project.worldUnit` (mm, cm, m, in, ft; default m) names the unit of every coordinate, length and marker size in the
+project. It is a label: no number changes when it does, and the solver never reads it.
+
 ## ArUco Markers
 
 `ArucoMarker` holds its four corner `WorldPoint`s by reference (TL, TR, BR, BL). The owner asked for it, replacing
@@ -68,6 +73,9 @@ the `Marker_<id>_TL` naming convention.
 - `viewpoints` is computed: the images in which all four corners are marked. Nothing is stored twice.
 - `isAnchored`: the corners are locked and the marker sets the world frame. Otherwise the solver gives the marker
   one pose, and the corners follow from the pose and `size`.
+- `size` is the measured edge of the black square, in `project.worldUnit`. `setSize` changes it later: locked corners
+  move with it around BR, the corner nearest the origin.
+- Any printed number is accepted; `calibration/marker-registry.ts` only suggests a size for the sheets Rotera prints.
 - Deleting a corner point removes the marker from the project. `deleteArucoMarker` in `useDomainOperations`
   deletes the marker with its corners.
 
