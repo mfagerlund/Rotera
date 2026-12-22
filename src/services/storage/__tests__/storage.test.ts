@@ -167,7 +167,7 @@ describe('.rotera files', () => {
     const upload = jest.fn()
     setImageStore({ putBlob: upload, getBlob: jest.fn() })
     const text = JSON.stringify({ formatVersion: 1, viewpoints: [{ url: 'data:image/png;base64,AAAA' }] })
-    await expect(importRoteraText(text)).rejects.toThrow('convert-to-format-2.ts')
+    await expect(importRoteraText(text)).rejects.toThrow('convert-project-format.ts')
     expect(upload).not.toHaveBeenCalled()
   })
 

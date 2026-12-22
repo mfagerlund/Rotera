@@ -12,6 +12,7 @@
 
 import { transparentLM } from '../autodiff-dense-lm';
 import type { IOptimizableCamera } from '../IOptimizable';
+import type { ArucoMarker } from '../../entities/aruco-marker';
 import type { WorldPoint } from '../../entities/world-point/WorldPoint';
 import { Line } from '../../entities/line/Line';
 import type { ImagePoint } from '../../entities/imagePoint/ImagePoint';
@@ -37,14 +38,18 @@ import {
   createCoplanarProviders,
   createReprojectionProviders,
   createVanishingLineProvider,
+  createRegularizationProvider,
   createRegularizationProviders,
   createFixedPointProviders,
   createFocalLengthRegularizationProviders,
   createEqualDistancesProviders,
   createEqualAnglesProviders,
+  createParallelLinesProviders,
+  createPerpendicularLinesProvider,
   type CameraIntrinsics,
   type CameraIntrinsicsIndices,
 } from '../analytical/providers';
+import { expressOnMarkerPoses } from '../analytical/marker-corner-chain';
 import { pixelToCameraRay } from '../analytical/project-point-plain';
 
 // Constraint types for type checking
@@ -55,6 +60,8 @@ import { FixedPointConstraint } from '../../entities/constraints/fixed-point-con
 import { EqualDistancesConstraint } from '../../entities/constraints/equal-distances-constraint';
 import { EqualAnglesConstraint } from '../../entities/constraints/equal-angles-constraint';
 import { CollinearPointsConstraint } from '../../entities/constraints/collinear-points-constraint';
+import { ParallelLinesConstraint } from '../../entities/constraints/parallel-lines-constraint';
+import { PerpendicularLinesConstraint } from '../../entities/constraints/perpendicular-lines-constraint';
 
 export class ConstraintSystem {
   private tolerance: number;
@@ -66,6 +73,7 @@ export class ConstraintSystem {
 
   // Entities in the system
   private points: Set<WorldPoint> = new Set();
+  private markers: Set<ArucoMarker> = new Set();
   private lines: Set<Line> = new Set();
   private cameras: Set<IOptimizableCamera> = new Set();
   private imagePoints: Set<ImagePoint> = new Set();
@@ -88,6 +96,13 @@ export class ConstraintSystem {
    */
   addPoint(point: WorldPoint): void {
     this.points.add(point);
+  }
+
+  /**
+   * Add a marker, which holds its corner points together as a rigid square of its size.
+   */
+  addMarker(marker: ArucoMarker): void {
+    this.markers.add(marker);
   }
 
   /**
@@ -246,7 +261,7 @@ export class ConstraintSystem {
       // This helps with weakly-constrained points (e.g., single-view coplanar)
       // where the cost decreases very slowly but the solution is already good.
 
-      // Collect quaternion indices from all cameras for renormalization
+      // Collect quaternion indices from all cameras and markers for renormalization
       const quaternionIndices: Array<readonly [number, number, number, number]> = [];
       for (const camera of this.cameras) {
         if (!camera.isPoseLocked) {
@@ -254,6 +269,8 @@ export class ConstraintSystem {
           quaternionIndices.push(quatIndices);
         }
       }
+
+      quaternionIndices.push(...layout.markerPoses.map(pose => pose.rotationIndices));
 
       if (this.verbose) {
         console.log(`[ConstraintSystem] Built ${providers.length} analytical providers, ${numVariables} variables`);
@@ -275,13 +292,11 @@ export class ConstraintSystem {
       // Get final variables from solver result
       const finalVariables = new Float64Array(result.variableValues);
 
-      // Update points with solved values (using Phase 4 variable-based approach)
+      // Update points with solved values; known coordinates stay exactly what they are
       for (const point of this.points) {
-        point.applyOptimizationResultFromVariables(
-          finalVariables,
-          () => layout.getWorldPointIndices(point),
-          (axis) => layout.getLockedWorldPointValue(point, axis)
-        );
+        const solved = layout.getWorldPointGetter(point)(finalVariables);
+        const [x, y, z] = point.getEffectiveXyz();
+        point.applyOptimizationResult({ xyz: [x ?? solved.x, y ?? solved.y, z ?? solved.z] });
       }
 
       // Update cameras with solved values (using Phase 4 variable-based approach)
@@ -349,8 +364,15 @@ export class ConstraintSystem {
     const providers: AnalyticalResidualProvider[] = [];
 
     // 1. Add all points to layout (must be done first to get indices)
+    // A marker with a corner missing from this system can not be placed as a whole: its corners are plain points
+    const solvedMarkers = [...this.markers].filter(marker =>
+      !marker.isAnchored && marker.corners.every(corner => this.points.has(corner)));
+    const markerCorners = new Set(solvedMarkers.flatMap(marker => marker.corners));
     for (const point of this.points) {
-      builder.addWorldPoint(point);
+      if (!markerCorners.has(point)) builder.addWorldPoint(point);
+    }
+    for (const marker of solvedMarkers) {
+      builder.addMarker(marker);
     }
 
     // 2. Add all cameras to layout
@@ -370,23 +392,17 @@ export class ConstraintSystem {
     // Build the layout (must be done before creating providers)
     const layout = builder.build();
 
-    // Helper to get point indices and locked values
+    // Helper to get point indices and position
     // Uses WorldPoint object directly (not name or id) to handle duplicate names
     const getPointInfo = (point: WorldPoint): {
       indices: readonly [number, number, number];
-      locked: readonly [number | null, number | null, number | null];
-    } => {
-      const indices = layout.getWorldPointIndices(point);
-      const locked: [number | null, number | null, number | null] = [
-        layout.getLockedWorldPointValue(point, 'x') ?? null,
-        layout.getLockedWorldPointValue(point, 'y') ?? null,
-        layout.getLockedWorldPointValue(point, 'z') ?? null,
-      ];
-      return { indices, locked };
-    };
+      getPosition: (variables: Float64Array) => { x: number; y: number; z: number };
+    } => ({ indices: layout.getWorldPointIndices(point), getPosition: layout.getWorldPointGetter(point) });
 
     // Geometric scale for direction/length residuals (same as Line.computeResiduals)
     const GEOMETRIC_SCALE = 100.0;
+    // Weight of a locked corner coordinate, per marker size: strong enough to be exact for practical purposes
+    const MARKER_LOCK_WEIGHT = 1e4;
 
     // Helper to add owner info to providers
     const addOwner = (
@@ -411,8 +427,8 @@ export class ConstraintSystem {
           pointBInfo.indices,
           line.direction,
           GEOMETRIC_SCALE,
-          createPointGetter(pointAInfo.indices, pointAInfo.locked),
-          createPointGetter(pointBInfo.indices, pointBInfo.locked)
+          pointAInfo.getPosition,
+          pointBInfo.getPosition
         );
         for (const p of directionProviders) {
           providers.push(addOwner(p, line, lineResidualIndex++));
@@ -426,8 +442,8 @@ export class ConstraintSystem {
           pointBInfo.indices,
           line.targetLength,
           GEOMETRIC_SCALE,
-          createPointGetter(pointAInfo.indices, pointAInfo.locked),
-          createPointGetter(pointBInfo.indices, pointBInfo.locked)
+          pointAInfo.getPosition,
+          pointBInfo.getPosition
         );
         providers.push(addOwner(lengthProvider, line, lineResidualIndex++));
       }
@@ -445,9 +461,9 @@ export class ConstraintSystem {
             pointAInfo.indices,
             pointPInfo.indices,  // P in the middle
             pointBInfo.indices,
-            createPointGetter(pointAInfo.indices, pointAInfo.locked),
-            createPointGetter(pointPInfo.indices, pointPInfo.locked),
-            createPointGetter(pointBInfo.indices, pointBInfo.locked),
+            pointAInfo.getPosition,
+            pointPInfo.getPosition,
+            pointBInfo.getPosition,
             GEOMETRIC_SCALE
           );
           for (const p of collinearProviders) {
@@ -463,17 +479,7 @@ export class ConstraintSystem {
         const quatIndices = layout.getCameraQuatIndices(camera.name);
         // Only add if camera is being optimized
         if (quatIndices[0] >= 0) {
-          providers.push(
-            createQuatNormProvider(
-              quatIndices,
-              (vars) => ({
-                w: vars[quatIndices[0]],
-                x: vars[quatIndices[1]],
-                y: vars[quatIndices[2]],
-                z: vars[quatIndices[3]],
-              })
-            )
-          );
+          providers.push(createQuatNormProvider(quatIndices, createQuaternionGetter(quatIndices, [...camera.rotation])));
         }
       }
 
@@ -486,6 +492,20 @@ export class ConstraintSystem {
           camera.imageHeight
         );
         providers.push(...focalLengthProviders);
+      }
+    }
+
+    // 4c. Keep marker rotations normalized, and hold locked coordinates of corners on markers that are solved for
+    for (const { marker, rotationIndices } of layout.markerPoses) {
+      providers.push(createQuatNormProvider(rotationIndices, createQuaternionGetter(rotationIndices, [1, 0, 0, 0])));
+      for (const corner of marker.corners) {
+        const { indices, getPosition } = getPointInfo(corner);
+        corner.getEffectiveXyz().forEach((value, axis) => {
+          if (value === null) return;
+          providers.push(createRegularizationProvider(
+            indices, axis as 0 | 1 | 2, value, MARKER_LOCK_WEIGHT / marker.size, getPosition
+          ));
+        });
       }
     }
 
@@ -542,7 +562,7 @@ export class ConstraintSystem {
         quatIndices,
         cameraIntrinsics,
         { observedU: imagePoint.u, observedV: imagePoint.v },
-        createPointGetter(worldPointInfo.indices, worldPointInfo.locked),
+        worldPointInfo.getPosition,
         createPointGetter(posIndices, posLocked),
         createQuaternionGetter(quatIndices, quatLocked),
         intrinsicsIndices
@@ -617,8 +637,8 @@ export class ConstraintSystem {
           pointAInfo.indices,
           pointBInfo.indices,
           constraint.targetDistance,
-          createPointGetter(pointAInfo.indices, pointAInfo.locked),
-          createPointGetter(pointBInfo.indices, pointBInfo.locked)
+          pointAInfo.getPosition,
+          pointBInfo.getPosition
         );
         providers.push(addOwner(distProvider, constraint, constraintResidualIndex++));
       } else if (constraint instanceof AngleConstraint) {
@@ -634,9 +654,9 @@ export class ConstraintSystem {
           vertexInfo.indices,
           pointCInfo.indices,
           targetAngleRadians,
-          createPointGetter(pointAInfo.indices, pointAInfo.locked),
-          createPointGetter(vertexInfo.indices, vertexInfo.locked),
-          createPointGetter(pointCInfo.indices, pointCInfo.locked)
+          pointAInfo.getPosition,
+          vertexInfo.getPosition,
+          pointCInfo.getPosition
         );
         providers.push(addOwner(angleProvider, constraint, constraintResidualIndex++));
       } else if (constraint instanceof CoplanarPointsConstraint) {
@@ -645,9 +665,7 @@ export class ConstraintSystem {
 
         const coplanarProviders = createCoplanarProviders(
           pointIndices,
-          (vars) => pointInfos.map(info =>
-            createPointGetter(info.indices, info.locked)(vars)
-          )
+          (vars) => pointInfos.map(info => info.getPosition(vars))
         );
         for (const p of coplanarProviders) {
           providers.push(addOwner(p, constraint, constraintResidualIndex++));
@@ -658,7 +676,7 @@ export class ConstraintSystem {
         const fixedPointProviders = createFixedPointProviders(
           pointInfo.indices,
           constraint.targetXyz,
-          createPointGetter(pointInfo.indices, pointInfo.locked)
+          pointInfo.getPosition
         );
         for (const p of fixedPointProviders) {
           providers.push(addOwner(p, constraint, constraintResidualIndex++));
@@ -668,8 +686,8 @@ export class ConstraintSystem {
         const pairs = constraint.distancePairs.map(([p1, p2]) => ({
           p1Indices: getPointInfo(p1).indices,
           p2Indices: getPointInfo(p2).indices,
-          getP1: createPointGetter(getPointInfo(p1).indices, getPointInfo(p1).locked),
-          getP2: createPointGetter(getPointInfo(p2).indices, getPointInfo(p2).locked),
+          getP1: getPointInfo(p1).getPosition,
+          getP2: getPointInfo(p2).getPosition,
         }));
 
         const equalDistProviders = createEqualDistancesProviders(pairs);
@@ -682,9 +700,9 @@ export class ConstraintSystem {
           pointAIndices: getPointInfo(pointA).indices,
           vertexIndices: getPointInfo(vertex).indices,
           pointCIndices: getPointInfo(pointC).indices,
-          getPointA: createPointGetter(getPointInfo(pointA).indices, getPointInfo(pointA).locked),
-          getVertex: createPointGetter(getPointInfo(vertex).indices, getPointInfo(vertex).locked),
-          getPointC: createPointGetter(getPointInfo(pointC).indices, getPointInfo(pointC).locked),
+          getPointA: getPointInfo(pointA).getPosition,
+          getVertex: getPointInfo(vertex).getPosition,
+          getPointC: getPointInfo(pointC).getPosition,
         }));
 
         const equalAnglesProviders = createEqualAnglesProviders(triplets);
@@ -708,18 +726,31 @@ export class ConstraintSystem {
               p0Info.indices,
               p1Info.indices,
               pInfo.indices,
-              createPointGetter(p0Info.indices, p0Info.locked),
-              createPointGetter(p1Info.indices, p1Info.locked),
-              createPointGetter(pInfo.indices, pInfo.locked)
+              p0Info.getPosition,
+              p1Info.getPosition,
+              pInfo.getPosition
             );
             for (const p of collinearProviders) {
               providers.push(addOwner(p, constraint, constraintResidualIndex++));
             }
           }
         }
+      } else if (constraint instanceof ParallelLinesConstraint || constraint instanceof PerpendicularLinesConstraint) {
+        const { lineA, lineB } = constraint;
+        const endpoints = [
+          getPointInfo(lineA.pointA),
+          getPointInfo(lineA.pointB),
+          getPointInfo(lineB.pointA),
+          getPointInfo(lineB.pointB),
+        ] as const;
+
+        const lineProviders = constraint instanceof ParallelLinesConstraint
+          ? createParallelLinesProviders(endpoints, GEOMETRIC_SCALE)
+          : [createPerpendicularLinesProvider(endpoints, GEOMETRIC_SCALE)];
+        for (const p of lineProviders) {
+          providers.push(addOwner(p, constraint, constraintResidualIndex++));
+        }
       }
-      // Note: Other constraint types (ParallelLines, PerpendicularLines, etc.)
-      // can be added here as needed
     }
 
     // 7. Add regularization providers (if enabled)
@@ -731,7 +762,7 @@ export class ConstraintSystem {
           pointInfo.indices,
           initPos,
           this.regularizationWeight,
-          createPointGetter(pointInfo.indices, pointInfo.locked)
+          pointInfo.getPosition
         );
         providers.push(...regProviders);
       }
@@ -740,7 +771,7 @@ export class ConstraintSystem {
     // Sign preservation disabled: only works on free variables, but most Y coords are locked.
     // The strategy-as-candidate system mitigates reflection by testing multiple init paths.
 
-    return { providers, layout, layoutBuilder: builder };
+    return { providers: expressOnMarkerPoses(providers, layout), layout, layoutBuilder: builder };
   }
 
   /**
@@ -748,6 +779,7 @@ export class ConstraintSystem {
    */
   clear(): void {
     this.points.clear();
+    this.markers.clear();
     this.lines.clear();
     this.cameras.clear();
     this.constraints.clear();

@@ -2,6 +2,7 @@
 
 import type { Project } from '../../entities/project'
 import type { Viewpoint } from '../../entities/viewpoint'
+import type { ArucoMarker } from '../../entities/aruco-marker'
 import type { WorldPoint } from '../../entities/world-point'
 
 export interface ImageNavigationToolbarRef {
@@ -37,6 +38,8 @@ export interface ImageNavigationToolbarProps {
 
 export interface ImageNavigationItemProps {
   image: Viewpoint
+  /** The ArUco markers whose corners are marked in the image */
+  markers: ArucoMarker[]
   worldPoints: WorldPoint[]
   selectedWorldPoints: WorldPoint[]
   hoveredWorldPoint: WorldPoint | null

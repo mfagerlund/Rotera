@@ -12,6 +12,7 @@ import { createCoincidentPointProviders } from '../coincident-point-provider';
 import { createReprojectionUProvider, createReprojectionVProvider, createReprojectionProviders } from '../reprojection-provider';
 import { createEqualAnglesProviders } from '../equal-angles-provider';
 import { createEqualDistancesProviders } from '../equal-distances-provider';
+import { createParallelLinesProviders, createPerpendicularLinesProvider } from '../line-relationship-provider';
 import { AnalyticalResidualProvider } from '../../types';
 
 /**
@@ -651,5 +652,61 @@ describe('Equal Distances Providers', () => {
   it('coincident points contribute no gradient', () => {
     const gradient = globalGradient(providers[0], new Float64Array([0, 0.5, 0, 0, 0.5, 0, 0, 1]));
     expect(gradient).toEqual([0, 0, 0, 0, 0, 1, 0, -1]);
+  });
+});
+
+describe('Line Relationship Providers', () => {
+  const endpoint = (indices: Indices) => ({ indices, getPosition: pointAt(indices) });
+  // The lines share a point; the last point has a locked y (pointAt gives a fixed value for it)
+  const endpoints = [
+    endpoint([0, 1, 2]), endpoint([3, 4, 5]), endpoint([3, 4, 5]), endpoint([6, -1, 7]),
+  ] as const;
+  const parallel = createParallelLinesProviders(endpoints, 100);
+  const perpendicular = createPerpendicularLinesProvider(endpoints, 100);
+  const all = [...parallel, perpendicular];
+
+  const separate = [
+    endpoint([0, 1, 2]), endpoint([3, 4, 5]), endpoint([6, 7, 8]), endpoint([9, 10, 11]),
+  ] as const;
+  const residuals = (directionA: number[], directionB: number[]) => {
+    const variables = new Float64Array([1, 2, 3, ...directionA.map((d, i) => d + i + 1), 0, 0, 0, ...directionB]);
+    return [...createParallelLinesProviders(separate, 100), createPerpendicularLinesProvider(separate, 100)]
+      .map(p => p.computeResidual(variables));
+  };
+
+  it('is the scaled sine and cosine of the angle, whatever the lengths and the sense of the lines', () => {
+    const expectResiduals = (actual: number[], expected: number[]) =>
+      expected.forEach((value, i) => expect(actual[i]).toBeCloseTo(value, 9));
+
+    expectResiduals(residuals([2, 0, 0], [5, 0, 0]), [0, 0, 0, 100]);
+    expectResiduals(residuals([2, 0, 0], [-5, 0, 0]), [0, 0, 0, -100]);
+    expectResiduals(residuals([2, 0, 0], [0, 7, 0]), [0, 0, 100, 0]);
+    expectResiduals(residuals([0, 2, 0], [0, 0, 7]), [100, 0, 0, 0]);
+    expectResiduals(residuals([0, 0, 3], [Math.sqrt(3), 0, 1]), [0, 50 * Math.sqrt(3), 0, 50]);
+  });
+
+  it('gradient matches numerical gradient with a shared point and a locked coordinate', () => {
+    expect(parallel).toHaveLength(3);
+    for (const provider of all) {
+      expect(provider.variableIndices).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+      verifyGradient(provider, new Float64Array([1, 0.2, -0.3, 0.1, -0.4, 0.2, -0.7, 1.5]));
+    }
+  });
+
+  it('gradient matches numerical gradient for separate, parallel and perpendicular lines', () => {
+    for (const directionB of [[0.3, -0.8, 1.1], [2, 4, -2], [-2, -4, 2], [2, -1, 0]]) {
+      const variables = new Float64Array([1, 2, 3, 2, 4, 2, 0, 0, 0, ...directionB]);
+      for (const provider of [...createParallelLinesProviders(separate, 100), createPerpendicularLinesProvider(separate, 100)]) {
+        verifyGradient(provider, variables, 1e-6);
+      }
+    }
+  });
+
+  it('a line without length contributes nothing', () => {
+    const variables = new Float64Array([1, 2, 3, 1, 2, 3, 0, 1]);
+    for (const provider of all) {
+      expect(provider.computeResidual(variables)).toBe(0);
+      expect(Array.from(provider.computeGradient(variables))).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+    }
   });
 });

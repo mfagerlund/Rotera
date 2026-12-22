@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "name": "No Vanisining Lines",
   "worldPoints": [
     {
@@ -1026,5 +1026,6 @@
   },
   "lockCameraPoses": false,
   "lastMedianReprojectionError": 2705.5409,
-  "lastRmsReprojectionError": 439460090
+  "lastRmsReprojectionError": 439460090,
+  "arucoMarkers": []
 }

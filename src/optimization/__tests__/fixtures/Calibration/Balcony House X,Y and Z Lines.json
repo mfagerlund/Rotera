@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "name": "Balcony House X,Y and Z Lines",
   "worldPoints": [
     {
@@ -448,5 +448,6 @@
       "vanishingLines": false
     },
     "isExpanded": false
-  }
+  },
+  "arucoMarkers": []
 }

@@ -9,6 +9,18 @@ import { ImagePoint } from '../entities/imagePoint';
 import { Line } from '../entities/line';
 import { log } from './optimization-logger';
 
+/** Scale all solved points and cameras about the origin. */
+export function scaleScene(scale: number, pointArray: WorldPoint[], viewpointArray: Viewpoint[]): void {
+  for (const wp of pointArray) {
+    if (wp.optimizedXyz) {
+      wp.optimizedXyz = [wp.optimizedXyz[0] * scale, wp.optimizedXyz[1] * scale, wp.optimizedXyz[2] * scale];
+    }
+  }
+  for (const vp of viewpointArray) {
+    vp.position = [vp.position[0] * scale, vp.position[1] * scale, vp.position[2] * scale];
+  }
+}
+
 /**
  * Apply scale from axis-constrained lines with target lengths.
  * Only uses lines with triangulated endpoints (not inferred).
@@ -59,14 +71,7 @@ export function applyScaleFromAxisLines(
   const scale = sumScale / count;
   log(`[Scale] Axis lines: scale=${scale.toFixed(3)} from ${count} lines`);
 
-  for (const wp of pointArray) {
-    if (wp.optimizedXyz) {
-      wp.optimizedXyz = [wp.optimizedXyz[0] * scale, wp.optimizedXyz[1] * scale, wp.optimizedXyz[2] * scale];
-    }
-  }
-  for (const vp of viewpointArray) {
-    vp.position = [vp.position[0] * scale, vp.position[1] * scale, vp.position[2] * scale];
-  }
+  scaleScene(scale, pointArray, viewpointArray);
 
   return scale;
 }
@@ -288,14 +293,7 @@ export function applyScaleFromLockedPointPairs(
   const scale = sumScale / count;
   log(`[Scale] Applied scale=${scale.toFixed(3)} from ${count} point pairs`);
 
-  for (const wp of pointArray) {
-    if (wp.optimizedXyz) {
-      wp.optimizedXyz = [wp.optimizedXyz[0] * scale, wp.optimizedXyz[1] * scale, wp.optimizedXyz[2] * scale];
-    }
-  }
-  for (const vp of viewpointArray) {
-    vp.position = [vp.position[0] * scale, vp.position[1] * scale, vp.position[2] * scale];
-  }
+  scaleScene(scale, pointArray, viewpointArray);
 
   return scale;
 }

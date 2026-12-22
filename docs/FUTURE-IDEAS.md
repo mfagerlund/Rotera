@@ -2,22 +2,8 @@
 
 Ideas for future development, not currently planned.
 
-## ArUco / OpenCV Marker Support
+## Lens Distortion in the Solver
 
-**Priority:** High value for the right use case
-
-Add support for ArUco markers (OpenCV's fiducial markers) that automatically provide XYZ coordinates in images.
-
-**Why it's a great fit:**
-- Markers give precise, known 3D positions automatically
-- Perfect for situations where you're photographing something locally (product photography, small objects, room scanning)
-- Could dramatically simplify setup - just place markers, take photos, auto-detect points
-
-**Limitations:**
-- Less useful for architecture (would need HUGE printed markers)
-- Requires physical marker placement (not applicable to existing photos)
-
-**Implementation notes:**
-- OpenCV.js exists for browser-based detection
-- ArUco markers encode their ID, so matching across images is automatic
-- Could auto-create WorldPoints at marker corners with known relative positions
+The solver has no radial distortion. On Battery Holder, fitting k1 per camera takes the RMS from 1.22 to 1.10 px
+in a standalone fit, and k1 cannot be separated from k2 with 29 clicks. A project with more points would show
+whether it is worth adding. Numbers: `docs/artifacts/subpix-report.md`.

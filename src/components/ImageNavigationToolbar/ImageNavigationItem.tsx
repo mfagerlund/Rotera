@@ -16,6 +16,7 @@ import { WorldPointOverlay } from './WorldPointOverlay'
 
 export const ImageNavigationItem: React.FC<ImageNavigationItemProps> = observer(({
   image,
+  markers,
   worldPoints,
   selectedWorldPoints,
   hoveredWorldPoint,
@@ -223,6 +224,12 @@ export const ImageNavigationItem: React.FC<ImageNavigationItemProps> = observer(
           onContextMenu={(e) => e.preventDefault()}
           style={{ opacity: image.enabledInSolve ? 1 : 0.4 }}
         />
+        {markers.length > 0 && (
+          <div className="marker-badge" title={markers.map(m => `${m.getName()} (${m.label})`).join(', ')}>
+            <FontAwesomeIcon icon={faQrcode} />
+            {markers.length > 1 && <span>{markers.length}</span>}
+          </div>
+        )}
         {/* Disabled overlay */}
         {!image.enabledInSolve && (
           <div style={{

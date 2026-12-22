@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "name": "Tower 1, 1 Img",
   "worldPoints": [
     {
@@ -949,5 +949,6 @@
   "imageHeights": {},
   "lockCameraPoses": false,
   "lastMedianReprojectionError": 2.7003302,
-  "lastRmsReprojectionError": 3.142985
+  "lastRmsReprojectionError": 3.142985,
+  "arucoMarkers": []
 }

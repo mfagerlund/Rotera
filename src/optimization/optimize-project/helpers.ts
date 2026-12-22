@@ -16,7 +16,7 @@ import type { IOptimizableCamera } from '../IOptimizable';
 import { log, logProgress } from '../optimization-logger';
 import type { OutlierInfo } from '../outlier-detection';
 import { worldPointSavedInferredXyz } from '../state-reset';
-import { hasPointsField } from '../validation';
+import { getConstraintPoints } from '../../entities/constraints';
 import { canInitializeWithVanishingPoints } from '../vanishing-points';
 import { applyScaleFromAxisLines, translateToAnchorPoint } from '../initialization-phases';
 
@@ -78,25 +78,6 @@ export function restoreSolverState(snapshot: SolverStateSnapshot): void {
 }
 
 /**
- * Get all WorldPoints referenced by a constraint.
- * Handles both `points` array (coplanar, collinear) and individual point properties (distance, angle).
- */
-function getConstraintPoints(constraint: Constraint): WorldPoint[] {
-  // Check for points array (coplanar, collinear)
-  if (hasPointsField(constraint)) {
-    return constraint.points;
-  }
-  // Check for individual point properties (distance: pointA/pointB, angle: pointA/vertex/pointC)
-  const points: WorldPoint[] = [];
-  const c = constraint as unknown as Record<string, unknown>;
-  if (c.pointA && typeof c.pointA === 'object') points.push(c.pointA as WorldPoint);
-  if (c.pointB && typeof c.pointB === 'object') points.push(c.pointB as WorldPoint);
-  if (c.pointC && typeof c.pointC === 'object') points.push(c.pointC as WorldPoint);
-  if (c.vertex && typeof c.vertex === 'object') points.push(c.vertex as WorldPoint);
-  return points;
-}
-
-/**
  * Apply scale and translation for test solves (e.g., alignment quality callback).
  * Delegates to canonical functions in initialization-phases.ts.
  */
@@ -137,6 +118,7 @@ export function runFreeSolve(
     });
 
     pointArray.forEach(p => freeSystem.addPoint(p));
+    project.arucoMarkers.forEach(marker => freeSystem.addMarker(marker));
     lineArray.forEach(l => freeSystem.addLine(l));
     // Only add enabled viewpoints
     const vpArray = (Array.from(project.viewpoints) as Viewpoint[]).filter(vp => vp.enabledInSolve);
@@ -220,6 +202,8 @@ export function runLatePnPInitialization(
       optimizeCameraIntrinsics: false,
     });
 
+    project.arucoMarkers.forEach(marker => prelimSystem.addMarker(marker));
+
     const worldPointArray = Array.from(project.worldPoints) as WorldPoint[];
     const initializedCameraSet = new Set(camerasInitialized);
     const uninitializedCameraSet = new Set(camerasNeedingLatePnP.map(vp => vp.name));
@@ -265,9 +249,7 @@ export function runLatePnPInitialization(
 
     // Only add constraints whose points are all in prelimPoints
     for (const c of project.constraints) {
-      const constraintPoints = getConstraintPoints(c as Constraint);
-      const allPointsInPrelim = constraintPoints.length === 0 || constraintPoints.every(p => prelimPoints.has(p));
-      if (allPointsInPrelim) {
+      if (getConstraintPoints(c).every(p => prelimPoints.has(p))) {
         prelimSystem.addConstraint(c);
       }
     }
@@ -353,6 +335,7 @@ export function runStage1Optimization(
   });
 
   multiCameraPoints.forEach(p => stage1System.addPoint(p));
+  project.arucoMarkers.forEach(marker => stage1System.addMarker(marker));
   let stage1Lines = 0;
   project.lines.forEach(l => {
     if (multiCameraPoints.has(l.pointA as WorldPoint) && multiCameraPoints.has(l.pointB as WorldPoint)) {
@@ -380,8 +363,7 @@ export function runStage1Optimization(
   });
 
   project.constraints.forEach(c => {
-    const constraintPoints = getConstraintPoints(c as Constraint);
-    if (constraintPoints.length === 0 || constraintPoints.every(p => multiCameraPoints.has(p))) {
+    if (getConstraintPoints(c).every(p => multiCameraPoints.has(p))) {
       stage1System.addConstraint(c);
     }
   });

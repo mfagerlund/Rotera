@@ -18,5 +18,6 @@ Every run ends by opening the About window and failing if any image is missing o
   the camera.
 - Fixed: the help text named Space for panning and S for optimizing. Neither key does anything; Ctrl + drag or
   the middle mouse button pans. The text now lists the tool keys too.
+- Not fixed: the toolbar shows C on Circle and P on Coplanar, but no code handles those keys.
 - Not fixed: the photo stays off-centre after the sidebar is resized, until the `0` key fits it again. The script
   presses `0`.

@@ -20,6 +20,7 @@ function setup() {
     deleteLine: ops.deleteLine,
     deleteConstraint: ops.deleteConstraint,
     deleteWorldPoint: ops.deleteWorldPoint,
+    deleteArucoMarker: ops.deleteArucoMarker,
     deleteImagePointFromViewpoint: ops.deleteImagePointFromViewpoint,
     handleEntityClick: noop,
     handleEditLineOpen: noop,

@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "name": "Fansworth House",
   "worldPoints": [
     {
@@ -1532,5 +1532,6 @@
     "573dd0bd-88e0-427d-a64c-e5fedbb8e045": 309,
     "5d067432-87e9-468d-b21a-ecf1fdac5a81": 400
   },
-  "lockCameraPoses": false
+  "lockCameraPoses": false,
+  "arucoMarkers": []
 }

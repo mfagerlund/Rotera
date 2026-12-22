@@ -1,5 +1,6 @@
 import { Project } from '../entities/project'
 import { WorldPoint } from '../entities/world-point'
+import type { ArucoMarker } from '../entities/aruco-marker'
 import { Line, LineDirection } from '../entities/line'
 import { Viewpoint } from '../entities/viewpoint'
 import { ImagePoint, type CornerEdges } from '../entities/imagePoint'
@@ -46,6 +47,9 @@ export interface DomainOperations {
   createWorldPoint: (name: string, xyz: [number, number, number], options?: WorldPointOptions) => WorldPoint
   renameWorldPoint: (worldPoint: WorldPoint, name: string) => void
   deleteWorldPoint: (worldPoint: WorldPoint) => void
+
+  // ArUco markers
+  deleteArucoMarker: (marker: ArucoMarker) => void
 
   // Lines
   createLine: (pointA: WorldPoint, pointB: WorldPoint, options?: LineOptions) => Line
@@ -106,6 +110,11 @@ export function useDomainOperations(
   const renameWorldPoint = (worldPoint: WorldPoint, name: string) => {
     if (!project) return
     worldPoint.name = name
+  }
+
+  /** Deletes the marker with its corner points; the project drops a marker that loses a corner. */
+  const deleteArucoMarker = (marker: ArucoMarker) => {
+    marker.corners.forEach(corner => deleteWorldPoint(corner))
   }
 
   const deleteWorldPoint = (worldPoint: WorldPoint) => {
@@ -404,6 +413,7 @@ export function useDomainOperations(
     createWorldPoint,
     renameWorldPoint,
     deleteWorldPoint,
+    deleteArucoMarker,
     createLine,
     updateLine,
     deleteLine,

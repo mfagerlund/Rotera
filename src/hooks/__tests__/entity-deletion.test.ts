@@ -3,6 +3,8 @@ import { WorldPoint } from '../../entities/world-point/WorldPoint'
 import { Viewpoint } from '../../entities/viewpoint/Viewpoint'
 import { Serialization } from '../../entities/Serialization'
 import { useDomainOperations } from '../useDomainOperations'
+import { createMarker, placeMarkerCorners } from '../../calibration/apply-marker'
+import type { MarkerCorners } from '../../calibration/detect-markers'
 import { DistanceConstraint } from '../../entities/constraints/distance-constraint'
 import { ParallelLinesConstraint } from '../../entities/constraints/parallel-lines-constraint'
 import { PerpendicularLinesConstraint } from '../../entities/constraints/perpendicular-lines-constraint'
@@ -461,5 +463,21 @@ describe('Entity Deletion Cleanup Tests', () => {
       expect(project.viewpoints.size).toBe(0)
       expect(() => Serialization.serialize(project)).not.toThrow()
     })
+  })
+
+  test('deleting a marker removes its corner points from every image and leaves other markers', () => {
+    const views = ['VP1', 'VP2'].map(name => Viewpoint.create(name, `${name}.jpg`, 'url', 1920, 1080))
+    views.forEach(vp => project.addViewpoint(vp))
+    const [marker, other] = [1, 2].map(id => createMarker(project, id, 'floor', 'cm'))
+    const corners: MarkerCorners = [{ u: 10, v: 10 }, { u: 90, v: 10 }, { u: 90, v: 90 }, { u: 10, v: 90 }]
+    views.forEach(vp => placeMarkerCorners(project, vp, marker, corners))
+    placeMarkerCorners(project, views[0], other, corners)
+
+    ops.deleteArucoMarker(marker)
+
+    expect(Array.from(project.arucoMarkers)).toEqual([other])
+    expect(project.worldPoints.size).toBe(4)
+    expect(project.imagePoints.size).toBe(4)
+    expect(views[1].imagePoints.size).toBe(0)
   })
 })

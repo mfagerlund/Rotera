@@ -16,6 +16,7 @@ import { ConstructionPreview, ImageCoords } from '../image-viewer/types'
 import { Line as LineEntity, LineDirection } from '../../entities/line'
 import { WorldPoint } from '../../entities/world-point'
 import { VanishingLine } from '../../entities/vanishing-line'
+import type { ArucoMarker } from '../../entities/aruco-marker'
 import { Plane } from '../../entities/plane'
 import type { Constraint } from '../../entities/constraints'
 import { CoplanarPointsConstraint } from '../../entities/constraints/coplanar-points-constraint'
@@ -157,6 +158,8 @@ interface MainLayoutProps {
   onReturnToBrowser?: () => void
 }
 
+const NO_MARKERS = new Set<ArucoMarker>()
+
 export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, onDocumentChange, onReturnToBrowser }) => {
   const {
     project,
@@ -172,6 +175,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     createWorldPoint,
     renameWorldPoint,
     deleteWorldPoint,
+    deleteArucoMarker,
     createLine,
     updateLine,
     deleteLine,
@@ -406,6 +410,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
   const selectedPointEntities = getSelectedByType<WorldPoint>('point')
   const selectedPlaneEntities = getSelectedByType<Plane>('plane')
   const selectedVanishingLineEntities = getSelectedByType<VanishingLine>('vanishingLine')
+  const selectedMarkers = getSelectedByType<ArucoMarker>('arucoMarker')
   const selectedConstraintEntities = getSelectedByType<Constraint>('constraint')
   const selectedCoplanarConstraints = selectedConstraintEntities.filter(
     (c): c is CoplanarPointsConstraint => c instanceof CoplanarPointsConstraint
@@ -415,7 +420,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     selectedCoplanarConstraints.forEach(c => c.points.forEach(p => points.add(p)))
     return Array.from(points)
   }, [selectedCoplanarConstraints])
-  const selectedEntities = [...selectedPointEntities, ...selectedLineEntities, ...selectedPlaneEntities, ...selectedVanishingLineEntities] as ISelectable[]
+  const selectedEntities = [...selectedPointEntities, ...selectedLineEntities, ...selectedPlaneEntities, ...selectedVanishingLineEntities, ...selectedMarkers] as ISelectable[]
 
   const handleEditLineOpen = useCallback((line: LineEntity) => {
     setEditingLine(line)
@@ -454,6 +459,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     deleteLine,
     deleteConstraint,
     deleteWorldPoint,
+    deleteArucoMarker,
     deleteImagePointFromViewpoint,
     handleEntityClick: (entity: unknown, ctrlKey: boolean, shiftKey: boolean) => handleEntityClick(entity as ISelectable, ctrlKey, shiftKey),
     handleEditLineOpen,
@@ -636,6 +642,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     deleteConstraint,
     deleteLine,
     deleteWorldPoint,
+    deleteArucoMarker,
     deleteImagePointFromViewpoint,
     deleteVanishingLine,
     clearSelection,
@@ -669,6 +676,8 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
       onLineClick={handleEnhancedLineClick}
       onVanishingLineClick={handleVanishingLineClick}
       selectedVanishingLines={selectedVanishingLineEntities}
+      markers={project?.arucoMarkers ?? NO_MARKERS}
+      selectedMarkers={selectedMarkers}
       onCreatePoint={handleImageClick}
       onMovePoint={handleMovePoint}
       onPlaceWorldPoint={handlePlaceWorldPointOnCurrentImage}
@@ -711,6 +720,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     linesMap,
     handleRequestAddImage,
     handleVanishingLineClick,
+    selectedMarkers,
     selectedVanishingLineEntities,
     handleCreateVanishingLine,
     currentVanishingLineAxis,
@@ -935,6 +945,10 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
         onSelectCoplanarConstraint={bottomPanelHandlers.handleSelectCoplanarConstraint}
         onHoverCoplanarConstraint={setHoveredCoplanarConstraint}
         selectedCoplanarConstraints={selectedCoplanarConstraints}
+        selectedMarkers={selectedMarkers}
+        onDeleteArucoMarker={deleteArucoMarker}
+        onDeleteAllArucoMarkers={bottomPanelHandlers.handleDeleteAllArucoMarkers}
+        onSelectArucoMarker={bottomPanelHandlers.handleSelectArucoMarker}
         hoveredCoplanarConstraint={hoveredCoplanarConstraint}
         project={project}
         onOptimizationStart={bottomPanelHandlers.handleOptimizationStart}

@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "name": "test",
   "worldPoints": [
     {
@@ -807,21 +807,6 @@
   ],
   "constraints": [
     {
-      "id": "CoplanarPointsConstraint_47",
-      "type": "coplanar_points",
-      "name": "Marker_1_coplanar",
-      "pointIds": [
-        "WorldPoint_0",
-        "WorldPoint_1",
-        "WorldPoint_2",
-        "WorldPoint_3"
-      ],
-      "tolerance": 0.001,
-      "lastResiduals": [
-        0
-      ]
-    },
-    {
       "id": "CoplanarPointsConstraint_48",
       "type": "coplanar_points",
       "name": "Loop_coplanar",
@@ -894,5 +879,20 @@
   },
   "lockCameraPoses": false,
   "lastMedianReprojectionError": 0.95110135,
-  "lastRmsReprojectionError": 1.1528459
+  "lastRmsReprojectionError": 1.1528459,
+  "arucoMarkers": [
+    {
+      "id": "aruco-WorldPoint_0",
+      "name": "Marker_1",
+      "markerId": 1,
+      "size": 5,
+      "unit": "cm",
+      "cornerIds": [
+        "WorldPoint_0",
+        "WorldPoint_1",
+        "WorldPoint_2",
+        "WorldPoint_3"
+      ]
+    }
+  ]
 }

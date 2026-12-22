@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "name": "Fixture With 2-1 Image 2",
   "worldPoints": [
     {
@@ -640,5 +640,6 @@
   },
   "leftSidebarWidth": 180,
   "imageHeights": {},
-  "lockCameraPoses": false
+  "lockCameraPoses": false,
+  "arucoMarkers": []
 }

@@ -5,7 +5,8 @@ import { faTimes, faCheck, faSpinner } from '@fortawesome/free-solid-svg-icons'
 import type { Viewpoint } from '../entities/viewpoint'
 import type { DetectedMarker } from '../calibration/detect-markers'
 import { detectMarkersInViewpoint } from '../calibration/detect-markers'
-import { applyDetectedMarker, type PlacementMode, type WorldUnit } from '../calibration/apply-marker'
+import { createMarker, placeMarkerCorners, suggestMarkers, type PlacementMode } from '../calibration/apply-marker'
+import type { ArucoMarker, WorldUnit } from '../entities/aruco-marker'
 import { getMarkerDefinition } from '../calibration/marker-registry'
 import type { Project } from '../entities/project'
 
@@ -15,6 +16,9 @@ interface MarkerDetectionDialogProps {
   onClose: () => void
 }
 
+/** Option value next to the indices of the existing markers */
+const NEW_MARKER = -1
+
 export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = observer(({
   project,
   viewpoint,
@@ -22,6 +26,8 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
 }) => {
   const [detecting, setDetecting] = useState(false)
   const [markers, setMarkers] = useState<DetectedMarker[]>([])
+  /** The marker each detection shows; null is a new one */
+  const [choices, setChoices] = useState<(ArucoMarker | null)[]>([])
   const [error, setError] = useState<string | null>(null)
   const [placement, setPlacement] = useState<PlacementMode>('floor')
   const [unit, setUnit] = useState<WorldUnit>('cm')
@@ -36,6 +42,7 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
 
     detectMarkersInViewpoint(viewpoint).then(detected => {
       setMarkers(detected)
+      setChoices(suggestMarkers(project, viewpoint, detected))
       if (detected.length === 0) {
         setError('No calibration markers detected in this image.')
       }
@@ -44,14 +51,20 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
     }).finally(() => {
       setDetecting(false)
     })
-  }, [viewpoint])
+  }, [project, viewpoint])
 
   if (!viewpoint) return null
 
+  const existingMarkers = Array.from(project.arucoMarkers)
+  const chosenMarkers = choices.filter(choice => choice !== null)
+  const chosenTwice = new Set(chosenMarkers).size !== chosenMarkers.length
+  const createsAnchor = existingMarkers.length === 0
+
   const handleApply = () => {
-    for (const marker of markers) {
-      applyDetectedMarker(project, viewpoint, marker, placement, unit)
-    }
+    markers.forEach((detected, i) => {
+      const marker = choices[i] ?? createMarker(project, detected.id, placement, unit)
+      placeMarkerCorners(project, viewpoint, marker, detected.corners)
+    })
     project.propagateInferences()
     setApplied(true)
     setTimeout(onClose, 800)
@@ -104,22 +117,38 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
                 <div style={{ color: '#27ae60', fontWeight: 600, marginBottom: '4px' }}>
                   Found {markers.length} marker{markers.length > 1 ? 's' : ''}
                 </div>
-                {markers.map(m => {
-                  const def = getMarkerDefinition(m.id)
-                  const existing = findExistingMarker(project, m.id)
-                  return (
-                    <div key={m.id} style={{ fontSize: '13px', color: '#ccc', marginTop: '4px' }}>
-                      Marker #{m.id} — {def?.label ?? 'unknown'} edge
-                      {existing && (
-                        <span style={{ color: '#f39c12', marginLeft: '8px' }}>
-                          (will reuse existing points)
-                        </span>
-                      )}
-                    </div>
-                  )
-                })}
+                {markers.map((m, i) => (
+                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#ccc', marginTop: '6px' }}>
+                    <span style={{ flex: 1 }}>
+                      ArUco {m.id} — {getMarkerDefinition(m.id)?.label ?? 'unknown'} edge
+                    </span>
+                    <select
+                      aria-label={`ArUco ${m.id} is`}
+                      value={choices[i] ? existingMarkers.indexOf(choices[i]) : NEW_MARKER}
+                      onChange={e => {
+                        const index = Number(e.target.value)
+                        const choice = index === NEW_MARKER ? null : existingMarkers[index]
+                        setChoices(choices.map((c, j) => (j === i ? choice : c)))
+                      }}
+                    >
+                      {existingMarkers.map((marker, index) => (
+                        <option key={index} value={index}>{marker.name} ({marker.label})</option>
+                      ))}
+                      <option value={NEW_MARKER}>New marker</option>
+                    </select>
+                  </div>
+                ))}
+                {chosenTwice && (
+                  <div style={{ fontSize: '12px', color: '#e74c3c', marginTop: '6px' }}>
+                    Two detections cannot be the same marker.
+                  </div>
+                )}
+              </div>
+              <div style={{ fontSize: '12px', color: '#888', marginBottom: '12px' }}>
+                A marker must stay in the same place relative to the subject in every image. If this print was moved, choose “New marker”.
               </div>
 
+              {createsAnchor && (<>
               <div style={{ marginBottom: '16px' }}>
                 <label style={{ display: 'block', fontSize: '12px', color: '#888', marginBottom: '6px' }}>
                   Placement mode
@@ -187,9 +216,12 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
                 </div>
               </div>
 
+              </>)}
+
               {!applied ? (
                 <button
                   onClick={handleApply}
+                  disabled={chosenTwice}
                   style={{
                     width: '100%',
                     padding: '10px',
@@ -217,11 +249,3 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
     </div>
   )
 })
-
-function findExistingMarker(project: Project, markerId: number): boolean {
-  const name = `Marker_${markerId}_TL`
-  for (const wp of project.worldPoints) {
-    if (wp.name === name) return true
-  }
-  return false
-}

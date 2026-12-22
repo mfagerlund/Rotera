@@ -1,6 +1,7 @@
-import { AR } from 'js-aruco2'
+import { AR, type ImageLike } from 'js-aruco2'
 import type { Viewpoint } from '../entities/viewpoint'
 import { KNOWN_MARKER_IDS } from './marker-registry'
+import { refineMarkerCorners } from './refine-marker-corners'
 import { loadImageUrl } from '../services/storage/images'
 
 export interface DetectedMarkerCorner {
@@ -8,27 +9,31 @@ export interface DetectedMarkerCorner {
   v: number
 }
 
+/** Top left, top right, bottom right, bottom left, as printed. */
+export type MarkerCorners = [DetectedMarkerCorner, DetectedMarkerCorner, DetectedMarkerCorner, DetectedMarkerCorner]
+
 export interface DetectedMarker {
   id: number
-  corners: [DetectedMarkerCorner, DetectedMarkerCorner, DetectedMarkerCorner, DetectedMarkerCorner]
+  corners: MarkerCorners
+}
+
+/** Detect ArUco calibration markers in a viewpoint image, with sub-pixel corners. */
+export async function detectMarkersInViewpoint(viewpoint: Viewpoint): Promise<DetectedMarker[]> {
+  const imageData = await getImageDataFromViewpoint(viewpoint)
+  return imageData ? detectMarkers(imageData) : []
 }
 
 /**
- * Detect ArUco calibration markers in a viewpoint image.
+ * Detect ArUco calibration markers in an image, with sub-pixel corners in image coordinates.
  * Returns only markers with IDs that match our predefined calibration markers (0-3).
  */
-export async function detectMarkersInViewpoint(viewpoint: Viewpoint): Promise<DetectedMarker[]> {
-  const imageData = await getImageDataFromViewpoint(viewpoint)
-  if (!imageData) return []
-
+export function detectMarkers(image: ImageLike): DetectedMarker[] {
   const detector = new AR.Detector({ dictionaryName: 'ARUCO' })
-  const rawMarkers = detector.detect(imageData)
-
-  return rawMarkers
+  return detector.detect(image)
     .filter(m => KNOWN_MARKER_IDS.has(m.id))
     .map(m => ({
       id: m.id,
-      corners: m.corners.map(c => ({ u: c.x, v: c.y })) as [DetectedMarkerCorner, DetectedMarkerCorner, DetectedMarkerCorner, DetectedMarkerCorner]
+      corners: refineMarkerCorners(image, m.corners.map(c => ({ u: c.x, v: c.y })) as MarkerCorners)
     }))
 }
 

@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "name": "Balcony House No Lines",
   "worldPoints": [
     {
@@ -456,5 +456,6 @@
   "optimizationMaxIterations": 2000,
   "leftSidebarWidth": 180,
   "imageHeights": {},
-  "lockCameraPoses": false
+  "lockCameraPoses": false,
+  "arucoMarkers": []
 }

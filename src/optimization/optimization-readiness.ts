@@ -53,7 +53,11 @@ export function checkOptimizationReadiness(project: Project): OptimizationReadin
   const viewpointArray = Array.from(project.viewpoints.values()).filter(vp => vp.enabledInSolve)
 
   const unlockedPoints = pointArray.filter(p => !p.isLocked())
-  const totalDOF = (unlockedPoints.length * 3) + (viewpointArray.length * 6)
+  // A marker that is not the world anchor moves as one rigid body: 6 degrees of freedom for its 4 corners
+  const freeMarkers = Array.from(project.arucoMarkers).filter(marker => !marker.isAnchored)
+  const freeMarkerCorners = new Set(freeMarkers.flatMap(marker => marker.corners))
+  const freePoints = unlockedPoints.filter(p => !freeMarkerCorners.has(p))
+  const totalDOF = (freePoints.length * 3) + (freeMarkers.length * 6) + (viewpointArray.length * 6)
 
   // Count intrinsic line constraints (direction and length)
   let lineConstraintCount = 0
@@ -203,11 +207,11 @@ export function checkOptimizationReadiness(project: Project): OptimizationReadin
   // Use isFullyConstrained() to match what optimization actually uses
   const hasConstrainedPoint = pointArray.some(p => p.isFullyConstrained())
   const hasLengthConstraint = lineArray.some(l => l.hasFixedLength())
-  if (!hasConstrainedPoint && !hasLengthConstraint && viewpointArray.length > 0) {
+  if (!hasConstrainedPoint && !hasLengthConstraint && project.arucoMarkers.size === 0 && viewpointArray.length > 0) {
     issues.push({
       type: 'warning',
       code: 'NO_SCALE',
-      message: 'No fixed point or length constraint. Solution scale will be arbitrary.',
+      message: 'No fixed point, length constraint or ArUco marker. Solution scale will be arbitrary.',
       shortMessage: 'No scale reference'
     })
   }
@@ -396,6 +400,13 @@ function findUnderconstrainedPoints(project: Project, enabledViewpoints: Viewpoi
   for (const wp of project.worldPoints) {
     if (wp.isFullyConstrained()) {
       sharedPoints.add(wp)
+    }
+  }
+
+  // One photo with all four corners places a marker, because its size is known
+  for (const marker of project.arucoMarkers) {
+    if (marker.viewpoints.some(vp => enabledViewpoints.includes(vp))) {
+      marker.corners.forEach(corner => sharedPoints.add(corner))
     }
   }
 

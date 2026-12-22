@@ -3,14 +3,15 @@ import type { LineDto } from '../line/LineDto'
 import type { ViewpointDto } from '../viewpoint/ViewpointDto'
 import type { ImagePointDto } from '../imagePoint/ImagePointDto'
 import type { ConstraintDto } from '../constraints/ConstraintDto'
+import type { ArucoMarkerDto } from '../aruco-marker/ArucoMarkerDto'
 import type { VanishingLineDto } from '../vanishing-line/VanishingLineDto'
 import type { MeasurementUnits, Theme, WorkspaceType, VisualFeedbackLevel, ImageSortOrder } from './Project'
 import type { ViewSettings } from '../../types/visibility'
 
 // Format 2: line directions are 'free', 'x', 'y', 'z', 'xy', 'xz', 'yz'; the stored solution belongs to
-// the right-handed camera. The app opens this format only: scripts/convert-to-format-2.ts rewrites
-// files of formats 0 and 1.
-export const CURRENT_FORMAT_VERSION = 2
+// the right-handed camera. Format 3: ArUco markers are entities (arucoMarkers). The app opens the current
+// format only: scripts/convert-project-format.ts rewrites older files.
+export const CURRENT_FORMAT_VERSION = 3
 
 export interface ProjectDto {
   formatVersion: number
@@ -20,6 +21,7 @@ export interface ProjectDto {
   viewpoints: ViewpointDto[]
   imagePoints: ImagePointDto[]
   constraints: ConstraintDto[]
+  arucoMarkers: ArucoMarkerDto[]
   vanishingLines?: VanishingLineDto[]
 
   showPointNames: boolean

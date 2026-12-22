@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "name": "Hej Hej",
   "worldPoints": [
     {
@@ -524,5 +524,6 @@
   "imageHeights": {
     "1": 250,
     "2": 271
-  }
+  },
+  "arucoMarkers": []
 }

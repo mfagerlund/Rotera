@@ -2,118 +2,98 @@ import type { Project } from '../entities/project'
 import { WorldPoint } from '../entities/world-point'
 import { ImagePoint } from '../entities/imagePoint'
 import type { Viewpoint } from '../entities/viewpoint'
-import { CoplanarPointsConstraint } from '../entities/constraints/coplanar-points-constraint'
-import { Constraint } from '../entities/constraints'
-import type { DetectedMarker } from './detect-markers'
-import {
-  getMarkerDefinition,
-  getMarkerCornerPositions,
-  MARKER_CORNER_LABELS,
-  type MarkerCornerLabel
-} from './marker-registry'
+import { ArucoMarker, MARKER_CORNER_LABELS, type WorldUnit } from '../entities/aruco-marker'
+import type { DetectedMarker, MarkerCorners } from './detect-markers'
+import { getMarkerDefinition, getMarkerCornerPositions, UNIT_SCALE } from './marker-registry'
 
 const round6 = (v: number) => Math.round(v * 1e6) / 1e6
 
 export type PlacementMode = 'floor' | 'wall'
-export type WorldUnit = 'm' | 'cm' | 'mm'
 
-const UNIT_SCALE: Record<WorldUnit, number> = {
-  m: 1,
-  cm: 100,
-  mm: 1000,
-}
-
-export interface AppliedMarkerResult {
-  worldPoints: [WorldPoint, WorldPoint, WorldPoint, WorldPoint]
-  imagePoints: [ImagePoint, ImagePoint, ImagePoint, ImagePoint]
-  constraints: Constraint[]
-  reused: boolean
-}
-
-function markerPointName(markerId: number, corner: MarkerCornerLabel): string {
-  if (corner === 'BR') return 'R' // Reference point at (0,0,0)
-  return `Marker_${markerId}_${corner}`
-}
-
-function findExistingMarkerPoints(
-  project: Project,
-  markerId: number
-): [WorldPoint, WorldPoint, WorldPoint, WorldPoint] | null {
-  const found: (WorldPoint | undefined)[] = MARKER_CORNER_LABELS.map(label => {
-    const name = markerPointName(markerId, label)
-    for (const wp of project.worldPoints) {
-      if (wp.name === name) return wp
-    }
-    return undefined
+/** Mean distance in pixels between a detection and a marker's corners in the image; Infinity when it is not marked there. */
+export function markerDistance(viewpoint: Viewpoint, marker: ArucoMarker, corners: MarkerCorners): number {
+  const distances = marker.corners.map((point, i) => {
+    const [ip] = viewpoint.getImagePointsForWorldPoint(point)
+    return ip ? Math.hypot(ip.u - corners[i].u, ip.v - corners[i].v) : Infinity
   })
-
-  if (found.every(wp => wp !== undefined)) {
-    return found as [WorldPoint, WorldPoint, WorldPoint, WorldPoint]
-  }
-  return null
+  return distances.reduce((sum, d) => sum + d, 0) / distances.length
 }
 
 /**
- * Apply a detected marker to the project:
- * - Creates or reuses 4 WorldPoints with locked coordinates
- * - Creates 4 ImagePoints linking them to the viewpoint
- * - Creates coplanar constraint
+ * The marker each detection in an image probably shows: one with the same printed number, the nearest one if
+ * several are already marked there, and never the same marker twice. Null suggests a new marker. Only a
+ * suggestion, because the same print may have been moved, and then it is another marker.
  */
-export function applyDetectedMarker(
-  project: Project,
-  viewpoint: Viewpoint,
-  detected: DetectedMarker,
-  placement: PlacementMode,
-  unit: WorldUnit = 'm'
-): AppliedMarkerResult {
-  const def = getMarkerDefinition(detected.id)
-  if (!def) {
-    throw new Error(`Unknown marker ID: ${detected.id}`)
+export function suggestMarkers(project: Project, viewpoint: Viewpoint, detected: DetectedMarker[]): (ArucoMarker | null)[] {
+  const suggestions: (ArucoMarker | null)[] = detected.map(() => null)
+  const pairs = detected.flatMap((d, index) => Array.from(project.arucoMarkers)
+    .filter(marker => marker.markerId === d.id)
+    .map(marker => ({ index, marker, distance: markerDistance(viewpoint, marker, d.corners) })))
+  pairs.sort((a, b) => (a.distance === b.distance ? 0 : a.distance - b.distance))
+  for (const { index, marker } of pairs) {
+    if (suggestions[index] === null && !suggestions.includes(marker)) suggestions[index] = marker
   }
+  return suggestions
+}
 
-  const scale = UNIT_SCALE[unit]
-  const positions = getMarkerCornerPositions(def, placement)
-    .map(([x, y, z]) => [round6(x * scale), round6(y * scale), round6(z * scale)] as [number, number, number]) as
-    [[number, number, number], [number, number, number], [number, number, number], [number, number, number]]
-  const markerColor = '#00e5ff' // Cyan for marker corner points
-  const originColor = '#ff9800' // Orange for reference point (BR corner)
+/** World coordinates have one unit, so the first marker decides it for the later ones. */
+export function getMarkerUnit(project: Project): WorldUnit | null {
+  const [first] = project.arucoMarkers
+  return first ? first.unit : null
+}
 
-  // Reuse existing WorldPoints if this marker was already detected in another viewpoint
-  const existing = findExistingMarkerPoints(project, detected.id)
-  const reused = existing !== null
+function uniqueMarkerName(project: Project, markerId: number): string {
+  const taken = new Set(Array.from(project.arucoMarkers, m => m.name))
+  const base = `Marker_${markerId}`
+  if (!taken.has(base)) return base
+  let n = 2
+  while (taken.has(`${base}-${n}`)) n++
+  return `${base}-${n}`
+}
 
-  const worldPoints: [WorldPoint, WorldPoint, WorldPoint, WorldPoint] = existing ?? (
-    MARKER_CORNER_LABELS.map((label, i) => {
-      const wp = WorldPoint.create(markerPointName(detected.id, label), {
-        lockedXyz: positions[i],
-        color: label === 'BR' ? originColor : markerColor,
-      })
-      project.addWorldPoint(wp)
-      return wp
-    }) as [WorldPoint, WorldPoint, WorldPoint, WorldPoint]
-  )
+/**
+ * Adds a marker with four new corner points. The first marker of a project is the world anchor: its corners
+ * are locked at the places `placement` gives them. Later markers are placed by the solver, and `placement`
+ * and `unit` do not apply to them.
+ */
+export function createMarker(project: Project, markerId: number, placement: PlacementMode, unit: WorldUnit): ArucoMarker {
+  const definition = getMarkerDefinition(markerId)
+  if (!definition) throw new Error(`Unknown marker ID: ${markerId}`)
 
-  // Create ImagePoints for this viewpoint
-  const imagePoints = detected.corners.map((corner, i) => {
-    const ip = ImagePoint.create(worldPoints[i], viewpoint, corner.u, corner.v)
-    worldPoints[i].addImagePoint(ip)
-    viewpoint.addImagePoint(ip)
-    project.addImagePoint(ip)
-    return ip
-  }) as [ImagePoint, ImagePoint, ImagePoint, ImagePoint]
+  const existingUnit = getMarkerUnit(project)
+  const markerUnit = existingUnit ?? unit
+  const scale = UNIT_SCALE[markerUnit]
+  const name = uniqueMarkerName(project, markerId)
+  const positions = getMarkerCornerPositions(definition, placement)
 
-  // Only create constraints on first detection (not when reusing)
-  const constraints: Constraint[] = []
-  if (!reused) {
-    // All 4 corners have locked positions, so distance constraints are redundant.
-    // Only coplanar constraint is needed.
-    const coplanar = CoplanarPointsConstraint.create(
-      `Marker_${detected.id}_coplanar`,
-      [...worldPoints]
-    )
-    project.addConstraint(coplanar)
-    constraints.push(coplanar)
-  }
+  const [tl, tr, br, bl] = MARKER_CORNER_LABELS.map((label, i) => {
+    const [x, y, z] = positions[i]
+    // The reference point of the calibration sheet, next to the origin
+    const isReference = label === 'BR' && !existingUnit
+    const point = WorldPoint.create(isReference ? 'R' : `${name}_${label}`, {
+      lockedXyz: existingUnit ? [null, null, null] : [round6(x * scale), round6(y * scale), round6(z * scale)],
+      color: label === 'BR' ? '#ff9800' : '#00e5ff',
+    })
+    project.addWorldPoint(point)
+    return point
+  })
+  const marker = ArucoMarker.create(name, markerId, round6(definition.edgeSizeMeters * scale), markerUnit, [tl, tr, br, bl])
+  project.addArucoMarker(marker)
+  return marker
+}
 
-  return { worldPoints, imagePoints, constraints, reused }
+/** Marks the marker's corners in an image, moving the image points that are already there. */
+export function placeMarkerCorners(project: Project, viewpoint: Viewpoint, marker: ArucoMarker, corners: MarkerCorners): void {
+  marker.corners.forEach((point, i) => {
+    const { u, v } = corners[i]
+    const [existing] = viewpoint.getImagePointsForWorldPoint(point)
+    if (existing) {
+      existing.setPosition(u, v)
+      return
+    }
+    const imagePoint = ImagePoint.create(point, viewpoint, u, v)
+    point.addImagePoint(imagePoint)
+    viewpoint.addImagePoint(imagePoint)
+    project.addImagePoint(imagePoint)
+  })
 }

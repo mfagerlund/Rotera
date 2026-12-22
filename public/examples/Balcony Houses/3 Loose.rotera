@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "name": "3 Loose",
   "worldPoints": [
     {
@@ -865,5 +865,6 @@
     "3": 245,
     "4": 204
   },
-  "lockCameraPoses": false
+  "lockCameraPoses": false,
+  "arucoMarkers": []
 }

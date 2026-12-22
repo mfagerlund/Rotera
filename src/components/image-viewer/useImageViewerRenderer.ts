@@ -7,6 +7,7 @@ import {
   OnMovePoint
 } from './types'
 import { renderWorldPoints } from './renderers/worldPointsRenderer'
+import { renderMarkers } from './renderers/markerRenderer'
 import { renderLines } from './renderers/imagePointsRenderer'
 import { renderVanishingLines } from './renderers/vanishingGeometryRenderer'
 import { renderCameraVanishingGeometry } from './renderers/cameraGeometryRenderer'
@@ -50,6 +51,8 @@ export const useImageViewerRenderer = ({
     selectedPoints,
     selectedLines,
     selectedVanishingLines,
+    markers,
+    selectedMarkers,
     constraintHighlightedPoints,
     hoveredConstraintId: hoveredConstraintIdForEffect,
     hoveredWorldPoint,
@@ -107,6 +110,8 @@ export const useImageViewerRenderer = ({
         selectedPoints,
         selectedLines,
         selectedVanishingLines,
+        markers,
+        selectedMarkers,
         constraintHighlightedPoints,
         hoveredWorldPoint,
         hoveredPoint,
@@ -140,6 +145,7 @@ export const useImageViewerRenderer = ({
       renderVanishingLines(params)
       renderCameraVanishingGeometry(params)
       renderWorldAxes(params)
+      renderMarkers(params)
       renderWorldPoints(params)
       renderReprojectionErrors(params)
       renderConstructionPreview(params)
@@ -170,6 +176,8 @@ export const useImageViewerRenderer = ({
     selectedPoints,
     selectedLines,
     selectedVanishingLines,
+    markers,
+    selectedMarkers,
     constraintHighlightedPoints,
     hoveredConstraintIdForEffect,
     hoveredWorldPoint,

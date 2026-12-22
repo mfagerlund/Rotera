@@ -1,3 +1,12 @@
+import type { WorldUnit } from '../entities/aruco-marker'
+
+/** World units per meter */
+export const UNIT_SCALE: Record<WorldUnit, number> = {
+  m: 1,
+  cm: 100,
+  mm: 1000,
+}
+
 export interface MarkerDefinition {
   id: number
   edgeSizeMeters: number
@@ -16,9 +25,6 @@ export const KNOWN_MARKER_IDS = new Set(MARKER_DEFINITIONS.map(m => m.id))
 export function getMarkerDefinition(id: number): MarkerDefinition | undefined {
   return MARKER_DEFINITIONS.find(m => m.id === id)
 }
-
-export type MarkerCornerLabel = 'TL' | 'TR' | 'BR' | 'BL'
-export const MARKER_CORNER_LABELS: MarkerCornerLabel[] = ['TL', 'TR', 'BR', 'BL']
 
 /**
  * Gap between marker BR corner and the axis origin, in meters.

@@ -1,6 +1,7 @@
 # Calibration Marker Implementation Plan
 
-**Status:** Planning
+**Status:** Implemented. This is the original plan; `src/entities/README.md` (ArUco Markers) describes the
+current design: markers are entities, and points are no longer matched by name.
 **Date:** 2026-02-06
 
 ## Overview

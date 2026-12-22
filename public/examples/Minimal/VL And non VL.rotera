@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "name": "VL And non VL",
   "worldPoints": [
     {
@@ -559,5 +559,6 @@
   },
   "leftSidebarWidth": 180,
   "imageHeights": {},
-  "lockCameraPoses": false
+  "lockCameraPoses": false,
+  "arucoMarkers": []
 }

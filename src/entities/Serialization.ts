@@ -4,6 +4,7 @@ import { Line } from './line/Line'
 import { ImagePoint } from './imagePoint/ImagePoint'
 import { Viewpoint } from './viewpoint/Viewpoint'
 import { deserializeConstraint } from './constraints/constraint-factory'
+import { ArucoMarker } from './aruco-marker'
 import { SerializationContext } from './serialization/SerializationContext'
 import type { ProjectDto } from './project/ProjectDto'
 import { CURRENT_FORMAT_VERSION } from './project/ProjectDto'
@@ -25,7 +26,7 @@ export function requireCurrentFormat({ formatVersion = 0 }: { formatVersion?: nu
   if (formatVersion === CURRENT_FORMAT_VERSION) return
   throw new Error(formatVersion > CURRENT_FORMAT_VERSION
     ? `This project has format ${formatVersion}, newer than this version of Rotera reads (${CURRENT_FORMAT_VERSION}). Reload the page to get the latest version.`
-    : `This project has the old format ${formatVersion}; Rotera reads format ${CURRENT_FORMAT_VERSION}. Convert the file with: npx tsx scripts/convert-to-format-2.ts <file>`)
+    : `This project has the old format ${formatVersion}; Rotera reads format ${CURRENT_FORMAT_VERSION}. Convert the file with: npx tsx scripts/convert-project-format.ts <file>`)
 }
 
 export class Serialization {
@@ -46,6 +47,7 @@ export class Serialization {
       lines: Array.from(project.lines).map(line => line.serialize(context)),
       imagePoints: Array.from(project.imagePoints).map(ip => (ip as ImagePoint).serialize(context)),
       constraints: Array.from(project.constraints).map(c => c.serialize(context)),
+      arucoMarkers: Array.from(project.arucoMarkers).map(marker => marker.serialize(context)),
       vanishingLines: allVanishingLines.length > 0 ? allVanishingLines.map(vl => vl.serialize(context)) : undefined,
 
       showPointNames: project.showPointNames,
@@ -105,6 +107,10 @@ export class Serialization {
       (dto.constraints || []).map(cDto => deserializeConstraint(cDto, context))
     )
 
+    const arucoMarkers = new Set(
+      dto.arucoMarkers.map(markerDto => ArucoMarker.deserialize(markerDto, context))
+    )
+
     return Project.createFull(
       dto.name,
       worldPoints,
@@ -112,6 +118,7 @@ export class Serialization {
       viewpoints,
       imagePoints,
       constraints,
+      arucoMarkers,
       dto.showPointNames,
       dto.autoSave,
       dto.theme,

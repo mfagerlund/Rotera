@@ -1,6 +1,7 @@
 import type { EdgeSegment } from '../../entities/imagePoint'
 import { Viewpoint } from '../../entities/viewpoint'
 import { WorldPoint } from '../../entities/world-point'
+import type { ArucoMarker } from '../../entities/aruco-marker'
 import { VanishingLine, VanishingLineAxis } from '../../entities/vanishing-line'
 
 export interface CanvasPoint {
@@ -72,6 +73,8 @@ export interface ImageViewerRenderState {
   selectedPoints: WorldPoint[]
   selectedLines: Line[]
   selectedVanishingLines: VanishingLine[]
+  markers: Set<ArucoMarker>
+  selectedMarkers: ArucoMarker[]
   constraintHighlightedPoints: WorldPoint[]
   hoveredConstraintId: string | null
   hoveredWorldPoint: WorldPoint | null

@@ -14,6 +14,8 @@ import PlanesManager from '../PlanesManager'
 import ImagePointsManager, { ImagePointReference } from '../ImagePointsManager'
 import ConstraintsManager from '../ConstraintsManager'
 import CoplanarConstraintsManager from '../CoplanarConstraintsManager'
+import ArucoMarkersManager from '../ArucoMarkersManager'
+import type { ArucoMarker } from '../../entities/aruco-marker'
 import WorldPointEditor from '../WorldPointEditor'
 import { VanishingPointQualityWindow } from '../VanishingPointQualityWindow'
 import OptimizationPanel from '../OptimizationPanel'
@@ -66,6 +68,10 @@ interface BottomPanelProps {
   onHoverCoplanarConstraint?: (constraint: CoplanarPointsConstraint | null) => void
   selectedCoplanarConstraints?: CoplanarPointsConstraint[]
   hoveredCoplanarConstraint?: CoplanarPointsConstraint | null
+  selectedMarkers: ArucoMarker[]
+  onDeleteArucoMarker: (marker: ArucoMarker) => void
+  onDeleteAllArucoMarkers: () => void
+  onSelectArucoMarker: (marker: ArucoMarker) => void
   project: Project | null
   onOptimizationStart?: () => void
   onOptimizationComplete: (success: boolean, message: string) => void
@@ -125,6 +131,10 @@ export const BottomPanel: React.FC<BottomPanelProps> = observer(({
   onHoverCoplanarConstraint,
   selectedCoplanarConstraints = [],
   hoveredCoplanarConstraint,
+  selectedMarkers,
+  onDeleteArucoMarker,
+  onDeleteAllArucoMarkers,
+  onSelectArucoMarker,
   project,
   onOptimizationStart,
   onOptimizationComplete,
@@ -222,6 +232,18 @@ export const BottomPanel: React.FC<BottomPanelProps> = observer(({
           onDeleteConstraint={onDeleteCoplanarConstraint}
           onDeleteAllConstraints={onDeleteAllCoplanarConstraints}
           onSelectConstraint={onSelectCoplanarConstraint}
+        />
+      )}
+
+      {project && (
+        <ArucoMarkersManager
+          isOpen={entityPopups.showArucoMarkersPopup}
+          onClose={() => onClosePopup('showArucoMarkersPopup')}
+          project={project}
+          selectedMarkers={selectedMarkers}
+          onDeleteMarker={onDeleteArucoMarker}
+          onDeleteAllMarkers={onDeleteAllArucoMarkers}
+          onSelectMarker={onSelectArucoMarker}
         />
       )}
 

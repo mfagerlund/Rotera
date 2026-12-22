@@ -193,6 +193,7 @@ export const ImageNavigationToolbar = observer(forwardRef<ImageNavigationToolbar
               <ImageNavigationItem
                 key={getEntityKey(image)}
                 image={image}
+                markers={Array.from(project.arucoMarkers).filter(marker => marker.viewpoints.includes(image))}
                 worldPoints={worldPoints}
                 selectedWorldPoints={selectedWorldPoints}
                 hoveredWorldPoint={hoveredWorldPoint}

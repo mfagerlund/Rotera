@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "name": "Fansworth House",
   "worldPoints": [
     {
@@ -1289,5 +1289,6 @@
   },
   "lockCameraPoses": false,
   "lastMedianReprojectionError": 43.183017,
-  "lastRmsReprojectionError": 45.505275
+  "lastRmsReprojectionError": 45.505275,
+  "arucoMarkers": []
 }

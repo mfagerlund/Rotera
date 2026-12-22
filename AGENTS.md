@@ -27,6 +27,7 @@ A regression fixture is a pre-solve .rotera file used to test that `optimizeProj
 | VLP | VanishingLinePoint | `VanishingLinePoint` |
 | DC | DistanceConstraint | `DistanceConstraint` |
 | AC | AngleConstraint | `AngleConstraint` |
+| - | ArUco marker (one fixed placement) | `ArucoMarker` |
 
 ## ENTITY LAYER - BE VERY CAREFUL
 
@@ -40,7 +41,7 @@ A regression fixture is a pre-solve .rotera file used to test that `optimizeProj
 
 **Current focus: Code organization and maintenance**
 
-**Test suite:** 381 passed, 2 skipped (PnP minimal systems only)
+**Test suite:** 415 passed, 2 skipped (PnP minimal systems only)
 
 ### Coordinate Inference System (✓ Implemented - Phase 0)
 

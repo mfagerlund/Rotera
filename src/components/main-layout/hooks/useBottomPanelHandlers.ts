@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import type { Project } from '../../../entities/project'
 import type { Line } from '../../../entities/line'
 import type { WorldPoint } from '../../../entities/world-point'
+import type { ArucoMarker } from '../../../entities/aruco-marker'
 import type { Viewpoint } from '../../../entities/viewpoint'
 import type { Constraint } from '../../../entities/constraints'
 import type { CoplanarPointsConstraint } from '../../../entities/constraints/coplanar-points-constraint'
@@ -14,6 +15,7 @@ interface UseBottomPanelHandlersProps {
   deleteLine: (line: Line) => void
   deleteConstraint: (constraint: Constraint) => void
   deleteWorldPoint: (worldPoint: WorldPoint) => void
+  deleteArucoMarker: (marker: ArucoMarker) => void
   deleteImagePointFromViewpoint: (worldPoint: WorldPoint, viewpoint: Viewpoint) => boolean
   handleEntityClick: (entity: unknown, ctrlKey: boolean, shiftKey: boolean) => void
   handleEditLineOpen: (line: Line) => void
@@ -30,6 +32,7 @@ export const useBottomPanelHandlers = ({
   deleteLine,
   deleteConstraint,
   deleteWorldPoint,
+  deleteArucoMarker,
   deleteImagePointFromViewpoint,
   handleEntityClick,
   handleEditLineOpen,
@@ -83,6 +86,15 @@ export const useBottomPanelHandlers = ({
     handleEntityClick(constraint, false, false)
   }, [handleEntityClick])
 
+  const handleDeleteAllArucoMarkers = useCallback(() => {
+    if (!project) return
+    Array.from(project.arucoMarkers).forEach(marker => deleteArucoMarker(marker))
+  }, [project, deleteArucoMarker])
+
+  const handleSelectArucoMarker = useCallback((marker: ArucoMarker) => {
+    handleEntityClick(marker, false, false)
+  }, [handleEntityClick])
+
   const handleOptimizationStart = useCallback(() => {
     // No special handling needed - optimization will mark dirty via MobX reaction
   }, [])
@@ -129,6 +141,8 @@ export const useBottomPanelHandlers = ({
     handleEditCoplanarConstraint,
     handleDeleteAllCoplanarConstraints,
     handleSelectCoplanarConstraint,
+    handleDeleteAllArucoMarkers,
+    handleSelectArucoMarker,
     handleOptimizationStart,
     handleOptimizationComplete,
     handleSelectWorldPoint,

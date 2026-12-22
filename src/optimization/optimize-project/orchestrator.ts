@@ -32,6 +32,7 @@ import {
   offsetCamerasFromOrigin,
   applyScaleFromLockedPointPairs,
 } from '../initialization-phases';
+import { applyScaleFromMarkers, seedMarkerPoses } from '../marker-pose';
 import type { OptimizeProjectOptions, OptimizeProjectResult } from './types';
 import { getSolveQuality } from './types';
 import { applyCameraPerturbation, setAttemptSeed } from './multi-attempt';
@@ -245,6 +246,7 @@ export async function optimizeProject(
               verbose: false,
             });
             worldPointArray.forEach(p => testSystem.addPoint(p));
+            project.arucoMarkers.forEach(marker => testSystem.addMarker(marker));
             lineArray.forEach(l => testSystem.addLine(l));
             viewpointArray.forEach(v => testSystem.addCamera(v));
             for (const ip of project.imagePoints) {
@@ -274,6 +276,8 @@ export async function optimizeProject(
       log(`[Scale] axisConstrainedLines=${axisConstrainedLines.length}, linesWithTargetLength=${linesWithTargetLength.length}, usedEssentialMatrix=${usedEssentialMatrix}`);
       if (linesWithTargetLength.length > 0) {
         appliedScaleFactor = applyScaleFromAxisLines(lineArray, worldPointArray, viewpointArray);
+      } else if (usedEssentialMatrix || lockedPointsForCheck.length < 2) {
+        appliedScaleFactor = applyScaleFromMarkers(project.arucoMarkers, worldPointArray, viewpointArray, initializedViewpointSet);
       }
 
       // Translate to anchor point
@@ -295,7 +299,10 @@ export async function optimizeProject(
     }
 
     // Free solve path
-    if (useFreeSolve && constraintArray.length > 0) {
+    const hasFreeMarker = Array.from(project.arucoMarkers).some(marker => !marker.isAnchored);
+    if (useFreeSolve && (constraintArray.length > 0 || hasFreeMarker)) {
+      applyScaleFromMarkers(project.arucoMarkers, worldPointArray, viewpointArray, initializedViewpointSet);
+      seedMarkerPoses(project.arucoMarkers, initializedViewpointSet);
       runFreeSolve(project, worldPointArray, lineArray, constraintArray, lockedPointsForCheck, tolerance, damping);
     }
 
@@ -305,6 +312,7 @@ export async function optimizeProject(
     } else if (!usedEssentialMatrix && lockedPointsForCheck.length >= 2) {
       applyScaleFromLockedPointPairs(lockedPointsForCheck, worldPointArray, viewpointArray);
     }
+    seedMarkerPoses(project.arucoMarkers, initializedViewpointSet);
   }
 
   // PHASE 3: Late PnP Initialization
@@ -338,6 +346,7 @@ export async function optimizeProject(
 
   // Build initialized viewpoint set (reuse helper from earlier)
   const initializedViewpointSet = buildInitializedViewpointSet();
+  seedMarkerPoses(project.arucoMarkers, initializedViewpointSet);
 
   // PHASE 4: Stage1 Multi-camera Optimization
   await startPhase('Phase 4: Stage1 Multi-camera Optimization');
@@ -402,6 +411,7 @@ export async function optimizeProject(
       regularizationWeight,
     });
     project.worldPoints.forEach(p => system.addPoint(p as WorldPoint));
+    project.arucoMarkers.forEach(marker => system.addMarker(marker));
     project.lines.forEach(l => system.addLine(l));
     // Only enabled viewpoints and their image points take part
     viewpointArray.forEach(v => system.addCamera(v));
