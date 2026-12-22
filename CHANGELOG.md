@@ -2,7 +2,12 @@
 
 ## Unreleased
 
+### Fixed
+- Marker detection failed on rotera.xyz ("AR is undefined"): the production build lost js-aruco2's exports,
+  which the library publishes through top-level `this`. `vite.config.ts` rewrites them to `exports`.
+
 ### Added
+- A Markers button in the tool toolbar detects ArUco markers in the current image.
 - The About window shows real screenshots in place of the grey placeholders. `npm run docs:screenshots` makes
   them from the bundled examples (`scripts/docs-screenshots.ts`) and saves them in `public/docs/screenshots/`.
 - The solve results list the remaining constraints (distance, angle, parallel, perpendicular and so on) with the
