@@ -11,7 +11,7 @@ import type { WorldPoint } from '../entities/world-point';
 import { add, cross, distance, dot, magnitude, normalize, scale, subtract } from '../utils/vec3';
 import { quaternionInverse, quaternionRotateVector } from '../utils/quaternion';
 import { pixelToCameraRay, projectPointToPixel } from './analytical/project-point-plain';
-import { viewpointIntrinsics } from './camera-pose';
+import { viewpointIntrinsics } from '../utils/projection';
 import { scaleScene } from './initialization-phases';
 import { matrixToQuaternion } from './math-utils-common';
 import { log } from './optimization-logger';

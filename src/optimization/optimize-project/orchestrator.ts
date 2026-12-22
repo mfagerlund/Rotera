@@ -380,7 +380,7 @@ export async function optimizeProject(
       verbose
     );
     // Snapshot state after Stage1 in case full solve diverges
-    stage1Snapshot = snapshotSolverState(worldPointArray, viewpointArray, stage1Residual);
+    stage1Snapshot = snapshotSolverState(worldPointArray, viewpointArray, project.circles, stage1Residual);
   }
 
   // PHASE 5: Full Optimization (LM Solver)

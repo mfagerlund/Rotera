@@ -7,6 +7,7 @@ import { Project } from '../../entities/project';
 import { ConstraintSystem, SolverResult } from '../constraint-system';
 import { Viewpoint } from '../../entities/viewpoint';
 import { WorldPoint } from '../../entities/world-point';
+import type { Circle } from '../../entities/circle';
 import { ImagePoint } from '../../entities/imagePoint';
 import { Line } from '../../entities/line';
 import { Constraint } from '../../entities/constraints';
@@ -30,20 +31,23 @@ export interface SolverStateSnapshot {
     rotation: [number, number, number, number];
     focalLength: number;
   }>;
+  circles: Map<Circle, { normal: [number, number, number] | null; radius: number | null }>;
   residual: number;
 }
 
 /**
- * Take a snapshot of current solver state (world point positions and camera poses).
+ * Take a snapshot of current solver state (world point positions, camera poses and circles).
  */
 export function snapshotSolverState(
   worldPoints: WorldPoint[],
   viewpoints: Viewpoint[],
+  circles: Iterable<Circle>,
   residual: number
 ): SolverStateSnapshot {
   const snapshot: SolverStateSnapshot = {
     worldPoints: new Map(),
     cameras: new Map(),
+    circles: new Map(),
     residual,
   };
 
@@ -57,6 +61,10 @@ export function snapshotSolverState(
       rotation: [...vp.rotation] as [number, number, number, number],
       focalLength: vp.focalLength,
     });
+  }
+
+  for (const circle of circles) {
+    snapshot.circles.set(circle, { normal: circle.optimizedNormal, radius: circle.optimizedRadius });
   }
 
   return snapshot;
@@ -75,6 +83,8 @@ export function restoreSolverState(snapshot: SolverStateSnapshot): void {
     vp.rotation = [...state.rotation] as [number, number, number, number];
     vp.focalLength = state.focalLength;
   }
+
+  for (const [circle, { normal, radius }] of snapshot.circles) circle.setOptimized(normal, radius);
 }
 
 /**
