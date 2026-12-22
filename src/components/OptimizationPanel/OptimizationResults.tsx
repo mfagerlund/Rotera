@@ -230,7 +230,7 @@ export const OptimizationResults: React.FC<OptimizationResultsProps> = observer(
                   ⚠️ Outliers Detected ({results.outliers.length} image points)
                 </h4>
                 <p style={{ margin: '0 0 8px 0', fontSize: '12px', color: '#856404' }}>
-                  These image points have large reprojection errors and may be incorrect manual clicks:
+                  These image points do not fit the rest of the project and may be incorrect manual clicks:
                 </p>
                 <div style={{ maxHeight: '300px', overflowY: 'auto' }}>
                   {Array.from(byWorldPoint.entries()).map(([wpKey, { worldPoint, images }]) => (

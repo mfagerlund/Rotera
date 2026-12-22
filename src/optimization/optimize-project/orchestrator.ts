@@ -17,6 +17,8 @@ import { log, logProgress, clearOptimizationLogs, setVerbosity, getBestResidualS
 import { initializeCameras } from '../camera-initialization';
 import { detectOutliers } from '../outlier-detection';
 import type { OutlierInfo } from '../outlier-detection';
+import { findSuspectClicks } from './suspect-clicks';
+import { QUALITY_THRESHOLDS } from '../quality-thresholds';
 import {
   resetOptimizationState,
   resetCamerasForInitialization,
@@ -409,7 +411,7 @@ export async function optimizeProject(
     project.constraints.forEach(c => system.addConstraint(c));
     return system;
   };
-  const system = buildSystem(shouldOptimizeIntrinsics, hasSingleAxisConstraint ? 0.1 : 0);
+  let system = buildSystem(shouldOptimizeIntrinsics, hasSingleAxisConstraint ? 0.1 : 0);
 
   // A free principal point trades off against rotation and focal length. Freed from a rough start it
   // can run far outside the image and stay there, so it is first held at the image center.
@@ -423,7 +425,8 @@ export async function optimizeProject(
   // The solve above holds the intrinsics of cameras whose start is too rough to free them (vanishing
   // lines, single axis). From its solution they are safe to free, and so is the regularization to drop.
   if (!options._isProbe && optimizeCameraIntrinsics === 'auto' && viewpointArray.some(v => !shouldOptimizeIntrinsics(v))) {
-    result = buildSystem(() => true, 0).solve();
+    system = buildSystem(() => true, 0);
+    result = system.solve();
     log(`[Solve] Intrinsics freed: residual=${result.residual.toFixed(3)} iter=${result.iterations}`);
   }
 
@@ -494,6 +497,21 @@ export async function optimizeProject(
       outliers = rerunResult.outliers;
       rmsReprojectionError = rerunResult.rmsError;
       medianReprojectionError = rerunResult.medianError;
+    }
+  }
+
+  if (!options._isProbe && outliers && rmsReprojectionError! >= QUALITY_THRESHOLDS.EXCELLENT) {
+    for (const imagePoint of findSuspectClicks(system)) {
+      if (imagePoint.isOutlier) continue;
+      imagePoint.isOutlier = true;
+      const [du, dv] = imagePoint.lastResiduals;
+      outliers.push({
+        imagePoint,
+        error: Math.hypot(du, dv),
+        worldPointName: imagePoint.worldPoint.getName(),
+        viewpointName: imagePoint.viewpoint.getName(),
+      });
+      log(`[Suspect] ${imagePoint.worldPoint.getName()}@${imagePoint.viewpoint.getName()}`);
     }
   }
 
