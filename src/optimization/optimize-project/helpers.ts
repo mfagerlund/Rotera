@@ -461,8 +461,9 @@ export function runStage1Optimization(
   }
 
   if (singleCameraPoints.size > 0) {
+    // A point whose place is known goes there; its lines and rays could only move it off its lock.
     for (const wp of singleCameraPoints) {
-      wp.optimizedXyz = undefined;
+      wp.optimizedXyz = wp.isFullyConstrained() ? (wp.getEffectiveXyz() as [number, number, number]) : undefined;
     }
 
     const initResult = initializeSingleCameraPoints(

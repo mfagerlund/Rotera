@@ -19,9 +19,10 @@ export const MeasureInput: React.FC<MeasureInputProps> = observer(({
 }) => {
   const [draft, setDraft] = useState<string | null>(null)
 
-  const commit = () => {
+  const commit = (input: HTMLInputElement) => {
     setDraft(null)
-    if (draft === null) return
+    // A number field reports text that is no number as empty
+    if (draft === null || input.validity.badInput) return
     const next = draft.trim() === '' ? null : Number(draft)
     const isValid = next === null ? optional : Number.isFinite(next) && next > 0
     if (!isValid || next === value) return
@@ -42,8 +43,8 @@ export const MeasureInput: React.FC<MeasureInputProps> = observer(({
         value={draft ?? value ?? ''}
         onClick={(e) => e.stopPropagation()}
         onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => { if (e.key === 'Enter') commit() }}
+        onBlur={(e) => commit(e.currentTarget)}
+        onKeyDown={(e) => { if (e.key === 'Enter') commit(e.currentTarget) }}
       />
       {' '}{project.worldUnit}
     </>

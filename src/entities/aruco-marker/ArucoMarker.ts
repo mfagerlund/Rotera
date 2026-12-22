@@ -16,27 +16,33 @@ export function isValidMarkerSize(size: number): boolean {
   return size > 0 && Number.isFinite(size)
 }
 
-function assertValidSize(name: string, size: number): void {
-  if (!isValidMarkerSize(size)) throw new Error(`Marker "${name}" needs a positive size, got ${size}`)
+function assertValidSize(name: string, size: number | null): void {
+  if (size !== null && !isValidMarkerSize(size)) throw new Error(`Marker "${name}" needs a positive size, got ${size}`)
 }
 
+/** The edge the world anchor gets while nothing says how large it is */
+export const PROVISIONAL_EDGE = 1
+
 /**
- * One printed ArUco marker in one fixed placement relative to the subject: a rigid square of known size.
+ * One printed ArUco marker in one fixed placement relative to the subject: a rigid square.
  * The same printed marker put somewhere else is another ArucoMarker with the same markerId.
  *
  * The corner WorldPoints hold the solved positions; the solver moves them together as a rigid body
  * unless they are locked, which makes the marker the world anchor.
+ *
+ * An anchor of unknown size still fixes the origin and the axes. Its locks then stand at a provisional edge,
+ * which the solver replaces when something else in the project sets the scale.
  */
 export class ArucoMarker implements ISerializable<ArucoMarkerDto>, ISelectable {
   name: string
   /** The number encoded in the printed pattern */
   readonly markerId: number
-  /** Edge length of the black square as measured on the print, in the project's world unit */
-  size: number
+  /** Edge length of the black square as measured on the print, in the project's world unit; null when unknown */
+  size: number | null
   readonly corners: MarkerCornerPoints
   private selected = false
 
-  private constructor(name: string, markerId: number, size: number, corners: MarkerCornerPoints) {
+  private constructor(name: string, markerId: number, size: number | null, corners: MarkerCornerPoints) {
     assertValidSize(name, size)
     if (new Set(corners).size !== 4) throw new Error(`Marker "${name}" needs four different corner points`)
 
@@ -53,11 +59,12 @@ export class ArucoMarker implements ISerializable<ArucoMarkerDto>, ISelectable {
       isAnchored: computed,
       setName: action,
       setSize: action,
+      setProvisionalEdge: action,
       setSelected: action,
     })
   }
 
-  static create(name: string, markerId: number, size: number, corners: MarkerCornerPoints): ArucoMarker {
+  static create(name: string, markerId: number, size: number | null, corners: MarkerCornerPoints): ArucoMarker {
     return new ArucoMarker(name, markerId, size, corners)
   }
 
@@ -83,14 +90,22 @@ export class ArucoMarker implements ISerializable<ArucoMarkerDto>, ISelectable {
     this.name = name
   }
 
-  /**
-   * Corrects the measured edge length. Locked corners say how large the square is too, so they are moved to the
-   * new size around the bottom right corner, the reference point.
-   */
-  setSize(size: number): void {
+  /** Corrects the measured edge length, or forgets it. Locked corners say how large the square is too, so they follow. */
+  setSize(size: number | null): void {
     assertValidSize(this.name, size)
     this.size = size
+    this.moveLocksToEdge(size ?? PROVISIONAL_EDGE)
+  }
 
+  /** Stands the locked corners of a marker of unknown size at another edge length. */
+  setProvisionalEdge(edge: number): void {
+    assertValidSize(this.name, edge)
+    if (this.size !== null) throw new Error(`Marker "${this.name}" has a measured size`)
+    this.moveLocksToEdge(edge)
+  }
+
+  /** Moves fully locked corners to an edge length, around the bottom right corner, the reference point. */
+  private moveLocksToEdge(edge: number): void {
     const locks = this.corners.map(corner => corner.lockedXyz)
     if (locks.some(lock => lock.some(value => value === null))) return
     const [, , reference, bottomLeft] = locks as [number, number, number][]
@@ -98,7 +113,7 @@ export class ArucoMarker implements ISerializable<ArucoMarkerDto>, ISelectable {
     if (lockedEdge === 0) return
     this.corners.forEach((corner, i) => {
       const [x, y, z] = (locks[i] as [number, number, number]).map((value, axis) =>
-        round6(reference[axis] + (value - reference[axis]) * size / lockedEdge))
+        round6(reference[axis] + (value - reference[axis]) * edge / lockedEdge))
       corner.lockedXyz = [x, y, z]
     })
   }

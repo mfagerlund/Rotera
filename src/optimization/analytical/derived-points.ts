@@ -15,27 +15,28 @@ type Xyz = { x: number; y: number; z: number };
 type Indices3 = readonly [number, number, number];
 type Getter<T> = (variables: Float64Array) => T;
 
-/** A corner of a marker: position + rotate(rotation / |rotation|, offset). */
+/** A corner of a marker: position + edge * rotate(rotation / |rotation|, offset), the offset being on a square with edge 1. */
 export function markerCornerPoint(
   indices: Indices3,
   offset: Xyz,
   position: { indices: Indices3; get: Getter<Xyz> },
-  rotation: { indices: readonly [number, number, number, number]; get: Getter<Xyz & { w: number }> }
+  rotation: { indices: readonly [number, number, number, number]; get: Getter<Xyz & { w: number }> },
+  edge: { index: number; get: Getter<number> }
 ): DerivedPoint {
   return {
     indices,
-    variableIndices: [...position.indices, ...rotation.indices],
+    variableIndices: [...position.indices, ...rotation.indices, edge.index],
     getPosition(variables) {
       const centre = position.get(variables);
       const q = rotation.get(variables);
       const arm = quatRotate(q, offset);
-      // quatRotate scales by |q|^2; a marker keeps its size at any quaternion length
-      const lengthSq = q.w ** 2 + q.x ** 2 + q.y ** 2 + q.z ** 2;
-      return { x: centre.x + arm.x / lengthSq, y: centre.y + arm.y / lengthSq, z: centre.z + arm.z / lengthSq };
+      // quatRotate scales by |q|^2; a marker keeps its edge at any quaternion length
+      const reach = edge.get(variables) / (q.w ** 2 + q.x ** 2 + q.y ** 2 + q.z ** 2);
+      return { x: centre.x + arm.x * reach, y: centre.y + arm.y * reach, z: centre.z + arm.z * reach };
     },
     pullBack(variables, g) {
-      const { dq } = marker_arm_dot_grad(offset, rotation.get(variables), g);
-      return [g.x, g.y, g.z, dq.w, dq.x, dq.y, dq.z];
+      const { dedge, dq } = marker_arm_dot_grad(offset, edge.get(variables), rotation.get(variables), g);
+      return [g.x, g.y, g.z, dq.w, dq.x, dq.y, dq.z, dedge];
     },
   };
 }

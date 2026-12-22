@@ -11,6 +11,7 @@ import { MeasureInput } from './MeasureInput'
 import type { Project } from '../entities/project'
 import type { ArucoMarker } from '../entities/aruco-marker'
 import { redetectMarker } from '../calibration/redetect-marker'
+import { isScaleUnknown } from '../optimization/marker-scale'
 
 interface ArucoMarkersManagerProps {
   isOpen: boolean
@@ -62,6 +63,11 @@ export const ArucoMarkersManager: React.FC<ArucoMarkersManagerProps> = observer(
     }
   }
 
+  const positionOf = (marker: ArucoMarker): string => {
+    if (!marker.isAnchored) return 'Solved'
+    return marker.size === null && isScaleUnknown(project) ? 'Anchor, scale unknown' : 'Anchor'
+  }
+
   // EntityTable is no observer, so a cell that shows something that changes observes it itself
   const columns: EntityTableColumn<ArucoMarker>[] = [
     {
@@ -82,16 +88,22 @@ export const ArucoMarkersManager: React.FC<ArucoMarkersManagerProps> = observer(
     },
     { header: 'ArUco', render: (marker) => marker.markerId, className: 'dir-cell' },
     { header: 'Size', render: (marker) => (
-        <MeasureInput
-          project={project}
-          value={marker.size}
-          label={`Size of ${marker.label}`}
-          title="Edge of the black square, measured on the print. Optimize again after a change."
-          onCommit={(size) => { if (size !== null) marker.setSize(size) }}
-        />
+        <Observer>
+          {() => (
+            <MeasureInput
+              project={project}
+              value={marker.size}
+              label={`Size of ${marker.label}`}
+              title="The black square's edge, measured on the print. Leave empty if you can't measure it: the marker still fixes shape and orientation, but not scale. Optimize again after a change."
+              placeholder="unknown"
+              onCommit={(size) => marker.setSize(size)}
+              optional
+            />
+          )}
+        </Observer>
       ), className: 'length-cell' },
     { header: 'Images', render: (marker) => <Observer>{() => <>{marker.viewpoints.length}</>}</Observer>, className: 'dir-cell' },
-    { header: 'Position', render: (marker) => <Observer>{() => <>{marker.isAnchored ? 'Anchor' : 'Solved'}</>}</Observer> },
+    { header: 'Position', render: (marker) => <Observer>{() => <>{positionOf(marker)}</>}</Observer> },
     {
       header: '',
       render: (marker) => (

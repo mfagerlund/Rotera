@@ -11,12 +11,28 @@
   scaled onto the locked points, a line whose open end has some locked coordinates keeps them, and a start whose
   full solve diverged no longer wins over one that converged.
 - Solves with circles take about half the time.
+- One photo of circles alone could put a circle of known diameter at the origin although another circle on its axis
+  held the locked point. The circle with the most clicks among them now places the camera.
+- One photo with both markers and circles: the circles were placed before the focal length was solved, and the solve
+  ended tens of pixels off. The camera is now settled on the markers and locked points first.
+- The 20 cm calibration sheet no longer runs 5 mm off the right edge of the A4 page, which cut the square.
+- Optimizing a project that was already solved could fail with "Solver invariant violated" and leave a collapsed
+  scene, for example after declaring a line between two locked points as Z-aligned. Each solve started from the
+  principal points of the previous one; they now start at the image centers. A locked point clicked in one image
+  only is also placed at its lock instead of along its lines, and falling back to the first solver stage restores
+  the principal points too.
 - Marker detection failed on rotera.xyz ("AR is undefined"): the production build lost js-aruco2's exports,
   which the library publishes through top-level `this`. `vite.config.ts` rewrites them to `exports`.
+- A camera placed from a flat marker could start tilted the wrong way and stay there. The initial pose now tries both
+  tilts and keeps the one with the lower error.
 
 ### Added
 - Marker detection reads OpenCV's DICT_5X5_100 (IDs 0 to 99) as well as the original ArUco dictionary, and a size typed
-  for one print of unknown size is filled in for the others in the image.
+  for one marker that is not from a Rotera sheet is filled in for the others in the image.
+- The size of an ArUco marker is optional. A marker without one is still a rigid square, and the solver finds its edge.
+  The scale then comes from a known length, a locked point, a circle of known diameter or a marker with a size; without
+  any, the first marker's edge counts as 1 unit and the Markers list, the solve checks and the solve result say so.
+- Calibration sheets print the edge length of the black square and "Print at 100 % (not fit to page)".
 - Circles: the tool behind key C and the Circle button marks a round outline with clicks along it. A circle has a
   center point, an axis (solved, a coordinate axis or a line) and a diameter that can be measured, solved or shared with
   another circle; two circles on the ends of one line are a cylinder. The solver places cameras from circles, takes the
@@ -65,10 +81,10 @@
   and coordinates. Changing it relabels the numbers and does not rescale them. It replaces the unused
   `measurementUnits` and the unit of each marker. Project format 4; `scripts/convert-project-format.ts` takes the unit
   from the markers, else m.
-- The size of an ArUco marker is the measured edge of its black square: suggested from the number, editable in the
-  detection dialog and later in the Markers list. Any ArUco number is accepted, not only the four sheets Rotera prints.
-- The solver moves an ArUco marker as one rigid square of its known size (position and rotation) instead of four
-  free corners. A marker alone is enough to set the scale of a project.
+- The size of an ArUco marker is the measured edge of its black square, typed in the detection dialog or later in the
+  Markers list. One click fills in the size of a Rotera sheet printed at 100 %; nothing is filled in by itself. Any ArUco number is accepted, not only the four sheets Rotera prints.
+- The solver moves an ArUco marker as one rigid square (position and rotation) instead of four
+  free corners. A marker of known size is enough to set the scale of a project.
 - Detected marker corners are sub-pixel (lines fitted to the marker sides), and detecting again in an
   image moves the marker's image points instead of adding new ones.
 - The chain rule through the camera pose, the equal-angles and equal-distances gradients and the Jacobian of the

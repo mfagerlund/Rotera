@@ -44,15 +44,15 @@ See [BLENDER.md](BLENDER.md) for detailed instructions.
 | **World Point (WP)** | A 3D point that can be observed in multiple images |
 | **Image Point (IP)** | A 2D observation linking a world point to a pixel |
 | **Viewpoint** | A camera with intrinsics and pose |
-| **ArUco Marker** | A printed square of known size, with four corner world points |
+| **ArUco Marker** | A printed square, with four corner world points; its size may be unknown |
 | **Circle** | The round edge of a can, lid or hole, marked by clicks along its outline |
 | **Constraint** | Geometric relationships: distances, angles, alignments |
 
 ## ArUco Markers
 
 Print a calibration sheet, put it next to the subject and photograph both. The marker button on an image finds
-the markers in it and places their corners with sub-pixel precision. The first marker sets origin, axes and
-scale. The solver moves every other marker as one rigid square of its known size.
+the markers in it and places their corners with sub-pixel precision. The first marker sets origin and axes,
+and with a measured size also the scale. The solver moves every other marker as one rigid square.
 
 **A marker is one fixed placement relative to the subject.** Every image that shows it must show it in that same
 placement. If you move the sheet between photos, the moved print is a new marker, even though its number is the
@@ -60,8 +60,13 @@ same. The detection dialog suggests an existing marker when the number matches; 
 was moved.
 
 **Measure your print.** Printers scale pages, so the size of a marker is the edge of its black square on paper, and
-that length sets the scale of the project. The detection dialog suggests the nominal size for the sheets Rotera prints
-(ArUco 0 to 3); for any other print, type the size yourself.
+that length sets the scale of the project. For the sheets Rotera prints (ArUco 0 to 3) the detection dialog offers the
+size they have when printed at 100 %.
+
+**Leave the size empty if you can't measure it.** The marker still fixes shape and orientation, but not scale. The scale
+then comes from another known length: a line or distance, a locked point, a circle of known diameter or a marker with a
+size. Without any, the edge of the first marker counts as 1 unit, and the Markers list and the solve result say
+that the scale is unknown.
 
 Rotera reads two dictionaries: the original ArUco one (IDs 0 to 1023), which its own sheets use, and OpenCV's
 DICT_5X5_100 (IDs 0 to 99).

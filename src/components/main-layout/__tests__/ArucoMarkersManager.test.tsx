@@ -73,6 +73,21 @@ describe('ArucoMarkersManager', () => {
     expect(input.value).toBe('5')
   })
 
+  it('takes an empty size as unknown, and says so for the anchor when nothing else gives the scale', () => {
+    const { first, second } = openList()
+    const [anchorSize, secondSize] = sizeInputs()
+    fireEvent.change(anchorSize, { target: { value: '' } })
+    fireEvent.blur(anchorSize)
+    fireEvent.change(secondSize, { target: { value: '' } })
+    fireEvent.blur(secondSize)
+    expect([first.size, second.size]).toEqual([null, null])
+    expect(anchorSize.value).toBe('')
+    expect(rows().map(row => row.textContent)).toEqual([
+      expect.stringContaining('Anchor, scale unknown'),
+      expect.stringContaining('Solved')
+    ])
+  })
+
   it('selects the clicked marker', () => {
     const { first, onSelectMarker } = openList()
     fireEvent.click(screen.getByText('Anchor'))

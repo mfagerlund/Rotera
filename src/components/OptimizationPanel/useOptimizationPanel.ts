@@ -10,6 +10,7 @@ import { projectToPixel } from '../../utils/projection'
 import { checkOptimizationReadiness } from '../../optimization/optimization-readiness'
 import { setLogCallback, getSolveQuality, getBestResidualSoFar, getCandidateProgress } from '../../optimization/optimize-project'
 import { getSolverMode } from '../../optimization/solver-config'
+import { isScaleUnknown } from '../../optimization/marker-scale'
 import { fineTuneProject, FineTuneResult } from '../../optimization/fine-tune'
 
 /**
@@ -53,7 +54,8 @@ function loadStoredResults(project: Project): any | null {
     iterations: 0, // Unknown from stored data
     outliers: [],
     medianReprojectionError,
-    quality
+    quality,
+    scaleUnknown: isScaleUnknown(project)
   }
 }
 
@@ -226,6 +228,7 @@ export function useOptimizationPanel({
         outliers: solverResult.outliers || [],
         medianReprojectionError: solverResult.medianReprojectionError,
         quality: solverResult.quality,
+        scaleUnknown: solverResult.scaleUnknown,
         elapsedMs: solverResult.solveTimeMs ?? solveTimeMs,
         solver: getSolverMode()
       }
@@ -328,6 +331,7 @@ export function useOptimizationPanel({
         outliers: [],
         medianReprojectionError: undefined,
         quality: getSolveQuality(rmsReprojectionError),
+        scaleUnknown: isScaleUnknown(project),
         elapsedMs: fineTuneResult.solveTimeMs,
         solver: getSolverMode()
       }

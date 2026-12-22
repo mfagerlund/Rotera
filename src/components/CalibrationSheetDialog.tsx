@@ -40,8 +40,8 @@ export const CalibrationSheetDialog: React.FC<CalibrationSheetDialogProps> = ({
         <div style={{ padding: '20px' }}>
           <h3 style={{ margin: '0 0 8px 0' }}>Calibration Sheets</h3>
           <p style={{ color: '#aaa', fontSize: '13px', margin: '0 0 16px 0' }}>
-            Print a sheet at 100% scale, place it next to your object, and photograph it.
-            Rotera will auto-detect the marker and establish scale + orientation.
+            Print a sheet at 100 % (not fit to page), place it next to your object, and photograph it.
+            Rotera detects the marker and takes the orientation from it, and the scale from its measured size.
           </p>
 
           <div style={{
@@ -106,7 +106,7 @@ export const CalibrationSheetDialog: React.FC<CalibrationSheetDialogProps> = ({
             fontSize: '12px',
             color: '#f39c12',
           }}>
-            Print at <strong>100% scale</strong> (no &quot;fit to page&quot;). Use the verification ruler on each sheet to confirm the printed size is correct.
+            Print at <strong>100 %</strong> (not fit to page); measure the black square to check.
           </div>
         </div>
       </div>

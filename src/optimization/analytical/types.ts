@@ -72,6 +72,8 @@ export interface MarkerPoseVariables {
   readonly positionIndices: readonly [number, number, number];
   /** Quaternion [w, x, y, z] from the marker frame to the world */
   readonly rotationIndices: readonly [number, number, number, number];
+  /** Edge length: a variable for a marker of unknown size, else index -1 and `initial` is its size */
+  readonly edge: { readonly index: number; readonly initial: number };
 }
 
 /** The variables of a circle that is solved for: the ones it has of its own, -1 for what is known or follows from others. */

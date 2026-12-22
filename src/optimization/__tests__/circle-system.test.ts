@@ -82,7 +82,7 @@ describe('circle gradients', () => {
     const project = Project.create('P')
     createMarker(project, 1, 5, 'floor')
     const marker = createMarker(project, 2, 5, 'floor')
-    const positions = markerCornerPositions({ position: [1, 0, 0], rotation: [0.8, 0, 0.6, 0] }, marker.size)
+    const positions = markerCornerPositions({ position: [1, 0, 0], rotation: [0.8, 0, 0.6, 0] }, 5)
     marker.corners.forEach((corner, i) => { corner.optimizedXyz = positions[i] })
     const { system } = systemWith(marker.corners[2], 'y', [0, 1, 0], 2)
     marker.corners.forEach(corner => system.addPoint(corner))

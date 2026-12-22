@@ -112,6 +112,22 @@ describe('ArucoMarker', () => {
     expect(free.corners.map(c => c.lockedXyz)).toEqual(Array(4).fill([null, null, null]))
   })
 
+  it('takes no size: the anchor stands at 1 unit until it gets one, and survives saving', () => {
+    const { project } = projectWithViews(0)
+    const anchor = createMarker(project, 1, null, 'floor')
+    expect(anchor.size).toBeNull()
+    expect(anchor.corners.map(c => c.lockedXyz)).toEqual([[-1, 0, -1], [0, 0, -1], [0, 0, 0], [-1, 0, 0]])
+
+    const [loaded] = Serialization.deserialize(Serialization.serialize(project)).arucoMarkers
+    expect(loaded).toMatchObject({ size: null, isAnchored: true })
+
+    anchor.setSize(4)
+    expect(anchor.corners.map(c => c.lockedXyz)).toEqual([[-4, 0, -4], [0, 0, -4], [0, 0, 0], [-4, 0, 0]])
+    expect(() => anchor.setProvisionalEdge(2)).toThrow()
+    anchor.setSize(null)
+    expect(anchor.size).toBeNull()
+  })
+
   it.each([0, -1, NaN, Infinity])('refuses the size %s', size => {
     const { project } = projectWithViews(0)
     const marker = createMarker(project, 1, 5, 'floor')

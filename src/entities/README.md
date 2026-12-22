@@ -73,10 +73,11 @@ the `Marker_<id>_TL` naming convention.
   `markerId` as a key.
 - `viewpoints` is computed: the images in which all four corners are marked. Nothing is stored twice.
 - `isAnchored`: the corners are locked and the marker sets the world frame. Otherwise the solver gives the marker
-  one pose, and the corners follow from the pose and `size`.
-- `size` is the measured edge of the black square, in `project.worldUnit`. `setSize` changes it later: locked corners
-  move with it around BR, the corner nearest the origin.
-- Any printed number is accepted; `calibration/marker-registry.ts` only suggests a size for the sheets Rotera prints.
+  one pose, and the corners follow from the pose and the edge.
+- `size` is the measured edge of the black square, in `project.worldUnit`, or null when nobody measured it: the solver then
+  finds the edge. `setSize` changes it later: locked corners move with it around BR, the corner nearest the origin. An
+  anchored marker without a size has its corners locked at a provisional edge (1 unit, or what the last solve found).
+- Any printed number is accepted; `calibration/marker-registry.ts` only knows the size of the sheets Rotera prints.
 - Deleting a corner point removes the marker from the project. `deleteArucoMarker` in `useDomainOperations`
   deletes the marker with its corners.
 

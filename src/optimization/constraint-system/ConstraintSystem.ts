@@ -104,7 +104,7 @@ export class ConstraintSystem {
   }
 
   /**
-   * Add a marker, which holds its corner points together as a rigid square of its size.
+   * Add a marker, which holds its corner points together as a rigid square.
    */
   addMarker(marker: ArucoMarker): void {
     this.markers.add(marker);
@@ -527,14 +527,14 @@ export class ConstraintSystem {
     }
 
     // 4c. Keep marker rotations normalized, and hold locked coordinates of corners on markers that are solved for
-    for (const { marker, rotationIndices } of layout.markerPoses) {
+    for (const { marker, rotationIndices, edge } of layout.markerPoses) {
       providers.push(createQuatNormProvider(rotationIndices, createQuaternionGetter(rotationIndices, [1, 0, 0, 0])));
       for (const corner of marker.corners) {
         const { indices, getPosition } = getPointInfo(corner);
         corner.getEffectiveXyz().forEach((value, axis) => {
           if (value === null) return;
           providers.push(createRegularizationProvider(
-            indices, axis as 0 | 1 | 2, value, MARKER_LOCK_WEIGHT / marker.size, getPosition
+            indices, axis as 0 | 1 | 2, value, MARKER_LOCK_WEIGHT / edge.initial, getPosition
           ));
         });
       }

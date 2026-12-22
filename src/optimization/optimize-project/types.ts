@@ -83,4 +83,6 @@ export interface OptimizeProjectResult extends SolverResult {
   solveTimeMs?: number;
   /** Solve quality assessment - computed by optimizer, use this instead of computing locally */
   quality: SolveQuality;
+  /** The world anchor is a marker of unknown size and nothing else gives a length: shape and axes are right, sizes are not */
+  scaleUnknown?: boolean;
 }
