@@ -1,4 +1,8 @@
-import type { LineDirection } from '../../entities/line'
+import type { Line, LineDirection } from '../../entities/line'
+
+/** The line's name, or its ends when it has none */
+export const lineLabel = (line: Line): string =>
+  line.getName() || `${line.pointA.getName()} - ${line.pointB.getName()}`
 
 export const DIRECTION_OPTIONS: ReadonlyArray<{ value: LineDirection; label: string; tooltip: string }> = [
   { value: 'free', label: 'Free', tooltip: 'No constraint' },

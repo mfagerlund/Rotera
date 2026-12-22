@@ -17,7 +17,8 @@ The entity layer has been completely refactored and stabilized. Any changes to e
 - `Project.ts` - Stable ✓ (includes automatic inference propagation)
 - `Serialization.ts` - Stable ✓
 - `ArucoMarker.ts` - printed number, measured size and four corner points
-- `Circle.ts`, `CurveClick.ts` - center point, axis and size, with the clicks along its outline
+- `Circle.ts` - center point, axis and size, with the clicks along its outline
+- `curve-click/` - `CurveClick` and `CurveClicks`, the clicks along a `Circle` or a `Line`
 
 ## Recent Addition: Coordinate Inference System
 
@@ -88,11 +89,15 @@ null when it is solved) and its size (`knownRadius`, or `sameRadiusAs` another c
 
 - **A cylinder is two circles** whose centers are the ends of one line, with `normalAlong` that line and the second
   `sameRadiusAs` the first. There is no cylinder entity.
-- `CurveClick` is an image click somewhere on a curve, not on a known point. Its place along the curve is a free
-  parameter that only exists inside the solver.
 - `radiusOwner` is the circle whose size counts; set a shared size there.
 - `optimizedNormal` and `optimizedRadius` are the solver's results; the center's are in the `WorldPoint`.
 - Deleting the center point deletes the circle. `deleteCircle` in `useDomainOperations` deletes a center nothing else uses.
+
+## Clicks along a curve
+
+`CurveClick` is an image click somewhere on a `Circle` or a `Line`, not on a known point. Its place along the curve is a
+free parameter that only exists inside the solver. Both curves hold theirs in `clicks` (`CurveClicks`). A line with clicks
+is an edge: its two ends may be hidden points without image points. There is no edge entity.
 
 ## Key Architecture Rules
 

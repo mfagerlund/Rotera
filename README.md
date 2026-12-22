@@ -46,6 +46,7 @@ See [BLENDER.md](BLENDER.md) for detailed instructions.
 | **Viewpoint** | A camera with intrinsics and pose |
 | **ArUco Marker** | A printed square, with four corner world points; its size may be unknown |
 | **Circle** | The round edge of a can, lid or hole, marked by clicks along its outline |
+| **Edge** | A line marked by clicks along its visible part, when its ends are hidden or outside the image |
 | **Constraint** | Geometric relationships: distances, angles, alignments |
 
 ## ArUco Markers
@@ -113,6 +114,25 @@ After a solve the outline is drawn over the image. The Circles list (Entities me
 Mark at least one ordinary point off the axis: a round object looks the same however it is turned about its axis, so
 circles alone never fix that turn. A single circle seen in one image can also face two ways; an axis, a second circle or
 another image settles it.
+
+## Edges
+
+The floor line of a wall often has both its corners behind furniture, and a roof line can run out of the picture. The
+**Edge** tool (G) marks the part you can see:
+
+1. Select the line, or the points that are its ends. With nothing selected the first click makes a new line between two
+   new points, which need no image points of their own.
+2. Drag along the edge. The stroke snaps to the edge in the photo and leaves a click at each end; where there is no
+   clear edge it stays as drawn. Single clicks work too, two or more per image, as far apart as you can.
+3. Mark the same edge in the other images. The clicks need not match between images: each one only says "the line
+   passes here". Drag a click to move it, right-click to remove it.
+
+After a solve the whole infinite line is drawn over the image. The Lines list shows how many clicks each line has and in
+how many images, and its "Mark edge" button opens the tool.
+
+Clicks along an edge fix where the line runs, not where it ends. An end gets its place from what it shares with something
+else: the second wall that meets the first in the same corner point, a known length, or a coordinate. A line in space needs
+two images; in one image it needs an axis direction and one known point.
 
 ## Constraints
 

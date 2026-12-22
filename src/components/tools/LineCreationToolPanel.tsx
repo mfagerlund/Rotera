@@ -5,7 +5,7 @@ import { WorldPoint } from '../../entities/world-point'
 import type { WorldUnit } from '../../entities/project'
 import { LineDirection } from '../../entities/line'
 import { getEntityKey } from '../../utils/entityKeys'
-import { DIRECTION_OPTIONS } from './line-directions'
+import { DIRECTION_OPTIONS } from './line-options'
 
 const PRESET_COLORS = [
   { value: '#0696d7', name: 'Blue' },

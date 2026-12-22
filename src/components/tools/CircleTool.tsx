@@ -9,6 +9,7 @@ import { MIN_CLICKS_TO_PLACE } from '../../optimization/circle-view'
 import { getEntityKey } from '../../utils/entityKeys'
 import { CircleDiameterInput } from '../CircleDiameterInput'
 import { EntitySelect } from './EntitySelect'
+import { lineLabel } from './line-options'
 
 const AXES: AxisName[] = ['x', 'y', 'z']
 
@@ -27,7 +28,7 @@ const NormalSelect: React.FC<{ circle: Circle; project: Project }> = observer(({
       >
         <option value="">Solved</option>
         {AXES.map(axis => <option key={axis} value={axis}>{axis.toUpperCase()} axis</option>)}
-        {lines.map((line, index) => <option key={getEntityKey(line)} value={index}>{line.getName()}</option>)}
+        {lines.map((line, index) => <option key={getEntityKey(line)} value={index}>{lineLabel(line)}</option>)}
       </select>
     </label>
   )

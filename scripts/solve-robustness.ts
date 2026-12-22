@@ -54,7 +54,7 @@ interface Solution {
   residual: number
   /** Place of each world point, in the project's order */
   points: ([number, number, number] | undefined)[]
-  /** Distance of each click on a circle to that circle, circle by circle */
+  /** Distance of each click on a circle or along an edge to its curve, in the order of `curveClicks` */
   curveErrors: number[]
 }
 
@@ -126,13 +126,13 @@ async function solve(project: ReturnType<typeof loadProjectFromJson>, title: str
   return { content, converged: result.converged, rms: result.rmsReprojectionError, residual: result.residual, points, curveErrors }
 }
 
-/** The clicks on circles and then those along edges, as in a solution's `curveErrors` */
-function curveClicks({ circles, lines }: ProjectDto): CurveClickDto[] {
-  return [...(circles ?? []), ...lines].flatMap(({ clicks }) => clicks ?? [])
+/** The clicks on circles and then those along edges, each with a key that lasts when other curves are dropped */
+function curveClicks({ circles, lines }: ProjectDto): { key: string; click: CurveClickDto }[] {
+  return [...(circles ?? []), ...lines].flatMap(({ id, clicks }) => (clicks ?? []).map((click, i) => ({ key: `${id}:${i}`, click })))
 }
 
 /** RMS of the known solution against the changed clicks: what the solver can reach at the least */
-function knownRms(solution: Solution, changed: ProjectDto): number {
+function knownRms(solution: Solution, original: ProjectDto, changed: ProjectDto): number {
   const solved = JSON.parse(solution.content) as ProjectDto
   // Saving gives entities new ids but keeps their order, and no variant adds or drops points or photos
   const project = loadProjectFromJson(JSON.stringify({
@@ -147,10 +147,10 @@ function knownRms(solution: Solution, changed: ProjectDto): number {
     if (px) squares.push((px.u - ip.u) ** 2 + (px.v - ip.v) ** 2)
   }
   // The distance to a circle or an edge grows by no more than the click moved
-  const before = curveClicks(solved)
-  const after = curveClicks(changed)
-  solution.curveErrors.forEach((error, i) => {
-    squares.push((error + Math.hypot(after[i].u - before[i].u, after[i].v - before[i].v)) ** 2)
+  const after = new Map(curveClicks(changed).map(({ key, click }) => [key, click]))
+  curveClicks(original).forEach(({ key, click }, i) => {
+    const moved = after.get(key)
+    if (moved) squares.push((solution.curveErrors[i] + Math.hypot(moved.u - click.u, moved.v - click.v)) ** 2)
   })
   return squares.length ? Math.sqrt(squares.reduce((sum, s) => sum + s, 0) / squares.length) : 0
 }
@@ -169,7 +169,7 @@ function vary(doc: ProjectDoc, variant: string): { dto: ProjectDto; change: stri
   // The first numbers of close seeds are close too
   for (let i = 0; i < 8; i++) rng.random()
   const pick = <T>(items: T[]): T => items[rng.randomInt(0, items.length - 1)]
-  const clicks = [...dto.imagePoints, ...curveClicks(dto)]
+  const clicks = [...dto.imagePoints, ...curveClicks(dto).map(({ click }) => click)]
   const nameOf = (id: string) => dto.worldPoints.find(wp => wp.id === id)?.name ?? id
   const photoOf = (id: string) => dto.viewpoints.find(vp => vp.id === id)?.name ?? id
   const move = (click: { u: number; v: number }, from: number, to: number): string => {
@@ -302,7 +302,7 @@ async function runTask({ doc, variant, solution }: Task): Promise<Outcome> {
     change = varied.change
     content = JSON.stringify(varied.dto)
     const solved = await solve(loadProjectFromJson(content), `${doc.path}, ${variant}: ${change}`)
-    const known = knownRms(solution!, varied.dto)
+    const known = knownRms(solution!, JSON.parse(doc.content) as ProjectDto, varied.dto)
     const [reached, expected] = [grade(solved.rms, solved.residual), grade(known, 0)]
     const isWorse = COLOUR_STEP[reached] - COLOUR_STEP[expected] > 1
       || (COLOUR_STEP[expected] === RED && (solved.rms ?? Infinity) > 3 * known)

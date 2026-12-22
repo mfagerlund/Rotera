@@ -4,7 +4,7 @@ import { observer } from 'mobx-react-lite'
 import type { LineDirection } from '../../entities/line'
 import type { EdgeTool as EdgeToolState } from '../../hooks/useEdgeTool'
 import { EntitySelect } from './EntitySelect'
-import { DIRECTION_OPTIONS } from './line-directions'
+import { DIRECTION_OPTIONS, lineLabel } from './line-options'
 
 /** Clicks in one image that fix where the line runs in it */
 const MIN_EDGE_CLICKS = 2
@@ -42,7 +42,7 @@ export const EdgeTool: React.FC<{ tool: EdgeToolState }> = observer(({ tool }) =
         label="Line"
         title="The line that takes the clicks"
         noneLabel="New line"
-        options={Array.from(project.lines, value => ({ value, name: value.getName() }))}
+        options={Array.from(project.lines, value => ({ value, name: lineLabel(value) }))}
         value={line}
         onChange={onSelect}
       />

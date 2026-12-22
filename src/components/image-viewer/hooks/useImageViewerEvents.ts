@@ -300,6 +300,7 @@ export function useImageViewerEvents({
   }, [finishEdgeStroke, curveClickTool, panAndZoom, pointDrag, vanishingLineDrag])
 
   const handleMouseLeave = useCallback(() => {
+    imageViewerState.setCurrentMousePos(null)
     curveClickTool?.release()
     panAndZoom.stopPan()
     pointDragState.setHoveredPoint(null)
@@ -316,7 +317,7 @@ export function useImageViewerEvents({
 
     pointDrag.stopPointDrag()
     vanishingLineDrag.stopVanishingLineDrag()
-  }, [curveClickTool, pointDragState, onPointHover, onMousePositionChange, panAndZoom, pointDrag, vanishingLineDrag])
+  }, [imageViewerState, curveClickTool, pointDragState, onPointHover, onMousePositionChange, panAndZoom, pointDrag, vanishingLineDrag])
 
   const handleContextMenu = useCallback((event: React.MouseEvent) => {
     const canvas = canvasRef.current
