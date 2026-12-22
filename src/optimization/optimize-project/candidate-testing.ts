@@ -378,8 +378,10 @@ export async function testAllCandidates(
   // Candidates are ranked on the residual (norm over all residuals, constraints included).
   // It grows with the number of clicks, so whether a probe is good enough to stop the search
   // is also judged on its RMS reprojection error. When only the residual is good enough, the
-  // strategies not tried yet are still probed, but not further seeds of those already tried.
+  // search goes on until two start groups (strategy + seed) reach the same best residual: from
+  // then on only strategies not tried yet are probed, not further seeds of those already tried.
   const GOOD_ENOUGH_RESIDUAL = 10.0;
+  const SAME_RESIDUAL_RATIO = 1.01;
 
   // Save original state
   const originalState = saveProjectState(project);
@@ -421,11 +423,14 @@ export async function testAllCandidates(
   let bestRms = Infinity;
   let bestCandidate: OptimizationCandidate | null = null;
   const probedStrategies = new Map<InitStrategyId | undefined, number>();
+  const groupResiduals: number[] = [];
+  let groupResidual = Infinity;
 
   for (let i = 0; i < candidatesToTest.length; i++) {
     const candidate = candidatesToTest[i];
     const probedSeed = probedStrategies.get(candidate.initStrategy);
-    if (bestResidual < GOOD_ENOUGH_RESIDUAL && probedSeed !== undefined && probedSeed !== candidate.seed) {
+    const agreeing = groupResiduals.filter(r => r <= bestResidual * SAME_RESIDUAL_RATIO).length;
+    if (bestResidual < GOOD_ENOUGH_RESIDUAL && agreeing >= 2 && probedSeed !== undefined && probedSeed !== candidate.seed) {
       continue;
     }
     probedStrategies.set(candidate.initStrategy, candidate.seed);
@@ -438,6 +443,7 @@ export async function testAllCandidates(
       const residual = probeResult.residual ?? Infinity;
       logDebug(`[Candidate] #${i + 1}/${candidatesToTest.length}: ${candidate.description} -> residual=${residual.toFixed(1)}`);
 
+      groupResidual = Math.min(groupResidual, residual);
       if (residual < bestResidual) {
         bestResidual = residual;
         bestRms = probeResult.rmsReprojectionError ?? Infinity;
@@ -452,6 +458,10 @@ export async function testAllCandidates(
     // stop early only once a whole start group (strategy + seed) has been probed.
     const next = candidatesToTest[i + 1];
     const groupDone = !next || next.initStrategy !== candidate.initStrategy || next.seed !== candidate.seed;
+    if (groupDone) {
+      groupResiduals.push(groupResidual);
+      groupResidual = Infinity;
+    }
     const goodEnough = bestResidual < GOOD_ENOUGH_RESIDUAL && bestRms < QUALITY_THRESHOLDS.EXCELLENT;
     if (groupDone && bestCandidate && goodEnough) {
       log(`[Candidate] Early winner: ${bestCandidate.description} - skipping remaining start groups`);
