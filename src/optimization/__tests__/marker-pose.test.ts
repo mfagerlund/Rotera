@@ -13,7 +13,7 @@ import { createMarker } from '../../calibration/apply-marker'
 import { distance } from '../../utils/vec3'
 import { projectPointToPixel } from '../analytical/project-point-plain'
 import { ConstraintSystem } from '../constraint-system'
-import { fitMarkerPose, markerCornerPositions, seedMarkerPoses } from '../marker-pose'
+import { fitMarkerPose, markerCornerPositions, seedSheetPoses } from '../marker-pose'
 import type { MarkerPose } from '../marker-pose'
 import { optimizeProject, OPTIMIZE_PROJECT_DEFAULTS } from '../optimize-project'
 import { clickOutline, expectNumericGradients, lookAt, noiseOf, type Vec3, type Vec4 } from './synthetic-photos'
@@ -138,7 +138,7 @@ describe('marker corners in the constraint system', () => {
   })
 })
 
-describe('seedMarkerPoses', () => {
+describe('seedSheetPoses', () => {
   it('finds the marker from placed photos, without a starting position', () => {
     const project = centimetreProject()
     createMarker(project, 1, 5, 'floor')
@@ -146,7 +146,7 @@ describe('seedMarkerPoses', () => {
     const truth = new Map(markerTruth(marker, POSE))
     const views = EYES.slice(0, 2).map((eye, i) => addPhoto(project, `V${i}`, eye, truth, noiseOf(0.3), true))
 
-    seedMarkerPoses(project.arucoMarkers, new Set(views))
+    seedSheetPoses(project.arucoMarkers, new Set(views))
     expectRigidSquare(marker)
     for (const [corner, position] of truth) expect(distance(solved(corner), position)).toBeLessThan(0.3)
   })

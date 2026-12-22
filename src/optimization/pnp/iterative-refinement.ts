@@ -106,7 +106,7 @@ export function initializeCameraWithPnP(
     maxDist = Math.max(maxDist, dist);
   }
 
-  const cameraDistance = Math.max(maxDist * 2.5, 10);
+  const cameraDistance = maxDist * 2.5;
   // Compact: centroid, maxDist, camDist on one line
   log(`  ${constrainedPoints.length} pts, centroid=[${centroid.map(x => x.toFixed(2)).join(',')}], maxD=${maxDist.toFixed(2)}, camD=${cameraDistance.toFixed(2)}`);
 

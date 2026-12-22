@@ -7,6 +7,7 @@ import type { DetectedMarker, MarkerCorners } from './detect-markers'
 import type { MarkerDictionary } from './marker-dictionaries'
 import { getMarkerCornerPositions, getMarkerGap } from './marker-registry'
 import { round6 } from '../utils/round6'
+import { isWorldPlaced } from './world-anchor'
 
 export type PlacementMode = 'floor' | 'wall'
 
@@ -58,7 +59,7 @@ export function createMarker(
   placement: PlacementMode,
   dictionary: MarkerDictionary = 'ARUCO'
 ): ArucoMarker {
-  const isAnchor = project.arucoMarkers.size === 0
+  const isAnchor = !isWorldPlaced(project)
   const name = uniqueMarkerName(project, markerId)
   const positions = size === null
     ? getMarkerCornerPositions(PROVISIONAL_EDGE, 0, placement)
@@ -80,18 +81,20 @@ export function createMarker(
   return marker
 }
 
+/** Marks a world point at a place in an image where it is not marked yet. */
+export function markPoint(project: Project, viewpoint: Viewpoint, point: WorldPoint, { u, v }: { u: number; v: number }): ImagePoint {
+  const imagePoint = ImagePoint.create(point, viewpoint, u, v)
+  point.addImagePoint(imagePoint)
+  viewpoint.addImagePoint(imagePoint)
+  project.addImagePoint(imagePoint)
+  return imagePoint
+}
+
 /** Marks the marker's corners in an image, moving the image points that are already there. */
 export function placeMarkerCorners(project: Project, viewpoint: Viewpoint, marker: ArucoMarker, corners: MarkerCorners): void {
   marker.corners.forEach((point, i) => {
-    const { u, v } = corners[i]
     const [existing] = viewpoint.getImagePointsForWorldPoint(point)
-    if (existing) {
-      existing.setPosition(u, v)
-      return
-    }
-    const imagePoint = ImagePoint.create(point, viewpoint, u, v)
-    point.addImagePoint(imagePoint)
-    viewpoint.addImagePoint(imagePoint)
-    project.addImagePoint(imagePoint)
+    if (existing) existing.setPosition(corners[i].u, corners[i].v)
+    else markPoint(project, viewpoint, point, corners[i])
   })
 }

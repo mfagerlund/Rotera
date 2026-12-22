@@ -19,6 +19,11 @@ import type { OutlierInfo } from '../outlier-detection';
 import { worldPointSavedInferredXyz } from '../state-reset';
 import { addPointsAndCameras } from '../known-geometry';
 import { applyScaleFromAxisLines, translateToAnchorPoint } from '../initialization-phases';
+import { canCirclesPlace } from '../circle-camera';
+import type { Sheet } from '../marker-pose';
+
+/** What PnP needs for a pose without doubt */
+const MIN_PNP_POINTS = 4;
 
 /**
  * Snapshot of solver state that can be restored if optimization diverges.
@@ -172,7 +177,17 @@ export function runFreeSolve(
  * Places the cameras that nothing has placed yet, one at a time, each against everything known so far:
  * the cameras that have a place already, and the lines, markers and constraints. Returns the ones it placed.
  */
-export function runLatePnPInitialization(project: Project, placedBefore: ReadonlySet<Viewpoint>): Viewpoint[] {
+export function runLatePnPInitialization(
+  project: Project,
+  placedBefore: ReadonlySet<Viewpoint>,
+  freeSheets: readonly Sheet[]
+): Viewpoint[] {
+  // A sheet that nothing holds has a size but no place yet. A first camera placed by one takes over its guessed
+  // turn, which disagrees with the circles in the same photo: there the circles place the camera instead.
+  const unplacedCorners = new Set(freeSheets.flatMap(sheet => sheet.corners));
+  const isLeftToCircles = (vp: Viewpoint): boolean =>
+    canCirclesPlace(vp, project.circles) &&
+    Array.from(vp.imagePoints).filter(ip => !unplacedCorners.has(ip.worldPoint as WorldPoint)).length < MIN_PNP_POINTS;
   const cameras = new Set(placedBefore);
   const added: Viewpoint[] = [];
   let waiting = (Array.from(project.viewpoints) as Viewpoint[])
@@ -181,6 +196,7 @@ export function runLatePnPInitialization(project: Project, placedBefore: Readonl
   for (let addedBefore = -1; added.length > addedBefore;) {
     addedBefore = added.length;
     waiting = waiting.filter(vp => {
+      if (cameras.size === 0 && isLeftToCircles(vp)) return true;
       const result = initializeCameraWithPnP(vp, project.worldPoints, { project, cameras });
       if (result.success && result.reliable) {
         cameras.add(vp);

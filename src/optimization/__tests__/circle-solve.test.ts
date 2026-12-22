@@ -13,39 +13,12 @@ import type { CircleShape } from '../circle-geometry'
 import { circleViews } from '../circle-view'
 import { checkOptimizationReadiness } from '../optimization-readiness'
 import { optimizeProject, OPTIMIZE_PROJECT_DEFAULTS } from '../optimize-project'
-import { clickOutline, lookAt, noiseOf, type Vec3 } from './synthetic-photos'
+import { addPhoto, addPoint, clickOutline, clickPoint, expectCamera, FOCAL, lookAt, noiseOf, type Vec3 } from './synthetic-photos'
 
-const FOCAL = 1300
 const RADIUS = 3.3
 const HEIGHT = 11.5
 const UP: Vec3 = [0, 1, 0]
 const EYES: Vec3[] = [[4, 17, 21], [-20, 15, 8], [15, 20, -13]]
-
-type Lock = [number | null, number | null, number | null]
-
-/** A photo that knows neither its focal length nor its place, and the camera it was really taken with. */
-function addPhoto(project: Project, name: string, eye: Vec3): { view: Viewpoint; truth: CameraPose } {
-  const view = Viewpoint.create(name, `${name}.png`, '', 1000, 800, { principalPointX: 500, principalPointY: 400 })
-  project.addViewpoint(view)
-  const intrinsics = { fx: FOCAL, fy: FOCAL, cx: 500, cy: 400, k1: 0, k2: 0, k3: 0, p1: 0, p2: 0 }
-  return { view, truth: { position: eye, rotation: lookAt(eye, [0, 5, 0]), intrinsics } }
-}
-
-function addPoint(project: Project, name: string, lockedXyz: Lock): WorldPoint {
-  const point = WorldPoint.create(name, { lockedXyz })
-  project.addWorldPoint(point)
-  return point
-}
-
-function clickPoint(project: Project, point: WorldPoint, xyz: Vec3, photo: ReturnType<typeof addPhoto>, noise: () => number): void {
-  const { position, rotation, intrinsics } = photo.truth
-  const pixel = projectPointToPixel(xyz, position, rotation, intrinsics)
-  if (!pixel) throw new Error('Point behind the camera')
-  const imagePoint = ImagePoint.create(point, photo.view, pixel[0] + noise(), pixel[1] + noise())
-  point.addImagePoint(imagePoint)
-  photo.view.addImagePoint(imagePoint)
-  project.addImagePoint(imagePoint)
-}
 
 /** A can on the origin: two circles on the ends of a vertical line, the diameter known and the height not. */
 function canProject(eyes: Vec3[], noise: () => number) {
@@ -66,14 +39,6 @@ function canProject(eyes: Vec3[], noise: () => number) {
     clickOutline(topRim, { center: [0, HEIGHT, 0], normal: UP, radius: RADIUS }, view, 9, noise, truth)
   }
   return { project, top, bottomRim, topRim, photos }
-}
-
-function expectCamera({ view, truth }: ReturnType<typeof addPhoto>, slack: number): void {
-  expect(Math.abs(view.focalLength / FOCAL - 1)).toBeLessThan(slack)
-  expect(distance(view.position, truth.position)).toBeLessThan(slack * Math.hypot(...truth.position))
-  // |dot| of unit quaternions is the cosine of half the angle between them
-  const turned = Math.abs(view.rotation.reduce((sum, q, i) => sum + q * truth.rotation[i], 0))
-  expect(2 * Math.acos(Math.min(1, turned))).toBeLessThan(slack)
 }
 
 describe('circleViews', () => {

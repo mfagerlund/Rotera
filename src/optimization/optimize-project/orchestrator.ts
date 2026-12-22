@@ -32,7 +32,8 @@ import {
   offsetCamerasFromOrigin,
   applyScaleFromLockedPointPairs,
 } from '../initialization-phases';
-import { applyScaleFromMarkers, correctMarkerTilts, seedMarkerPoses } from '../marker-pose';
+import { applyScaleFromMarkers, correctSheetTilts, seedSheetPoses } from '../marker-pose';
+import { findFreeRectangles } from '../known-rectangles';
 import { setAnchorScale } from '../marker-scale';
 import { canCirclesPlace, placeCamerasByCircles } from '../circle-camera';
 import { applyScaleFromCircles, seedCircles } from '../circle-seed';
@@ -229,9 +230,10 @@ export async function optimizeProject(
   };
 
   // What has its own size or pose gets its start from the photos that are placed so far
-  const freeMarkers = Array.from(project.arucoMarkers).filter(marker => !marker.isAnchored);
-  const seedMarkersAndCircles = (placed: ReadonlySet<Viewpoint>): void => {
-    seedMarkerPoses(freeMarkers, placed);
+  const freeRectangles = findFreeRectangles(project);
+  const freeSheets = [...Array.from(project.arucoMarkers).filter(marker => !marker.isAnchored), ...freeRectangles];
+  const seedSheetsAndCircles = (placed: ReadonlySet<Viewpoint>): void => {
+    seedSheetPoses(freeSheets, placed);
     seedCircles(project.circles, placed);
   };
   // An anchored marker in only one photo is not triangulated, yet it ties the scene to the world: it is placed
@@ -240,8 +242,14 @@ export async function optimizeProject(
     const { multiCameraPoints } = splitByCameraCount(worldPointArray, placed);
     const singlePhotoAnchors = Array.from(project.arucoMarkers)
       .filter(marker => marker.isAnchored && !marker.corners.some(corner => multiCameraPoints.has(corner)));
-    seedMarkerPoses(singlePhotoAnchors, placed);
+    seedSheetPoses(singlePhotoAnchors, placed);
     alignSceneToLockedPoints(viewpointArray, worldPointArray, lockedPoints);
+  };
+  const placeCamerasByPoints = (): void => {
+    for (const vp of runLatePnPInitialization(project, buildInitializedViewpointSet(), freeSheets)) {
+      camerasInitialized.push(vp.name);
+      camerasInitializedViaLatePnP.add(vp);
+    }
   };
   const applyScaleFromKnownSizes = (placed: ReadonlySet<Viewpoint>): number => {
     const factor = applyScaleFromMarkers(project.arucoMarkers, worldPointArray, viewpointArray, placed);
@@ -352,7 +360,7 @@ export async function optimizeProject(
     const hasFreeMarker = Array.from(project.arucoMarkers).some(marker => !marker.isAnchored);
     if (useFreeSolve && (constraintArray.length > 0 || hasFreeMarker)) {
       applyScaleFromKnownSizes(initializedViewpointSet);
-      seedMarkersAndCircles(initializedViewpointSet);
+      seedSheetsAndCircles(initializedViewpointSet);
       runFreeSolve(project, worldPointArray, lineArray, constraintArray, lockedPointsForCheck, tolerance, damping);
     }
 
@@ -362,17 +370,14 @@ export async function optimizeProject(
     } else if (!usedEssentialMatrix && lockedPointsForCheck.length >= 2) {
       applyScaleFromLockedPointPairs(lockedPointsForCheck, worldPointArray, viewpointArray);
     }
-    seedMarkersAndCircles(initializedViewpointSet);
+    seedSheetsAndCircles(initializedViewpointSet);
   }
 
   // PHASE 3: Late PnP Initialization
   await yieldToUI?.('Phase 3: Late PnP Initialization');
   startPhase();
   if (autoInitializeCameras) {
-    for (const vp of runLatePnPInitialization(project, buildInitializedViewpointSet())) {
-      camerasInitialized.push(vp.name);
-      camerasInitializedViaLatePnP.add(vp);
-    }
+    placeCamerasByPoints();
   }
 
   // Build intrinsics optimization function
@@ -396,16 +401,16 @@ export async function optimizeProject(
   if (project.circles.size > 0) {
     const placed = buildInitializedViewpointSet();
     const { multiCameraPoints: shared, singleCameraPoints: single } = splitByCameraCount(worldPointArray, placed);
-    // In a single photo, marker corners and points of known place still tell where the camera is
-    const markerCorners = new Set(Array.from(project.arucoMarkers).flatMap(marker => marker.corners));
+    // In a single photo, corners of markers and rectangles and points of known place still tell where the camera is
+    const sheetCorners = new Set([...project.arucoMarkers, ...freeRectangles].flatMap(sheet => sheet.corners));
     const settling = shared.size >= 4
       ? shared
-      : new Set([...shared, ...Array.from(single).filter(wp => markerCorners.has(wp) || wp.isFullyConstrained())]);
+      : new Set([...shared, ...Array.from(single).filter(wp => sheetCorners.has(wp) || wp.isFullyConstrained())]);
     if (settling.size >= 4) {
       const settle = (): void =>
         settlePoints(project, settling, placed, shouldOptimizeIntrinsics, tolerance, maxIterations, damping);
       settle();
-      if (settling !== shared && correctMarkerTilts(freeMarkers, placed)) settle();
+      if (settling !== shared && correctSheetTilts(freeSheets, placed)) settle();
       const lockedPoints = worldPointArray.filter(wp => wp.isFullyConstrained());
       if (lockedPoints.length >= 3 && lockedPoints.filter(wp => settling.has(wp)).length < 3) {
         // The locked points took no part, so nothing held the scene to the world while it settled
@@ -418,7 +423,7 @@ export async function optimizeProject(
       }
     }
   }
-  seedMarkersAndCircles(buildInitializedViewpointSet());
+  seedSheetsAndCircles(buildInitializedViewpointSet());
 
   // Cameras that see too few points for any of the above may still show a circle
   if (autoInitializeCameras && project.circles.size > 0) {
@@ -431,6 +436,10 @@ export async function optimizeProject(
       findsFocalLength: shouldOptimizeIntrinsics,
     }, placed, viewpointArray.filter(vp => !placed.has(vp)));
     camerasInitialized.push(...added.map(vp => vp.name));
+    if (added.length > 0 && freeSheets.length > 0) {
+      seedSheetPoses(freeSheets, buildInitializedViewpointSet());
+      placeCamerasByPoints();
+    }
   }
   if (camerasFailedToStart && camerasInitialized.length === 0) {
     throw new Error(
@@ -511,12 +520,12 @@ export async function optimizeProject(
   };
   let system = buildSystem(shouldOptimizeIntrinsics, hasSingleAxisConstraint ? 0.1 : 0);
 
-  // A marker on the wrong one of its two tilts keeps the solver crawling until it runs out of
+  // A marker or rectangle on the wrong one of its two tilts keeps the solver crawling until it runs out of
   // iterations, so a short solve shows the wrong ones first.
-  if (freeMarkers.length > 0) {
+  if (freeSheets.length > 0) {
     const rough = system.solve({ centerPrincipalPoint: true, maxIterations: ROUGH_SOLVE_ITERATIONS });
-    const moved = correctMarkerTilts(freeMarkers, initializedViewpointSet);
-    log(`[Solve] Rough solve for marker tilts: residual=${rough.residual.toFixed(3)} iter=${rough.iterations} moved=${moved}`);
+    const moved = correctSheetTilts(freeSheets, initializedViewpointSet);
+    log(`[Solve] Rough solve for tilts: residual=${rough.residual.toFixed(3)} iter=${rough.iterations} moved=${moved}`);
   }
 
   // A free principal point trades off against rotation and focal length. Freed from a rough start it
@@ -537,12 +546,12 @@ export async function optimizeProject(
     log(`[Solve] Intrinsics freed: residual=${result.residual.toFixed(3)} iter=${result.iterations}`);
   }
 
-  // With the cameras solved, a marker started on the wrong one of its two tilts shows
+  // With the cameras solved, a marker or rectangle started on the wrong one of its two tilts shows
   for (let round = 0; round < MAX_TILT_ROUNDS; round++) {
     const before = snapshotSolverState(worldPointArray, viewpointArray, project.circles, result.residual);
-    if (!correctMarkerTilts(freeMarkers, initializedViewpointSet)) break;
+    if (!correctSheetTilts(freeSheets, initializedViewpointSet)) break;
     const corrected = system.solve();
-    log(`[Solve] Marker tilts corrected: residual=${corrected.residual.toFixed(3)} iter=${corrected.iterations}`);
+    log(`[Solve] Tilts corrected: residual=${corrected.residual.toFixed(3)} iter=${corrected.iterations}`);
     if (corrected.residual >= result.residual) {
       restoreSolverState(before);
       break;

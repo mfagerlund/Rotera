@@ -1,6 +1,7 @@
 /**
  * Pose of an ArUco marker as a rigid square: fitting it to corner positions,
- * finding it from the images, and scaling the scene by it.
+ * finding it from the images, and scaling the scene by it. A rectangle of known size
+ * is found from the images in the same way.
  *
  * Marker frame: origin at the centre, x from TL to TR, y from BL to TL, z out of the printed side.
  */
@@ -14,10 +15,13 @@ import { pixelToCameraRay, projectPointToPixel } from './analytical/project-poin
 import { viewpointIntrinsics } from '../utils/projection';
 import { scaleScene } from './initialization-phases';
 import { matrixToQuaternion } from './math-utils-common';
+import type { KnownRectangle } from './known-rectangles';
 import { log } from './optimization-logger';
 
 type Vec3 = [number, number, number];
 type CornerPositions = readonly [Vec3, Vec3, Vec3, Vec3];
+/** What has a known shape and four corners to find in the images */
+export type Sheet = ArucoMarker | KnownRectangle;
 
 export interface MarkerPose {
   /** World position of the marker centre */
@@ -27,14 +31,15 @@ export interface MarkerPose {
 }
 
 /** Corner positions in the marker frame, in the order of ArucoMarker.corners. */
-export function markerCornerOffsets(size: number): CornerPositions {
-  const h = size / 2;
-  return [[-h, h, 0], [h, h, 0], [h, -h, 0], [-h, -h, 0]];
+export function markerCornerOffsets(width: number, height: number = width): CornerPositions {
+  const w = width / 2;
+  const h = height / 2;
+  return [[-w, h, 0], [w, h, 0], [w, -h, 0], [-w, -h, 0]];
 }
 
-export function markerCornerPositions(pose: MarkerPose, size: number): CornerPositions {
+export function markerCornerPositions(pose: MarkerPose, width: number, height: number = width): CornerPositions {
   const place = (offset: Vec3): Vec3 => add(pose.position, quaternionRotateVector(pose.rotation, offset));
-  const [tl, tr, br, bl] = markerCornerOffsets(size);
+  const [tl, tr, br, bl] = markerCornerOffsets(width, height);
   return [place(tl), place(tr), place(br), place(bl)];
 }
 
@@ -42,7 +47,7 @@ export function meanSide(corners: CornerPositions): number {
   return corners.reduce((sum, corner, i) => sum + distance(corner, corners[(i + 1) % 4]), 0) / 4;
 }
 
-/** The pose whose square lies closest to four corners, which need not be exactly square or of the right size. */
+/** The pose whose square, or rectangle, lies closest to four corners, which need not be exactly square to each other or of the right size. */
 export function fitMarkerPose([tl, tr, br, bl]: CornerPositions): MarkerPose {
   const position = scale(add(add(tl, tr), add(br, bl)), 0.25);
   const right = normalize(subtract(add(tr, br), add(tl, bl)));
@@ -64,13 +69,13 @@ export function solvedCornerPositions(corners: MarkerCornerPoints): CornerPositi
 }
 
 /**
- * World positions of the corners from one photo: a square's corners satisfy TL + BR = TR + BL,
- * which fixes the depths along the four rays up to scale, and the edge length fixes the scale.
+ * World positions of the corners from one photo: a rectangle's corners satisfy TL + BR = TR + BL,
+ * which fixes the depths along the four rays up to scale, and the mean edge length fixes the scale.
  */
-function cornersFromView(marker: ArucoMarker, edge: number, viewpoint: Viewpoint): CornerPositions | null {
+function cornersFromView(sheet: Sheet, edge: number, viewpoint: Viewpoint): CornerPositions | null {
   const intrinsics = viewpointIntrinsics(viewpoint);
   const rays: Vec3[] = [];
-  for (const corner of marker.corners) {
+  for (const corner of sheet.corners) {
     const [imagePoint] = viewpoint.getImagePointsForWorldPoint(corner);
     if (!imagePoint) return null;
     rays.push(pixelToCameraRay(imagePoint.u, imagePoint.v, intrinsics));
@@ -96,10 +101,10 @@ function cornersFromView(marker: ArucoMarker, edge: number, viewpoint: Viewpoint
   return [place(inTl), place(inTr), place(inBr), place(inBl)];
 }
 
-/** Squared pixels a marker's four corners must gain together before its solved tilt is given up. */
+/** Squared pixels a sheet's four corners must gain together before its solved tilt is given up. */
 const MIN_TILT_GAIN = 4;
 
-/** The other tilt that looks nearly the same to a camera: the square mirrored in the plane facing that camera. */
+/** The other tilt that looks nearly the same to a camera: the sheet mirrored in the plane facing that camera. */
 function flipTowards([tl, tr, br, bl]: CornerPositions, cameraPosition: Vec3): CornerPositions {
   const centre = scale(add(add(tl, tr), add(br, bl)), 0.25);
   const view = normalize(subtract(cameraPosition, centre));
@@ -107,11 +112,11 @@ function flipTowards([tl, tr, br, bl]: CornerPositions, cameraPosition: Vec3): C
   return [flip(tl), flip(tr), flip(br), flip(bl)];
 }
 
-function squaredReprojectionError(marker: ArucoMarker, positions: CornerPositions, viewpoints: readonly Viewpoint[]): number {
+function squaredReprojectionError(sheet: Sheet, positions: CornerPositions, viewpoints: readonly Viewpoint[]): number {
   let total = 0;
   for (const viewpoint of viewpoints) {
     const intrinsics = viewpointIntrinsics(viewpoint);
-    marker.corners.forEach((corner, i) => {
+    sheet.corners.forEach((corner, i) => {
       for (const imagePoint of viewpoint.getImagePointsForWorldPoint(corner)) {
         const pixel = projectPointToPixel(positions[i], viewpoint.position, viewpoint.rotation, intrinsics);
         total += pixel ? (pixel[0] - imagePoint.u) ** 2 + (pixel[1] - imagePoint.v) ** 2 : Infinity;
@@ -122,63 +127,64 @@ function squaredReprojectionError(marker: ArucoMarker, positions: CornerPosition
 }
 
 /**
- * The rigid square that best explains the given photos: the present corners, or either tilt each photo allows.
+ * The rigid square or rectangle that best explains the given photos: the present corners, or either tilt each photo allows.
  * A marker of unknown size keeps the edge its present corners have.
  */
-function findMarkerCorners(marker: ArucoMarker, viewpoints: readonly Viewpoint[]): { positions: CornerPositions; error: number } | null {
+function findCorners(sheet: Sheet, viewpoints: readonly Viewpoint[]): { positions: CornerPositions; error: number } | null {
   const candidates: CornerPositions[] = [];
-  const present = solvedCornerPositions(marker.corners);
-  const edge = marker.size ?? (present ? meanSide(present) : PROVISIONAL_EDGE);
+  const present = solvedCornerPositions(sheet.corners);
+  const square = (edge: number) => ({ width: edge, height: edge });
+  const { width, height } = 'width' in sheet ? sheet : square(sheet.size ?? (present ? meanSide(present) : PROVISIONAL_EDGE));
   if (present) candidates.push(present);
   for (const viewpoint of viewpoints) {
-    const corners = cornersFromView(marker, edge, viewpoint);
+    const corners = cornersFromView(sheet, (width + height) / 2, viewpoint);
     if (corners) candidates.push(corners, flipTowards(corners, viewpoint.position));
   }
 
   let best: { positions: CornerPositions; error: number } | null = null;
   for (const candidate of candidates) {
-    const positions = markerCornerPositions(fitMarkerPose(candidate), edge);
-    const error = squaredReprojectionError(marker, positions, viewpoints);
+    const positions = markerCornerPositions(fitMarkerPose(candidate), width, height);
+    const error = squaredReprojectionError(sheet, positions, viewpoints);
     if (!best || error < best.error) best = { positions, error };
   }
   return best;
 }
 
-function placeCorners(marker: ArucoMarker, positions: CornerPositions): void {
-  marker.corners.forEach((corner, i) => { corner.optimizedXyz = [...positions[i]]; });
+function placeCorners(sheet: Sheet, positions: CornerPositions): void {
+  sheet.corners.forEach((corner, i) => { corner.optimizedXyz = [...positions[i]]; });
 }
 
 /**
- * Put the corners of every given marker on the rigid square that best explains the already placed
+ * Put the corners of every given marker and rectangle on the rigid shape that best explains the already placed
  * photos, so the solver starts from the right one of the two tilts each photo allows.
  */
-export function seedMarkerPoses(markers: Iterable<ArucoMarker>, placedViewpoints: ReadonlySet<Viewpoint>): void {
-  for (const marker of markers) {
-    const viewpoints = marker.viewpoints.filter(viewpoint => placedViewpoints.has(viewpoint));
-    const best = findMarkerCorners(marker, viewpoints);
+export function seedSheetPoses(sheets: Iterable<Sheet>, placedViewpoints: ReadonlySet<Viewpoint>): void {
+  for (const sheet of sheets) {
+    const viewpoints = sheet.viewpoints.filter(viewpoint => placedViewpoints.has(viewpoint));
+    const best = findCorners(sheet, viewpoints);
     if (!best) continue;
-    placeCorners(marker, best.positions);
-    log(`[Marker] ${marker.name}: seeded from ${viewpoints.length} photos, squared error ${best.error.toFixed(1)}`);
+    placeCorners(sheet, best.positions);
+    log(`[Sheet] ${sheet.name}: seeded from ${viewpoints.length} photos, squared error ${best.error.toFixed(1)}`);
   }
 }
 
 /**
- * Turn over the solved markers that fit their photos far better with the other tilt. A start with a
+ * Turn over the solved markers and rectangles that fit their photos far better with the other tilt. A start with a
  * rough focal length can pick the wrong one, and the solver cannot cross from one to the other.
  *
- * @returns Whether any marker was moved, so the scene needs solving again
+ * @returns Whether any was moved, so the scene needs solving again
  */
-export function correctMarkerTilts(markers: Iterable<ArucoMarker>, placedViewpoints: ReadonlySet<Viewpoint>): boolean {
+export function correctSheetTilts(sheets: Iterable<Sheet>, placedViewpoints: ReadonlySet<Viewpoint>): boolean {
   let moved = false;
-  for (const marker of markers) {
-    const present = solvedCornerPositions(marker.corners);
-    const viewpoints = marker.viewpoints.filter(viewpoint => placedViewpoints.has(viewpoint));
-    const best = findMarkerCorners(marker, viewpoints);
+  for (const sheet of sheets) {
+    const present = solvedCornerPositions(sheet.corners);
+    const viewpoints = sheet.viewpoints.filter(viewpoint => placedViewpoints.has(viewpoint));
+    const best = findCorners(sheet, viewpoints);
     if (!present || !best) continue;
-    const error = squaredReprojectionError(marker, present, viewpoints);
+    const error = squaredReprojectionError(sheet, present, viewpoints);
     if (error - best.error < MIN_TILT_GAIN || best.error > error / 2) continue;
-    placeCorners(marker, best.positions);
-    log(`[Marker] ${marker.name}: other tilt, squared error ${error.toFixed(1)} to ${best.error.toFixed(1)}`);
+    placeCorners(sheet, best.positions);
+    log(`[Sheet] ${sheet.name}: other tilt, squared error ${error.toFixed(1)} to ${best.error.toFixed(1)}`);
     moved = true;
   }
   return moved;

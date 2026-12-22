@@ -5,6 +5,7 @@ import { Circle } from '../entities/circle'
 import { Line, LineDirection } from '../entities/line'
 import { Viewpoint } from '../entities/viewpoint'
 import { ImagePoint, type CornerEdges } from '../entities/imagePoint'
+import { markPoint } from '../calibration/apply-marker'
 import { Constraint } from '../entities/constraints'
 import { isCoplanarPointsConstraint } from '../entities/constraints/type-guards'
 import { VanishingLine } from '../entities/vanishing-line'
@@ -334,20 +335,8 @@ export function useDomainOperations(
       return
     }
 
-    const imagePoint = ImagePoint.create(
-      worldPoint,
-      viewpoint,
-      u,
-      v,
-      {
-        confidence: 1.0
-      }
-    )
+    const imagePoint = markPoint(project, viewpoint, worldPoint, { u, v })
     if (cornerEdges) imagePoint.setPosition(u, v, cornerEdges)
-
-    viewpoint.addImagePoint(imagePoint)
-    worldPoint.addImagePoint(imagePoint)
-    project.addImagePoint(imagePoint)
 
     // Try to triangulate if now visible in 2+ initialized cameras
     tryTriangulateWorldPoint(worldPoint)
