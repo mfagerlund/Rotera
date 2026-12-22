@@ -292,7 +292,7 @@ export class ConstraintSystem {
       const result = transparentLM(layout.initialValues, {
         costTolerance: this.tolerance,
         gradientTolerance: this.tolerance * 10, // Stop when gradient is small
-        maxIterations: this.maxIterations,
+        maxIterations: options.maxIterations ?? this.maxIterations,
         initialDamping: this.damping,
         verbose: this.verbose,
         analyticalProviders: providers,
@@ -386,7 +386,16 @@ export class ConstraintSystem {
     const builder = new VariableLayoutBuilder();
     const providers: AnalyticalResidualProvider[] = [];
 
-    // 1. Add all points to layout (must be done first to get indices)
+    // 1. Add circles that have somewhere to start, with their clicks in these cameras. They go first: every click has
+    // an angle of its own that meets only its circle and camera, and costs next to nothing to eliminate from the front
+    for (const circle of this.circles) {
+      const along = circle.normalAlong;
+      const needs = along !== null && typeof along !== 'string' ? [circle.center, along.pointA, along.pointB] : [circle.center];
+      if (!solvedCircleShape(circle) || !needs.every(point => this.points.has(point))) continue;
+      builder.addCircle(circle, [...circle.clicks].filter(click => this.cameras.has(click.viewpoint)));
+    }
+
+    // 2. Add all points
     // A marker with a corner missing from this system can not be placed as a whole: its corners are plain points
     const solvedMarkers = [...this.markers].filter(marker =>
       !marker.isAnchored && marker.corners.every(corner => this.points.has(corner)));
@@ -398,7 +407,7 @@ export class ConstraintSystem {
       builder.addMarker(marker);
     }
 
-    // 2. Add all cameras to layout
+    // 3. Add all cameras
     for (const camera of this.cameras) {
       const optimizeIntrinsics =
         typeof this.optimizeCameraIntrinsics === 'function'
@@ -410,14 +419,6 @@ export class ConstraintSystem {
         optimizeDistortion: false,
         centerPrincipalPoint: options.centerPrincipalPoint,
       });
-    }
-
-    // 2b. Add circles that have somewhere to start, with their clicks in these cameras
-    for (const circle of this.circles) {
-      const along = circle.normalAlong;
-      const needs = along !== null && typeof along !== 'string' ? [circle.center, along.pointA, along.pointB] : [circle.center];
-      if (!solvedCircleShape(circle) || !needs.every(point => this.points.has(point))) continue;
-      builder.addCircle(circle, [...circle.clicks].filter(click => this.cameras.has(click.viewpoint)));
     }
 
     // Build the layout (must be done before creating providers)

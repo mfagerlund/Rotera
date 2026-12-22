@@ -9,6 +9,7 @@ import { Constraint } from '../entities/constraints'
 import { isCoplanarPointsConstraint } from '../entities/constraints/type-guards'
 import { VanishingLine } from '../entities/vanishing-line'
 import { generateWorldPointColor } from '../utils/colorGenerator'
+import { isProbablyCropped } from '../utils/cropDetection'
 import { ImageUtils } from '../utils/imageUtils'
 import { storeImage } from '../services/storage/images'
 import { tryTriangulateWorldPoint } from '../optimization/incremental-triangulation'
@@ -274,14 +275,13 @@ export function useDomainOperations(
     const imageLoadResult = await ImageUtils.loadImageFile(file)
     const imageHash = await storeImage(imageLoadResult.blob)
 
-    const viewpoint = Viewpoint.create(
-      imageLoadResult.name,
-      file.name,
-      imageHash,
-      imageLoadResult.imageWidth,
-      imageLoadResult.imageHeight,
-      { metadata: imageLoadResult.exifFrame ? { exif: { frame: imageLoadResult.exifFrame } } : undefined }
-    )
+    const { name, imageWidth, imageHeight } = imageLoadResult
+    const frame = imageLoadResult.exifFrame ?? undefined
+
+    const viewpoint = Viewpoint.create(name, file.name, imageHash, imageWidth, imageHeight, {
+      isPossiblyCropped: isProbablyCropped(imageWidth, imageHeight, frame),
+      metadata: frame && { exif: { frame } }
+    })
 
     project.addViewpoint(viewpoint)
     return viewpoint

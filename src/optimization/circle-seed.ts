@@ -72,12 +72,32 @@ export function fixedNormal(circle: Circle): Vec3Array | null {
   return direction === 'x' || direction === 'y' || direction === 'z' ? AXES[direction] : null;
 }
 
+/** Sum of squared pixel distances from a circle's clicks to where a shape of it would appear */
+type ShapeError = (circle: Circle, shape: CircleShape) => number;
+
+/** The squared shape error in views that stay where they are, computed once for every shape */
+function rememberedShapeError(placed: ReadonlySet<Viewpoint>): ShapeError {
+  const known = new Map<Circle, Map<string, number>>();
+  return (circle, shape) => {
+    const errors = known.get(circle) ?? new Map<string, number>();
+    known.set(circle, errors);
+    const key = [...shape.center, ...shape.normal, shape.radius].join();
+    const error = errors.get(key) ?? squaredShapeError(circle, shape, placed);
+    errors.set(key, error);
+    return error;
+  };
+}
+
 /** Sum of squared pixel distances from the clicks in the placed views to the circles they are on */
-export function squaredClickError(circles: Iterable<Circle>, placed: ReadonlySet<Viewpoint>): number {
+export function squaredClickError(
+  circles: Iterable<Circle>,
+  placed: ReadonlySet<Viewpoint>,
+  shapeError: ShapeError = (circle, shape) => squaredShapeError(circle, shape, placed)
+): number {
   let total = 0;
   for (const circle of circles) {
     const shape = solvedCircleShape(circle);
-    if (shape) total += squaredShapeError(circle, shape, placed);
+    if (shape) total += shapeError(circle, shape);
     else for (const click of circle.clicks) if (placed.has(click.viewpoint)) total += INVISIBLE;
   }
   return total;
@@ -195,11 +215,12 @@ function seedGroup(
   const chosen: CircleShape[] = [];
 
   // The same circle comes up in every combination
+  const shapeError = rememberedShapeError(placed);
   const ownByCircle = new Map<Circle, Map<number | null, CircleShape[]>>();
   const ownShapes = (circle: Circle, radius: number | null): CircleShape[] => {
     const byRadius = ownByCircle.get(circle) ?? new Map<number | null, CircleShape[]>();
     ownByCircle.set(circle, byRadius);
-    const shapes = byRadius.get(radius) ?? candidateShapes(circle, placed, radius);
+    const shapes = byRadius.get(radius) ?? candidateShapes(circle, placed, radius, shapeError);
     byRadius.set(radius, shapes);
     return shapes;
   };
@@ -217,7 +238,7 @@ function seedGroup(
         const line = normalLine(circle);
         return line ? [circle.center, line.pointA, line.pointB] : [circle.center];
       }));
-      let error = squaredClickError(ordered, placed);
+      let error = squaredClickError(ordered, placed, shapeError);
       for (const point of points) error += squaredPointError(point, placed);
       const preference = chosen.reduce((sum, { normal }) => sum + 1 - Math.max(...normal.map(Math.abs)), 0);
       const cost = error * (1 + TIE_FACTOR * preference) + TIE_SQUARED_PIXELS * preference;
@@ -232,7 +253,7 @@ function seedGroup(
     const axisMate = line ? ordered.slice(0, depth).findIndex(mate => normalLine(mate) === line) : -1;
     const shapes = circle === anchor?.circle ? [anchor.shape] : [...ownShapes(circle, mateRadius)];
     if (circle !== anchor?.circle && axisMate >= 0) {
-      const onAxis = shapeOnAxis(circle, chosen[axisMate], placed, mateRadius);
+      const onAxis = shapeOnAxis(circle, chosen[axisMate], placed, mateRadius, shapeError);
       if (onAxis) shapes.splice(0, shapes.length, onAxis, ...shapes.slice(0, 1));
     }
     for (const shape of depth < MAX_BRANCHING_CIRCLES ? shapes : shapes.slice(0, 1)) {
@@ -250,7 +271,7 @@ function seedGroup(
   ordered.forEach(circle => {
     const { center: { optimizedXyz: at }, radius } = circle;
     log(`[Circle] ${circle.name}: seeded at [${at?.map(v => v.toFixed(1)).join(',')}], radius ${radius?.toFixed(2)}, ` +
-      `squared error ${squaredClickError([circle], placed).toFixed(1)}`);
+      `squared error ${squaredClickError([circle], placed, shapeError).toFixed(1)}`);
   });
   return found.cost;
 }
@@ -260,7 +281,8 @@ function shapeOnAxis(
   circle: Circle,
   { center, normal }: CircleShape,
   placed: ReadonlySet<Viewpoint>,
-  radius: number | null
+  radius: number | null,
+  shapeError: ShapeError
 ): CircleShape | null {
   const crossing = reachToKnown(circle.center, center, normal);
   let best: { shape: CircleShape; error: number } | null = null;
@@ -271,7 +293,7 @@ function shapeOnAxis(
       if (reach === null) continue;
       const at = add(center, scale(normal, reach));
       const shape = { center: at, normal, radius: radius ?? distance(at, from) / Math.sqrt(sqrMagnitude(toCenter)) };
-      const error = squaredShapeError(circle, shape, placed);
+      const error = shapeError(circle, shape);
       if (!best || error < best.error) best = { shape, error };
     }
   }
@@ -288,7 +310,12 @@ function reachToKnown(point: WorldPoint, from: Vec3Array, direction: Vec3Array):
 }
 
 /** Up to two shapes with different normals, the one that meets this circle's own clicks best first */
-function candidateShapes(circle: Circle, placed: ReadonlySet<Viewpoint>, radius: number | null): CircleShape[] {
+function candidateShapes(
+  circle: Circle,
+  placed: ReadonlySet<Viewpoint>,
+  radius: number | null,
+  shapeError: ShapeError
+): CircleShape[] {
   const views = circle.viewpoints
     .filter(vp => placed.has(vp))
     .sort((a, b) => circle.clicksIn(b).length - circle.clicksIn(a).length)
@@ -310,7 +337,7 @@ function candidateShapes(circle: Circle, placed: ReadonlySet<Viewpoint>, radius:
           normal: normal ?? candidate.normal,
           radius: r,
         };
-        scored.push({ shape, error: squaredShapeError(circle, shape, placed) });
+        scored.push({ shape, error: shapeError(circle, shape) });
       }
     }
   });

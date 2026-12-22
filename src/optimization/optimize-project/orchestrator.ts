@@ -58,6 +58,8 @@ import {
 const OPTIMIZER_VERSION = '2.6.0-branch-first';
 /** Turning markers over changes the cameras a little, which can show another one; more rounds than this find nothing new. */
 const MAX_TILT_ROUNDS = 3;
+/** Enough for the cameras to settle around a marker on the wrong tilt; the rest of such a solve only crawls. */
+const ROUGH_SOLVE_ITERATIONS = 15;
 
 /**
  * Main optimization entry point for the project.
@@ -490,6 +492,14 @@ export async function optimizeProject(
     return system;
   };
   let system = buildSystem(shouldOptimizeIntrinsics, hasSingleAxisConstraint ? 0.1 : 0);
+
+  // A marker on the wrong one of its two tilts keeps the solver crawling until it runs out of
+  // iterations, so a short solve shows the wrong ones first.
+  if (freeMarkers.length > 0) {
+    const rough = system.solve({ centerPrincipalPoint: true, maxIterations: ROUGH_SOLVE_ITERATIONS });
+    const moved = correctMarkerTilts(freeMarkers, initializedViewpointSet);
+    log(`[Solve] Rough solve for marker tilts: residual=${rough.residual.toFixed(3)} iter=${rough.iterations} moved=${moved}`);
+  }
 
   // A free principal point trades off against rotation and focal length. Freed from a rough start it
   // can run far outside the image and stay there, so it is first held at the image center.

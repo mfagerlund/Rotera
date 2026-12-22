@@ -3,8 +3,8 @@
  *
  * Projects have on the order of 100 variables, where a flat dense factorization is far cheaper
  * than any general sparse or iterative method. Rows are factored from their first nonzero column:
- * points come before cameras in the variable order, and a point only shares residuals with a few
- * others, so most of a point's row is leading zeros, which the factor keeps.
+ * click angles come before points and points before cameras in the variable order, and each only shares
+ * residuals with a few others, so most of its row is leading zeros, which the factor keeps.
  * The workspace is allocated once per solve.
  */
 export class DampedCholesky {

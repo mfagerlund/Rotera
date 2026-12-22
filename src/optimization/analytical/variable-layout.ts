@@ -145,13 +145,6 @@ export class VariableLayoutBuilder {
   addCircle(circle: Circle, clicks: Iterable<CurveClick>): void {
     const shape = solvedCircleShape(circle);
     if (!shape) throw new Error(`Circle "${circle.name}" has nothing to start from`);
-    const sharing = [...this.circles].find(([other]) => other.radiusOwner === circle.radiusOwner);
-    this.circles.set(circle, {
-      radiusIndex: circle.radiusIsKnown ? -1 : sharing?.[1].radiusIndex ?? this.allocate(shape.radius),
-      normalIndices: circle.normalAlong === null
-        ? [this.allocate(shape.normal[0]), this.allocate(shape.normal[1]), this.allocate(shape.normal[2])]
-        : null,
-    });
     const finders = new Map<Viewpoint, ReturnType<typeof nearestAngleFinder>>();
     for (const click of clicks) {
       const finder = finders.get(click.viewpoint) ?? nearestAngleFinder(shape, cameraPoseOf(click.viewpoint));
@@ -159,6 +152,13 @@ export class VariableLayoutBuilder {
       const nearest = finder([click.u, click.v]);
       this.clickAngles.set(click, this.allocate(nearest?.angle ?? 0));
     }
+    const sharing = [...this.circles].find(([other]) => other.radiusOwner === circle.radiusOwner);
+    this.circles.set(circle, {
+      radiusIndex: circle.radiusIsKnown ? -1 : sharing?.[1].radiusIndex ?? this.allocate(shape.radius),
+      normalIndices: circle.normalAlong === null
+        ? [this.allocate(shape.normal[0]), this.allocate(shape.normal[1]), this.allocate(shape.normal[2])]
+        : null,
+    });
   }
 
   /**
