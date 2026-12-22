@@ -12,6 +12,8 @@ import { ConstraintSystem } from '../constraint-system';
 import { projectPointToPixel } from '../analytical/project-point-plain';
 import { viewpointIntrinsics } from '../../utils/projection';
 import { log, logOnce } from '../optimization-logger';
+import { cross, dot, magnitude, normalize, subtract } from '../../utils/vec3';
+import { quaternionInverse, quaternionMultiply, quaternionRotateVector } from '../../utils/quaternion';
 import { quaternionToMatrix } from './math-utils';
 
 export interface PnPInitializationResult {
@@ -274,6 +276,19 @@ export function initializeCameraWithPnP(
     }
   }
 
+  // Points in one plane look much the same when the plane tilts the other way, and the search may have ended there
+  const twin = tiltedTheOtherWay(constrainedPoints, centroid, result.position, result.rotation);
+  if (twin) {
+    const twinResult = runPnPFromDirection(twin.position, twin.rotation);
+    const twinPointsInFront = countPointsInFrontForPose(twinResult.position, twinResult.rotation);
+    if (twinPointsInFront >= pointsInFrontForBest && twinResult.error < finalError) {
+      finalError = twinResult.error;
+      result = twinResult;
+      bestIterations = twinResult.iterations;
+      pointsInFrontForBest = twinPointsInFront;
+    }
+  }
+
   // Use the best result
   vpConcrete.position = result.position;
   vpConcrete.rotation = result.rotation;
@@ -410,6 +425,36 @@ export function initializeCameraWithPnP(
     finalReprojectionError: finalError,
     reason
   };
+}
+
+/**
+ * The other pose from which points in one plane give nearly the same image: the plane's normal, seen from the
+ * camera, mirrored in the line of sight to the centroid. Null when the points are not in one plane, or are in line.
+ */
+function tiltedTheOtherWay(
+  points: Array<[number, number, number]>,
+  centroid: [number, number, number],
+  position: [number, number, number],
+  rotation: [number, number, number, number]
+): { position: [number, number, number]; rotation: [number, number, number, number] } | null {
+  const arms = points.map(point => subtract(point, centroid));
+  const extent = Math.max(...arms.map(magnitude));
+  let normal: [number, number, number] = [0, 0, 0];
+  for (const arm of arms) {
+    const candidate = cross(arms[0], arm);
+    if (magnitude(candidate) > magnitude(normal)) normal = candidate;
+  }
+  if (magnitude(normal) < 1e-3 * extent * extent) return null;
+  normal = normalize(normal);
+  if (arms.some(arm => Math.abs(dot(arm, normal)) > 1e-3 * extent)) return null;
+
+  const toCentroid = quaternionRotateVector(rotation, subtract(centroid, position));
+  if (magnitude(toCentroid) < 1e-9) return null;
+
+  // Half a turn about the normal, then half a turn about the line of sight
+  const sight = normalize(toCentroid);
+  const twin = quaternionMultiply([0, ...sight], quaternionMultiply(rotation, [0, ...normal]));
+  return { position: subtract(centroid, quaternionRotateVector(quaternionInverse(twin), toCentroid)), rotation: twin };
 }
 
 /**

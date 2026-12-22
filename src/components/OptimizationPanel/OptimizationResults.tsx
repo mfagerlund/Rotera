@@ -23,6 +23,8 @@ interface OptimizationResultData {
   outliers: OutlierInfo[]
   medianReprojectionError?: number
   quality: SolveQuality
+  /** Nothing gives a length, so only shape and orientation are right */
+  scaleUnknown?: boolean
   elapsedMs?: number
   solver?: string
 }
@@ -193,6 +195,11 @@ export const OptimizationResults: React.FC<OptimizationResultsProps> = observer(
               </div>
             );
           })()}
+          {results.scaleUnknown && (
+            <div role="note" style={{ fontSize: '12px', color: '#f39c12', marginTop: '8px' }}>
+              Scale unknown: shape and orientation are solved, but nothing gives a length. Enter a marker size or a known distance.
+            </div>
+          )}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', fontSize: '12px', color: 'var(--text-muted)', marginTop: '8px' }}>
             <span>Iterations:{results.iterations}</span>
             {results.elapsedMs !== undefined && (

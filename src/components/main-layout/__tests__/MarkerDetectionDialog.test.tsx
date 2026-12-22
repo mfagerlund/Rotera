@@ -22,11 +22,16 @@ async function openDialog(worldUnit: WorldUnit, id: number) {
 }
 
 describe('MarkerDetectionDialog', () => {
-  it('suggests the printed size in the project unit and creates the marker with the measured one', async () => {
+  it('starts without a size, and fills in the one of the Rotera sheet on request', async () => {
     const { project, input, apply } = await openDialog('mm', 1)
-    expect(input.value).toBe('50')
+    expect(input.value).toBe('')
     expect(input.parentElement?.textContent).toContain('mm')
-    expect(screen.getByText(/measure the black square of your print/)).toBeTruthy()
+    expect(screen.getByText(/Leave empty if you can't measure it/)).toBeTruthy()
+    expect(screen.getByText(/Scale unknown/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rotera sheet printed at 100 %: 5 cm' }))
+    expect(input.value).toBe('50')
+    expect(screen.queryByText(/Scale unknown/)).toBeNull()
 
     fireEvent.change(input, { target: { value: '48.5' } })
     fireEvent.click(apply)
@@ -34,13 +39,14 @@ describe('MarkerDetectionDialog', () => {
     expect(project.imagePoints.size).toBe(4)
   })
 
-  it('requires a size for a print it does not know', async () => {
+  it('creates a marker of unknown size when the field is left empty', async () => {
     const { project, input, apply } = await openDialog('in', 77)
-    expect(input.value).toBe('')
+    expect(screen.queryByRole('button', { name: /Rotera sheet/ })).toBeNull()
+    fireEvent.change(input, { target: { value: '0' } })
     expect(apply.disabled).toBe(true)
-    fireEvent.change(input, { target: { value: '2.5' } })
+    fireEvent.change(input, { target: { value: '' } })
     expect(apply.disabled).toBe(false)
     fireEvent.click(apply)
-    expect(Array.from(project.arucoMarkers)).toMatchObject([{ markerId: 77, size: 2.5 }])
+    expect(Array.from(project.arucoMarkers)).toMatchObject([{ markerId: 77, size: null, isAnchored: true }])
   })
 })

@@ -6,6 +6,7 @@
  * Used by both OptimizationPanel and the main toolbar status display.
  */
 
+import { isScaleUnknown } from './marker-scale'
 import { Project } from '../entities/project'
 import { WorldPoint } from '../entities/world-point'
 import { Viewpoint } from '../entities/viewpoint'
@@ -52,11 +53,13 @@ export function checkOptimizationReadiness(project: Project): OptimizationReadin
   const viewpointArray = Array.from(project.viewpoints.values()).filter(vp => vp.enabledInSolve)
 
   const unlockedPoints = pointArray.filter(p => !p.isLocked())
-  // A marker that is not the world anchor moves as one rigid body: 6 degrees of freedom for its 4 corners
+  // A marker that is not the world anchor moves as one rigid body: 6 degrees of freedom for its 4 corners,
+  // and one more for its edge when that is not known
   const freeMarkers = Array.from(project.arucoMarkers).filter(marker => !marker.isAnchored)
   const freeMarkerCorners = new Set(freeMarkers.flatMap(marker => marker.corners))
   const freePoints = unlockedPoints.filter(p => !freeMarkerCorners.has(p))
-  const totalDOF = (freePoints.length * 3) + (freeMarkers.length * 6) + (viewpointArray.length * 6)
+  const totalDOF = (freePoints.length * 3) + (freeMarkers.length * 6)
+    + freeMarkers.filter(marker => marker.size === null).length + (viewpointArray.length * 6)
 
   // Count intrinsic line constraints (direction and length)
   let lineConstraintCount = 0
@@ -201,11 +204,19 @@ export function checkOptimizationReadiness(project: Project): OptimizationReadin
   // Use isFullyConstrained() to match what optimization actually uses
   const hasConstrainedPoint = pointArray.some(p => p.isFullyConstrained())
   const hasLengthConstraint = lineArray.some(l => l.hasFixedLength())
-  if (!hasConstrainedPoint && !hasLengthConstraint && project.arucoMarkers.size === 0 && viewpointArray.length > 0) {
+  const hasSizedMarker = Array.from(project.arucoMarkers).some(marker => marker.size !== null)
+  if (isScaleUnknown(project)) {
     issues.push({
       type: 'warning',
       code: 'NO_SCALE',
-      message: 'No fixed point, length constraint or ArUco marker. Solution scale will be arbitrary.',
+      message: 'The size of the anchor marker is not known, and nothing else gives a length. Shape and orientation will be right, but the scale is unknown.',
+      shortMessage: 'Scale unknown'
+    })
+  } else if (!hasConstrainedPoint && !hasLengthConstraint && !hasSizedMarker && viewpointArray.length > 0) {
+    issues.push({
+      type: 'warning',
+      code: 'NO_SCALE',
+      message: 'No fixed point, length constraint or ArUco marker of known size. Solution scale will be arbitrary.',
       shortMessage: 'No scale reference'
     })
   }

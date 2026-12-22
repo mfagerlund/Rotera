@@ -10,6 +10,7 @@ import { useConfirm } from './ConfirmDialog'
 import type { Project } from '../entities/project'
 import { isValidMarkerSize, type ArucoMarker } from '../entities/aruco-marker'
 import { redetectMarker } from '../calibration/redetect-marker'
+import { isScaleUnknown } from '../optimization/marker-scale'
 
 interface ArucoMarkersManagerProps {
   isOpen: boolean
@@ -21,13 +22,15 @@ interface ArucoMarkersManagerProps {
   onSelectMarker: (marker: ArucoMarker) => void
 }
 
-/** The measured edge length; takes effect on Enter or when the field is left, so that half-typed sizes are never used. */
+/** The measured edge length, empty when unknown; takes effect on Enter or when the field is left, so that half-typed sizes are never used. */
 const MarkerSizeInput: React.FC<{ marker: ArucoMarker; project: Project }> = observer(({ marker, project }) => {
   const [draft, setDraft] = useState<string | null>(null)
 
-  const commit = () => {
-    const size = Number(draft)
-    if (draft !== null && isValidMarkerSize(size) && size !== marker.size) {
+  const commit = (input: HTMLInputElement) => {
+    // A number field reports text that is no number as empty too
+    const size = input.value === '' ? null : Number(input.value)
+    const isValid = size === null ? !input.validity.badInput : isValidMarkerSize(size)
+    if (draft !== null && isValid && size !== marker.size) {
       marker.setSize(size)
       project.propagateInferences()
     }
@@ -42,12 +45,13 @@ const MarkerSizeInput: React.FC<{ marker: ArucoMarker; project: Project }> = obs
         min="0"
         step="any"
         aria-label={`Size of ${marker.label}`}
-        title="Edge of the black square, measured on the print. Optimize again after a change."
-        value={draft ?? marker.size}
+        title="The black square's edge, measured on the print. Leave empty if you can't measure it: the marker still fixes shape and orientation, but not scale. Optimize again after a change."
+        placeholder="unknown"
+        value={draft ?? marker.size ?? ''}
         onClick={(e) => e.stopPropagation()}
         onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => { if (e.key === 'Enter') commit() }}
+        onBlur={(e) => commit(e.currentTarget)}
+        onKeyDown={(e) => { if (e.key === 'Enter') commit(e.currentTarget) }}
       />
       {' '}{project.worldUnit}
     </>
@@ -115,7 +119,11 @@ export const ArucoMarkersManager: React.FC<ArucoMarkersManagerProps> = observer(
     { header: 'ArUco', render: (marker) => marker.markerId, className: 'dir-cell' },
     { header: 'Size', render: (marker) => <MarkerSizeInput marker={marker} project={project} />, className: 'length-cell' },
     { header: 'Images', render: (marker) => <Observer>{() => <>{marker.viewpoints.length}</>}</Observer>, className: 'dir-cell' },
-    { header: 'Position', render: (marker) => <Observer>{() => <>{marker.isAnchored ? 'Anchor' : 'Solved'}</>}</Observer> },
+    { header: 'Position', render: (marker) => (
+      <Observer>
+        {() => <>{!marker.isAnchored ? 'Solved' : marker.size === null && isScaleUnknown(project) ? 'Anchor, scale unknown' : 'Anchor'}</>}
+      </Observer>
+    ) },
     {
       header: '',
       render: (marker) => (

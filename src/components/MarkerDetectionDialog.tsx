@@ -7,7 +7,7 @@ import type { DetectedMarker } from '../calibration/detect-markers'
 import { detectMarkersInViewpoint } from '../calibration/detect-markers'
 import { createMarker, placeMarkerCorners, suggestMarkers, type PlacementMode } from '../calibration/apply-marker'
 import { isValidMarkerSize, type ArucoMarker } from '../entities/aruco-marker'
-import { getSuggestedMarkerSize } from '../calibration/marker-registry'
+import { getMarkerDefinition, getSuggestedMarkerSize } from '../calibration/marker-registry'
 import type { Project } from '../entities/project'
 
 interface MarkerDetectionDialogProps {
@@ -28,7 +28,7 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
   const [markers, setMarkers] = useState<DetectedMarker[]>([])
   /** The marker each detection shows; null is a new one */
   const [choices, setChoices] = useState<(ArucoMarker | null)[]>([])
-  /** The typed edge length of each detection, used when it becomes a new marker */
+  /** The typed edge length of each detection, empty when unknown, used when it becomes a new marker */
   const [sizes, setSizes] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
   const [placement, setPlacement] = useState<PlacementMode>('floor')
@@ -44,7 +44,7 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
     detectMarkersInViewpoint(viewpoint).then(detected => {
       setMarkers(detected)
       setChoices(suggestMarkers(project, viewpoint, detected))
-      setSizes(detected.map(({ id }) => String(getSuggestedMarkerSize(id, project.worldUnit) ?? '')))
+      setSizes(detected.map(() => ''))
       if (detected.length === 0) {
         setError('No calibration markers detected in this image.')
       }
@@ -62,11 +62,14 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
   const chosenTwice = new Set(chosenMarkers).size !== chosenMarkers.length
   const createsAnchor = existingMarkers.length === 0
   const createsMarker = choices.includes(null)
-  const sizeMissing = choices.some((choice, i) => choice === null && !isValidMarkerSize(Number(sizes[i])))
+  const sizeInvalid = choices.some((choice, i) => choice === null && sizes[i] !== '' && !isValidMarkerSize(Number(sizes[i])))
+  const scaleUnknown = createsAnchor && sizes.every(size => size === '')
+  const setSize = (index: number, size: string) => setSizes(sizes.map((old, j) => (j === index ? size : old)))
 
-  const handleApply = () => {
+  const handleApply = (event: React.FormEvent) => {
+    event.preventDefault()
     markers.forEach((detected, i) => {
-      const marker = choices[i] ?? createMarker(project, detected.id, Number(sizes[i]), placement)
+      const marker = choices[i] ?? createMarker(project, detected.id, sizes[i] === '' ? null : Number(sizes[i]), placement)
       placeMarkerCorners(project, viewpoint, marker, detected.corners)
     })
     project.propagateInferences()
@@ -110,7 +113,7 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
           )}
 
           {markers.length > 0 && !detecting && (
-            <>
+            <form onSubmit={handleApply}>
               <div style={{
                 padding: '10px 14px',
                 backgroundColor: 'rgba(39, 174, 96, 0.1)',
@@ -122,7 +125,7 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
                   Found {markers.length} marker{markers.length > 1 ? 's' : ''}
                 </div>
                 {markers.map((m, i) => (
-                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#ccc', marginTop: '6px' }}>
+                  <div key={i} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#ccc', marginTop: '6px' }}>
                     <span style={{ flex: 1 }}>
                       ArUco {m.id}
                     </span>
@@ -146,20 +149,36 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
                           type="number"
                           min="0"
                           step="any"
-                          required
                           aria-label={`Size of ArUco ${m.id}`}
                           value={sizes[i]}
-                          onChange={e => setSizes(sizes.map((size, j) => (j === i ? e.target.value : size)))}
+                          placeholder="unknown"
+                          onChange={e => setSize(i, e.target.value)}
                           style={{ width: '80px' }}
                         />
                         {' '}{project.worldUnit}
                       </span>
                     )}
+                    {choices[i] === null && getMarkerDefinition(m.id) && (
+                      <button
+                        type="button"
+                        className="btn-tool"
+                        style={{ marginLeft: 'auto', fontSize: '12px' }}
+                        onClick={() => setSize(i, String(getSuggestedMarkerSize(m.id, project.worldUnit)))}
+                      >
+                        Rotera sheet printed at 100 %: {getMarkerDefinition(m.id)?.label}
+                      </button>
+                    )}
                   </div>
                 ))}
                 {createsMarker && (
-                  <div style={{ fontSize: '12px', color: sizeMissing ? '#e74c3c' : '#888', marginTop: '6px' }}>
-                    Size: measure the black square of your print, edge to edge.
+                  <div style={{ fontSize: '12px', color: sizeInvalid ? '#e74c3c' : '#888', marginTop: '6px' }}>
+                    Size: the black square&apos;s edge, measured on your print. Leave empty if you can&apos;t measure it: the
+                    marker still fixes shape and orientation, but not scale.
+                  </div>
+                )}
+                {scaleUnknown && (
+                  <div style={{ fontSize: '12px', color: '#f39c12', marginTop: '6px' }}>
+                    Scale unknown: until something else gives a length, the first marker&apos;s edge counts as 1 {project.worldUnit}.
                   </div>
                 )}
                 {chosenTwice && (
@@ -179,6 +198,7 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
                 </label>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <button
+                    type="button"
                     className={`btn-tool ${placement === 'floor' ? 'active' : ''}`}
                     style={{
                       flex: 1,
@@ -195,6 +215,7 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
                     <div style={{ fontSize: '11px', opacity: 0.7 }}>Sheet on table/floor (Y=0)</div>
                   </button>
                   <button
+                    type="button"
                     className={`btn-tool ${placement === 'wall' ? 'active' : ''}`}
                     style={{
                       flex: 1,
@@ -216,8 +237,8 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
 
               {!applied ? (
                 <button
-                  onClick={handleApply}
-                  disabled={chosenTwice || sizeMissing}
+                  type="submit"
+                  disabled={chosenTwice || sizeInvalid}
                   style={{
                     width: '100%',
                     padding: '10px',
@@ -238,7 +259,7 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
                   Applied successfully
                 </div>
               )}
-            </>
+            </form>
           )}
         </div>
       </div>

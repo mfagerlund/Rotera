@@ -66,6 +66,15 @@ export function generateCalibrationSheet(markerId: number): string {
   svg += `    </g>\n`
   svg += `  </g>\n`
 
+  // Size and print instruction, outside the quiet zone: right of the marker, or below one that fills the width
+  const fitsBeside = markerSizeMm <= 100
+  const noteX = fitsBeside ? MARGIN_MM + markerSizeMm + quietZoneMm + 2 : MARGIN_MM
+  const noteY = fitsBeside ? MARGIN_MM + 4 : MARGIN_MM + markerSizeMm + quietZoneMm + 5
+  const note = [`Black square's edge: ${def.label}`, 'Print at 100 % (not fit to page);', 'measure the black square to check']
+  note.forEach((line, i) => {
+    svg += `  <text x="${noteX}" y="${noteY + i * 5}" font-size="3.5" font-family="sans-serif" fill="black">${line}</text>\n`
+  })
+
   if (xTicks > 0) {
     // X axis (rightward)
     svg += `  <line x1="${originX}" y1="${originY}" x2="${originX + xTicks * gridSpacingMm}" y2="${originY}" stroke="black" stroke-width="0.5"/>\n`
@@ -112,7 +121,7 @@ export function generateCalibrationSheet(markerId: number): string {
   svg += `  <line x1="${rulerX}" y1="${rulerY}" x2="${rulerX + verifyLengthMm}" y2="${rulerY}" stroke="black" stroke-width="0.5"/>\n`
   svg += `  <line x1="${rulerX}" y1="${rulerY - 2}" x2="${rulerX}" y2="${rulerY + 2}" stroke="black" stroke-width="0.5"/>\n`
   svg += `  <line x1="${rulerX + verifyLengthMm}" y1="${rulerY - 2}" x2="${rulerX + verifyLengthMm}" y2="${rulerY + 2}" stroke="black" stroke-width="0.5"/>\n`
-  svg += `  <text x="${rulerX + verifyLengthMm / 2}" y="${rulerY - 3}" font-size="3.5" font-family="sans-serif" text-anchor="middle" fill="black">Verify: ${def.label} (print at 100% scale)</text>\n`
+  svg += `  <text x="${rulerX + verifyLengthMm / 2}" y="${rulerY - 3}" font-size="3.5" font-family="sans-serif" text-anchor="middle" fill="black">Verify: ${def.label}</text>\n`
 
   // Footer text
   const footerY = A4_HEIGHT_MM - MARGIN_MM

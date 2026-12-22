@@ -2,7 +2,8 @@
  * Residuals on the corners of a solved marker, expressed on the marker's pose.
  *
  * Providers are written for points with three coordinates of their own. A marker corner is
- * `position + rotate(rotation / |rotation|, offset)`, so its gradient is carried over to the seven pose variables.
+ * `position + edge * rotate(rotation / |rotation|, offset)`, so its gradient is carried over to the pose variables
+ * and, for a marker of unknown size, to the edge.
  */
 
 import { marker_arm_dot_grad } from '../residuals/gradients/marker-arm-dot-gradient';
@@ -60,6 +61,8 @@ function expressOnPoses(
     sources,
     offset: pose.corners[corner].offset,
     getRotation: createQuaternionGetter(pose.rotationIndices, [1, 0, 0, 0]),
+    edge: pose.edge,
+    edgeSlot: pose.edge.index >= 0 ? slotOf(pose.edge.index) : null,
     positionSlots: pose.positionIndices.map(slotOf),
     rotationSlots: pose.rotationIndices.map(slotOf),
   }));
@@ -72,10 +75,12 @@ function expressOnPoses(
       const own = provider.computeGradient(variables);
       const gradient = new Float64Array(variableIndices.length);
       for (const [source, slot] of passedOn) gradient[slot] += own[source];
-      for (const { sources, offset, getRotation, positionSlots, rotationSlots } of chained) {
+      for (const { sources, offset, getRotation, edge, edgeSlot, positionSlots, rotationSlots } of chained) {
         const g = [0, 0, 0];
         for (const [source, axis] of sources) g[axis] += own[source];
-        const { dq } = marker_arm_dot_grad(offset, getRotation(variables), { x: g[0], y: g[1], z: g[2] });
+        const edgeLength = edgeSlot === null ? edge.initial : variables[edge.index];
+        const { dedge, dq } = marker_arm_dot_grad(offset, edgeLength, getRotation(variables), { x: g[0], y: g[1], z: g[2] });
+        if (edgeSlot !== null) gradient[edgeSlot] += dedge;
         for (let axis = 0; axis < 3; axis++) gradient[positionSlots[axis]] += g[axis];
         gradient[rotationSlots[0]] += dq.w;
         gradient[rotationSlots[1]] += dq.x;

@@ -11,7 +11,7 @@ import type { ValidationResult } from './initialization-types';
  * Validate that the project has the minimum requirements for optimization.
  *
  * TIER 1: At least one fully constrained point (locked or inferred).
- * TIER 2: Scale constraint (2+ locked points OR line with targetLength OR an ArUco marker, whose size is known).
+ * TIER 2: Scale constraint (2+ locked points OR line with targetLength OR an ArUco marker of known size).
  */
 export function validateProjectConstraints(project: Project): ValidationResult {
   const worldPointArray = Array.from(project.worldPoints) as WorldPoint[];
@@ -33,7 +33,8 @@ export function validateProjectConstraints(project: Project): ValidationResult {
   const hasLengthConstrainedLine = Array.from(project.lines).some(
     line => line.targetLength !== undefined && line.targetLength > 0
   );
-  const hasScaleConstraint = lockedPoints.length >= 2 || hasLengthConstrainedLine || project.arucoMarkers.size > 0;
+  const hasScaleConstraint = lockedPoints.length >= 2 || hasLengthConstrainedLine
+    || Array.from(project.arucoMarkers).some(marker => marker.size !== null);
 
   if (!hasScaleConstraint) {
     return {

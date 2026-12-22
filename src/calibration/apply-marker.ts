@@ -2,7 +2,7 @@ import type { Project } from '../entities/project'
 import { WorldPoint } from '../entities/world-point'
 import { ImagePoint } from '../entities/imagePoint'
 import type { Viewpoint } from '../entities/viewpoint'
-import { ArucoMarker, MARKER_CORNER_LABELS } from '../entities/aruco-marker'
+import { ArucoMarker, MARKER_CORNER_LABELS, PROVISIONAL_EDGE } from '../entities/aruco-marker'
 import type { DetectedMarker, MarkerCorners } from './detect-markers'
 import { getMarkerCornerPositions, getMarkerGap } from './marker-registry'
 import { round6 } from '../utils/round6'
@@ -46,13 +46,16 @@ function uniqueMarkerName(project: Project, markerId: number): string {
 
 /**
  * Adds a marker with four new corner points. `size` is the measured edge of the black square in the project's
- * world unit. The first marker of a project is the world anchor: its corners are locked at the places
- * `placement` gives them. Later markers are placed by the solver, and `placement` does not apply to them.
+ * world unit, or null when it is not known. The first marker of a project is the world anchor: its corners are locked at the places
+ * `placement` gives them. Without a size they get a provisional edge, with the reference corner at the origin,
+ * because the gap to the printed axes is not known either. Later markers are placed by the solver, and `placement` does not apply to them.
  */
-export function createMarker(project: Project, markerId: number, size: number, placement: PlacementMode): ArucoMarker {
+export function createMarker(project: Project, markerId: number, size: number | null, placement: PlacementMode): ArucoMarker {
   const isAnchor = project.arucoMarkers.size === 0
   const name = uniqueMarkerName(project, markerId)
-  const positions = getMarkerCornerPositions(size, getMarkerGap(markerId, project.worldUnit), placement)
+  const positions = size === null
+    ? getMarkerCornerPositions(PROVISIONAL_EDGE, 0, placement)
+    : getMarkerCornerPositions(size, getMarkerGap(markerId, project.worldUnit), placement)
 
   const [tl, tr, br, bl] = MARKER_CORNER_LABELS.map((label, i) => {
     const [x, y, z] = positions[i]
