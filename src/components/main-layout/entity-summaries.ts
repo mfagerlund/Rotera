@@ -3,6 +3,7 @@ import {
   faBullseye,
   faDrawPolygon,
   faLocationDot,
+  faQrcode,
   faRoad,
   faRuler,
   faSlash
@@ -24,7 +25,7 @@ export interface EntitySummary {
 
 /**
  * Counts per entity type, in display order. Shared by the toolbar menu and the bottom status bar.
- * A new entity type (ArUco markers) is one more row here plus its popup key in useMainLayoutState.
+ * A new entity type is one more row here plus its popup key in useMainLayoutState.
  */
 export function getEntitySummaries(project: Project): EntitySummary[] {
   const worldPoints = Array.from(project.worldPoints)
@@ -68,6 +69,14 @@ export function getEntitySummaries(project: Project): EntitySummary[] {
       detail: `X ${onAxis('x')}, Y ${onAxis('y')}, Z ${onAxis('z')}`,
       // The window shows the current image's vanishing points, so it needs an image
       disabled: viewpoints.length === 0
+    },
+    {
+      popup: 'showArucoMarkersPopup',
+      label: 'Markers',
+      statusBarLabel: 'Markers',
+      icon: faQrcode,
+      count: project.arucoMarkers.size,
+      detail: `${Array.from(project.arucoMarkers).filter(marker => marker.isAnchored).length} anchored`
     },
     {
       popup: 'showCoplanarConstraintsPopup',

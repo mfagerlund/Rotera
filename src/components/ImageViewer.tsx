@@ -6,6 +6,7 @@ import { useImageViewerRenderer } from './image-viewer/useImageViewerRenderer'
 import { WorldPoint } from '../entities/world-point'
 import { Line as LineEntity } from '../entities/line'
 import { VanishingLine } from '../entities/vanishing-line'
+import type { ArucoMarker } from '../entities/aruco-marker'
 import { DEFAULT_VISIBILITY, DEFAULT_LOCKING } from '../types/visibility'
 import { SELECT_TOOL_CONTEXT } from '../types/tool-context'
 import { ImageViewerPropsBase, ImageViewerRenderState } from './image-viewer/types'
@@ -41,6 +42,8 @@ interface ImageViewerProps extends ImageViewerPropsBase {
   onCreateVanishingLine?: (p1: { u: number; v: number }, p2: { u: number; v: number }) => void
   onVanishingLineClick?: (vanishingLine: VanishingLine, ctrlKey: boolean, shiftKey: boolean) => void
   selectedVanishingLines?: VanishingLine[]
+  markers: Set<ArucoMarker>
+  selectedMarkers: ArucoMarker[]
   onMousePositionChange?: (position: { u: number; v: number } | null) => void
   onEscapePressed?: () => void
 }
@@ -77,6 +80,8 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
   onCreateVanishingLine,
   onVanishingLineClick,
   selectedVanishingLines = [],
+  markers,
+  selectedMarkers,
   visibility = DEFAULT_VISIBILITY,
   locking = DEFAULT_LOCKING,
   toolContext = SELECT_TOOL_CONTEXT,
@@ -200,6 +205,8 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
     selectedPoints,
     selectedLines,
     selectedVanishingLines,
+    markers,
+    selectedMarkers,
     constraintHighlightedPoints,
     hoveredConstraintId,
     hoveredWorldPoint,
@@ -256,6 +263,8 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
     selectedLines,
     selectedPoints,
     selectedVanishingLines,
+    markers,
+    selectedMarkers,
     vanishingLineDragState.draggedVanishingLine,
     vanishingLineDragState.isDraggingVanishingLine,
     vanishingLineDragState.vanishingLineStart,

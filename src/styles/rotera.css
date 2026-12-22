@@ -1804,6 +1804,22 @@ body {
   z-index: 1000;
 }
 
+.marker-badge {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #00e5ff;
+  font-size: 11px;
+  line-height: 1;
+  z-index: 1000;
+}
+
 .selected-wp-count {
   line-height: 1;
 }
@@ -4316,6 +4332,21 @@ body {
 .entity-table .actions-cell {
   text-align: right;
   white-space: nowrap;
+}
+
+.entity-table .marker-name-input {
+  width: 100%;
+  padding: 1px 4px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.entity-table .marker-name-input:hover,
+.entity-table .marker-name-input:focus {
+  border-color: var(--border);
 }
 
 .entity-table .btn-icon {

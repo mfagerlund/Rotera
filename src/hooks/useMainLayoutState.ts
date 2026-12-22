@@ -65,6 +65,7 @@ const CLOSED_ENTITY_POPUPS = {
   showImagePointsPopup: false,
   showConstraintsPopup: false,
   showCoplanarConstraintsPopup: false,
+  showArucoMarkersPopup: false,
   showVPQualityWindow: false,
   showOptimizationPanel: false
 }

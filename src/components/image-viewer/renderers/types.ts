@@ -2,6 +2,7 @@ import { MutableRefObject, RefObject } from 'react'
 import { WorldPoint } from '../../../entities/world-point'
 import { Line } from '../../../entities/line'
 import { VanishingLine } from '../../../entities/vanishing-line'
+import type { ArucoMarker } from '../../../entities/aruco-marker'
 import { Viewpoint } from '../../../entities/viewpoint'
 import { CanvasToImage, ImageToCanvas, ConstructionPreview } from '../types'
 import { AXIS_COLORS } from '../../../constants/visualLanguage'
@@ -20,6 +21,8 @@ export interface RenderParams {
   selectedPoints: WorldPoint[]
   selectedLines: Line[]
   selectedVanishingLines: VanishingLine[]
+  markers: Set<ArucoMarker>
+  selectedMarkers: ArucoMarker[]
   constraintHighlightedPoints: WorldPoint[]
   hoveredWorldPoint: WorldPoint | null
   hoveredPoint: WorldPoint | null

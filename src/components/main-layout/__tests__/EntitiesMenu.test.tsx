@@ -58,6 +58,7 @@ describe('EntitiesMenu', () => {
       ['Image Points', 'in 2 images', '3'],
       ['Lines', '1 with direction, 1 with length', '2'],
       ['Vanishing Lines', 'X 1, Y 0, Z 1', '2'],
+      ['Markers', '0 anchored', '0'],
       ['Coplanar Constraints', '1'],
       ['Constraints', '1']
     ])
@@ -108,7 +109,7 @@ describe('EntityStatusBar', () => {
       />
     )
     expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
-      'WP4(2)', 'IP3', 'Lines2', 'Coplanar1', 'Constraints1'
+      'WP4(2)', 'IP3', 'Lines2', 'Markers0', 'Coplanar1', 'Constraints1'
     ])
   })
 })

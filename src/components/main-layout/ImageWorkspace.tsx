@@ -7,6 +7,7 @@ import { WorldPoint } from '../../entities/world-point'
 import { Line as LineEntity } from '../../entities/line'
 import type { ImageViewerPropsBase } from '../image-viewer/types'
 import { VanishingLine } from '../../entities/vanishing-line'
+import type { ArucoMarker } from '../../entities/aruco-marker'
 import { VisibilitySettings, LockSettings } from '../../types/visibility'
 import { ToolContext } from '../../types/tool-context'
 
@@ -41,6 +42,8 @@ interface ImageWorkspaceProps {
   onCreateVanishingLine?: (p1: { u: number; v: number }, p2: { u: number; v: number }) => void
   onVanishingLineClick?: (vanishingLine: VanishingLine, ctrlKey: boolean, shiftKey: boolean) => void
   selectedVanishingLines?: VanishingLine[]
+  markers: Set<ArucoMarker>
+  selectedMarkers: ArucoMarker[]
   visibility?: VisibilitySettings
   locking?: LockSettings
   toolContext?: ToolContext
@@ -79,6 +82,8 @@ const ImageWorkspace: React.FC<ImageWorkspaceProps> = ({
   onCreateVanishingLine,
   onVanishingLineClick,
   selectedVanishingLines,
+  markers,
+  selectedMarkers,
   visibility,
   locking,
   toolContext,
@@ -148,6 +153,8 @@ const ImageWorkspace: React.FC<ImageWorkspaceProps> = ({
           onCreateVanishingLine={onCreateVanishingLine}
           onVanishingLineClick={onVanishingLineClick}
           selectedVanishingLines={selectedVanishingLines}
+          markers={markers}
+          selectedMarkers={selectedMarkers}
           visibility={visibility}
           locking={locking}
           toolContext={toolContext}
