@@ -6,9 +6,9 @@
  */
 import { useSyncExternalStore } from 'react'
 import { DocstoreClient } from '../../docstore/core/client.ts'
+import type { SignOutResult } from '../../docstore/browser/sync.ts'
 import { DocstoreWorkspace } from '../../docstore/browser/workspace.ts'
 import type { ReadableStore } from '../../docstore/browser/store.ts'
-import type { SignOutResult } from '../../docstore/browser/sync.ts'
 import { dirOf } from '../../docstore/core/paths.ts'
 import { localStorageTokens } from '../../docstore/index.ts'
 import { DOCSTORE_APP, DOCSTORE_URL, PROJECT_KIND } from './config'
