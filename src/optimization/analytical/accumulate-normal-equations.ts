@@ -26,6 +26,9 @@ export interface NormalEquations {
 
   /** Individual residual values (for debugging/validation) */
   residuals: Float64Array;
+
+  /** Gradient of each residual, in the order of its provider's variableIndices */
+  gradients: Float64Array[];
 }
 
 /**
@@ -51,6 +54,7 @@ export function accumulateNormalEquations(
   const JtJ = new Float64Array(numVariables * numVariables);
   const negJtr = new Float64Array(numVariables);
   const residuals = new Float64Array(m);
+  const gradients: Float64Array[] = [];
   let cost = 0;
 
   for (let p = 0; p < m; p++) {
@@ -60,6 +64,7 @@ export function accumulateNormalEquations(
     const idx = provider.variableIndices;
 
     residuals[p] = r;
+    gradients.push(grad);
     cost += r * r;
 
     for (let i = 0; i < idx.length; i++) {
@@ -79,5 +84,5 @@ export function accumulateNormalEquations(
     }
   }
 
-  return { JtJ, negJtr, cost, residuals };
+  return { JtJ, negJtr, cost, residuals, gradients };
 }

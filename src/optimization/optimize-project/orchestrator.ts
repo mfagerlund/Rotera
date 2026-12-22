@@ -283,8 +283,10 @@ export async function optimizeProject(
 
       // Align scene to line directions
       let alignmentResult: AlignmentResult;
-      if (vpEmHybridApplied) {
-        log(`[Align] Skipping - VP+EM hybrid already aligned world frame`);
+      if (vpEmHybridApplied || !usedEssentialMatrix) {
+        // Vanishing points and locked points already place cameras in the world frame. Turning the scene
+        // to fit a line whose points are only guesses so far would take it away from the locked points.
+        log(`[Align] Skipping - the cameras are already in the world frame`);
         alignmentResult = { success: true, ambiguous: false };
       } else {
         // Use forced alignment sign if provided (from candidate testing)
@@ -339,14 +341,10 @@ export async function optimizeProject(
   // PHASE 3: Late PnP Initialization
   await startPhase('Phase 3: Late PnP Initialization');
   if (autoInitializeCameras) {
-    runLatePnPInitialization(
-      project,
-      camerasInitialized,
-      camerasInitializedViaLatePnP,
-      camerasInitializedViaVP,
-      tolerance,
-      damping
-    );
+    for (const vp of runLatePnPInitialization(project, buildInitializedViewpointSet())) {
+      camerasInitialized.push(vp.name);
+      camerasInitializedViaLatePnP.add(vp);
+    }
   }
 
   // Build intrinsics optimization function
@@ -509,7 +507,8 @@ export async function optimizeProject(
 
   // If full solve diverged compared to Stage1, restore Stage1 state
   // This happens when single-camera points or full constraints destabilize the solve
-  if (stage1Snapshot && result.residual > stage1Snapshot.residual * 10) {
+  // A residual this small is a solution, however much smaller the one of Stage1 was
+  if (stage1Snapshot && result.residual > Math.max(stage1Snapshot.residual * 10, QUALITY_THRESHOLDS.EXCELLENT)) {
     log(`[Restore] Full solve diverged (${result.residual.toFixed(1)} vs Stage1: ${stage1Snapshot.residual.toFixed(1)}) - restoring Stage1 state`);
     restoreSolverState(stage1Snapshot);
     result = {

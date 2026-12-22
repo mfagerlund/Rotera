@@ -81,6 +81,7 @@ export class ConstraintSystem {
   private circles: Set<Circle> = new Set();
   private lines: Set<Line> = new Set();
   private cameras: Set<IOptimizableCamera> = new Set();
+  private heldCameras: Set<IOptimizableCamera> = new Set();
   private imagePoints: Set<ImagePoint> = new Set();
   private constraints: Set<Constraint> = new Set();
 
@@ -129,9 +130,15 @@ export class ConstraintSystem {
   /**
    * Add a viewpoint (camera) to the constraint system.
    * Viewpoints add their pose (and optionally intrinsics) as optimizable parameters.
+   * A held camera keeps its pose in this solve, as one with a locked pose does in every solve.
    */
-  addCamera(viewpoint: IOptimizableCamera): void {
+  addCamera(viewpoint: IOptimizableCamera, { held = false }: { held?: boolean } = {}): void {
     this.cameras.add(viewpoint);
+    if (held) this.heldCameras.add(viewpoint);
+  }
+
+  private isHeld(camera: IOptimizableCamera): boolean {
+    return camera.isPoseLocked || this.heldCameras.has(camera);
   }
 
   /**
@@ -277,7 +284,7 @@ export class ConstraintSystem {
       // Collect quaternion indices from all cameras and markers for renormalization
       const quaternionIndices: Array<readonly [number, number, number, number]> = [];
       for (const camera of this.cameras) {
-        if (!camera.isPoseLocked) {
+        if (!this.isHeld(camera)) {
           const quatIndices = layout.getCameraQuatIndices(camera.name);
           quaternionIndices.push(quatIndices);
         }
@@ -405,7 +412,7 @@ export class ConstraintSystem {
           ? this.optimizeCameraIntrinsics(camera)
           : this.optimizeCameraIntrinsics;
       builder.addCamera(camera, {
-        optimizePose: !camera.isPoseLocked,
+        optimizePose: !this.isHeld(camera),
         optimizeIntrinsics,
         optimizeDistortion: false,
         centerPrincipalPoint: options.centerPrincipalPoint,
@@ -506,7 +513,7 @@ export class ConstraintSystem {
 
     // 4. Add camera quaternion normalization and focal length regularization providers
     for (const camera of this.cameras) {
-      if (!camera.isPoseLocked) {
+      if (!this.isHeld(camera)) {
         const quatIndices = layout.getCameraQuatIndices(camera.name);
         // Only add if camera is being optimized
         if (quatIndices[0] >= 0) {

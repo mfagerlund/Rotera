@@ -45,9 +45,26 @@ export interface ProbeResult {
   isBehindCamera: boolean;
 }
 
-/** Possible solutions first, then by residual. */
-function byPossibleThenResidual(a: ProbeResult, b: ProbeResult): number {
-  return Number(a.isBehindCamera) - Number(b.isBehindCamera) || a.residual - b.residual;
+/** Residuals this close are the same solution or its mirror image: only rounding tells them apart. */
+const SAME_RESIDUAL_RATIO = 1.01;
+
+/**
+ * Possible solutions first, then by residual. Probes that reach the same residual keep the order
+ * they were tried in, so that rounding never decides which of two mirror images wins.
+ */
+export function rankProbes(probes: ProbeResult[]): ProbeResult[] {
+  const remaining = [...probes].sort((a, b) =>
+    Number(a.isBehindCamera) - Number(b.isBehindCamera) || a.residual - b.residual);
+  const ranked: ProbeResult[] = [];
+  while (remaining.length > 0) {
+    const [best] = remaining;
+    const isTied = (p: ProbeResult): boolean =>
+      p === best || (p.isBehindCamera === best.isBehindCamera && p.residual <= best.residual * SAME_RESIDUAL_RATIO);
+    const end = remaining.findIndex(p => !isTied(p));
+    const tied = remaining.splice(0, end < 0 ? remaining.length : end);
+    ranked.push(...tied.sort((a, b) => probes.indexOf(a) - probes.indexOf(b)));
+  }
+  return ranked;
 }
 
 /**
@@ -407,7 +424,6 @@ export async function testAllCandidates(
   // search goes on until two start groups (strategy + seed) reach the same best residual: from
   // then on only strategies not tried yet are probed, not further seeds of those already tried.
   const GOOD_ENOUGH_RESIDUAL = 10.0;
-  const SAME_RESIDUAL_RATIO = 1.01;
   const isGoodEnough = (residual: number, rms: number): boolean =>
     residual < GOOD_ENOUGH_RESIDUAL && rms < QUALITY_THRESHOLDS.EXCELLENT;
 
@@ -451,10 +467,9 @@ export async function testAllCandidates(
       }
     }
 
-    // Keep the best 8
-    tier1Results.sort(byPossibleThenResidual);
-    const top = tier1Results.slice(0, 8);
-    candidatesToTest = top.map(t => t.candidate);
+    // Keep the best 8, in the order they were generated so that start groups stay together
+    const top = rankProbes(tier1Results).slice(0, 8);
+    candidatesToTest = top.map(t => t.candidate).sort((a, b) => candidates.indexOf(a) - candidates.indexOf(b));
     log(`[Candidates] Tier 1 done. Top 8 residuals: [${top.map(t => t.residual.toFixed(1)).join(', ')}]`);
   }
 
@@ -513,9 +528,8 @@ export async function testAllCandidates(
   setCandidateProgress(0, 0);
 
   // Full optimization of the best candidate, or of the next best while a point ends up behind a camera
-  probes.sort(byPossibleThenResidual);
   let fullResult: OptimizeProjectResult | null = null;
-  for (const { candidate, residual } of probes) {
+  for (const { candidate, residual } of rankProbes(probes)) {
     log(`[Candidate] Winner: ${candidate.description} (probe residual=${residual.toFixed(1)})`);
     log(`[Candidate] Running full optimization with user's maxIterations...`);
 

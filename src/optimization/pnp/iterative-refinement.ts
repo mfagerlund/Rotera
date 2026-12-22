@@ -8,13 +8,14 @@
 import type { IViewpoint, IWorldPoint } from '../../entities/interfaces';
 import type { Viewpoint } from '../../entities/viewpoint';
 import type { WorldPoint } from '../../entities/world-point';
+import type { Project } from '../../entities/project';
 import { ConstraintSystem } from '../constraint-system';
+import { addPointsAndCameras } from '../known-geometry';
 import { projectPointToPixel } from '../analytical/project-point-plain';
 import { viewpointIntrinsics } from '../../utils/projection';
 import { log, logOnce } from '../optimization-logger';
-import { cross, dot, magnitude, normalize, subtract } from '../../utils/vec3';
+import { add, cross, dot, magnitude, normalize, subtract } from '../../utils/vec3';
 import { quaternionInverse, quaternionMultiply, quaternionRotateVector } from '../../utils/quaternion';
-import { quaternionToMatrix } from './math-utils';
 
 export interface PnPInitializationResult {
   success: boolean;
@@ -23,29 +24,22 @@ export interface PnPInitializationResult {
   reason?: string;
 }
 
-export interface PnPOptions {
-  /**
-   * If true, use any point with optimizedXyz for PnP, not just fully constrained ones.
-   * Use this for "late PnP" cases where points have been triangulated from other cameras.
-   * Default: false (only use fully constrained points)
-   */
-  useTriangulatedPoints?: boolean;
-
-  /**
-   * Set of initialized camera names. When provided along with useTriangulatedPoints,
-   * only use points visible in 2+ of these cameras (truly triangulated) rather than
-   * any point with optimizedXyz (which may include single-camera positions).
-   */
-  initializedCameraNames?: Set<string>;
+/** What is known already when a camera is placed after others. */
+export interface KnownScene {
+  project: Project;
+  /** The cameras that have a place. They keep it. */
+  cameras: ReadonlySet<Viewpoint>;
 }
 
 /**
  * Initialize an additional camera using iterative PnP optimization.
  *
  * Algorithm:
- * 1. Use geometric heuristic for initial guess
- * 2. Refine camera pose using bundle adjustment (world points fixed)
- * 3. Return reprojection error for diagnostics
+ * 1. Start on each of six sides of the points
+ * 2. Refine the camera pose from there. Without a known scene that uses fully constrained points only.
+ *    With one it also uses the points other cameras see, which move along so that they keep fitting
+ *    those cameras' clicks and the project's lines, markers and constraints.
+ * 3. Keep the pose that has the most points in front and then fits best
  *
  * This approach is robust and leverages our existing optimization infrastructure.
  *
@@ -57,87 +51,37 @@ export interface PnPOptions {
 export function initializeCameraWithPnP(
   viewpoint: IViewpoint,
   allWorldPoints: Set<IWorldPoint>,
-  options: PnPOptions = {}
+  known?: KnownScene
 ): PnPInitializationResult {
-  const { useTriangulatedPoints = false, initializedCameraNames } = options;
   const vpConcrete = viewpoint as Viewpoint;
 
-  // Helper to check if point is visible in 2+ initialized cameras (truly triangulated)
-  // - size===0: No cameras initialized yet (e.g. single-camera late PnP). All points come
-  //   from unified initialization (locked/inferred), so allow all.
-  // - size===1: Only 1 camera VP-initialized. Phase 6 may have placed remaining points
-  //   randomly. Only use fully constrained points to avoid garbage centroids.
-  // - size>=2: Check if visible in 2+ initialized cameras (truly triangulated).
-  const isTrulyTriangulated = (wp: WorldPoint): boolean => {
-    if (!initializedCameraNames || initializedCameraNames.size === 0) {
-      return true;
-    }
-    if (initializedCameraNames.size === 1) {
-      return wp.isFullyConstrained();
-    }
-    let visibleCount = 0;
-    for (const ip of wp.imagePoints) {
-      if (initializedCameraNames.has(ip.viewpoint.name)) {
-        visibleCount++;
-        if (visibleCount >= 2) return true;
-      }
-    }
-    return false;
-  };
+  const isKnown = (wp: WorldPoint): boolean => wp.isFullyConstrained() ||
+    (known !== undefined && (known.cameras.size === 0 || Array.from(wp.imagePoints).some(ip => known.cameras.has(ip.viewpoint as Viewpoint))));
 
-  // Relaxed filter: visible in at least one initialized camera
-  const isVisibleInInitializedCamera = (wp: WorldPoint): boolean => {
-    if (!initializedCameraNames || initializedCameraNames.size === 0) return true;
-    for (const ip of wp.imagePoints) {
-      if (initializedCameraNames.has(ip.viewpoint.name)) return true;
-    }
-    return false;
-  };
-
-  // Filter to only use reliably-known world points for PnP.
-  // CRITICAL: The solver must ONLY use these points, not all points with optimizedXyz.
-  // Points from single-camera initialization have unreliable depth and will poison PnP.
   const constrainedPoints: [number, number, number][] = [];
   const reliableWorldPoints = new Set<WorldPoint>();
-
   for (const ip of vpConcrete.imagePoints) {
     const wp = ip.worldPoint as WorldPoint;
-
-    let canUsePoint: boolean;
-    if (useTriangulatedPoints) {
-      canUsePoint = wp.optimizedXyz !== undefined && wp.optimizedXyz !== null;
-      // If we have initialized camera info, only use truly triangulated points
-      if (canUsePoint && initializedCameraNames) {
-        canUsePoint = isTrulyTriangulated(wp);
-      }
-    } else {
-      canUsePoint = wp.optimizedXyz !== undefined && wp.isFullyConstrained();
-    }
-
-    if (canUsePoint && wp.optimizedXyz) {
+    if (wp.optimizedXyz && isKnown(wp)) {
       constrainedPoints.push(wp.optimizedXyz);
       reliableWorldPoints.add(wp);
     }
   }
 
-  // Fallback: if strict filter gives < 3 points, try relaxed filter
-  // This handles cases like Crossing where only 1 point is fully constrained
-  // but other points are visible in the initialized camera and have optimizedXyz.
-  if (constrainedPoints.length < 3 && useTriangulatedPoints && initializedCameraNames) {
-    constrainedPoints.length = 0;
-    reliableWorldPoints.clear();
-    for (const ip of vpConcrete.imagePoints) {
-      const wp = ip.worldPoint as WorldPoint;
-      if (wp.optimizedXyz && isVisibleInInitializedCamera(wp)) {
-        constrainedPoints.push(wp.optimizedXyz);
-        reliableWorldPoints.add(wp);
-      }
+  // The points that take part in the search, and where each attempt starts them
+  const solvedPoints = new Set(reliableWorldPoints);
+  if (known) {
+    for (const wp of known.project.worldPoints) {
+      if (wp.optimizedXyz && isKnown(wp)) solvedPoints.add(wp);
     }
   }
+  const startPositions = new Map(Array.from(solvedPoints, wp => [wp, wp.optimizedXyz!] as const));
+  const putPoints = (positions: ReadonlyMap<WorldPoint, [number, number, number]>): void =>
+    positions.forEach((xyz, wp) => { wp.optimizedXyz = [...xyz]; });
 
   // Need at least 3 points for reliable centroid
   if (constrainedPoints.length < 3) {
-    const pointType = useTriangulatedPoints ? 'triangulated' : 'constrained';
+    const pointType = known ? 'triangulated' : 'constrained';
     logOnce(`PnP: Camera ${vpConcrete.name} has only ${constrainedPoints.length} ${pointType} points (need 3)`);
     return { success: false, reliable: false, reason: `Not enough ${pointType} points (have ${constrainedPoints.length}, need 3)` };
   }
@@ -166,15 +110,22 @@ export function initializeCameraWithPnP(
   // Compact: centroid, maxDist, camDist on one line
   log(`  ${constrainedPoints.length} pts, centroid=[${centroid.map(x => x.toFixed(2)).join(',')}], maxD=${maxDist.toFixed(2)}, camD=${cameraDistance.toFixed(2)}`);
 
-  // Helper to run PnP optimization with given initial position/rotation.
-  // ONLY uses reliableWorldPoints to prevent unreliable single-camera positions from
-  // corrupting the pose estimation.
-  function runPnPFromDirection(
-    position: [number, number, number],
-    rotation: [number, number, number, number]
-  ): { error: number; position: [number, number, number]; rotation: [number, number, number, number]; iterations: number } {
+  interface Attempt {
+    /** How badly everything in the search fits, for ranking the attempts. */
+    residual: number;
+    /** Mean distance between this camera's clicks and its points, in pixels. */
+    error: number;
+    pointsInFront: number;
+    position: [number, number, number];
+    rotation: [number, number, number, number];
+    points: Map<WorldPoint, [number, number, number]>;
+    iterations: number;
+  }
+
+  function runPnPFromDirection(position: [number, number, number], rotation: [number, number, number, number]): Attempt {
     vpConcrete.position = position;
     vpConcrete.rotation = rotation;
+    putPoints(startPositions);
 
     const system = new ConstraintSystem({
       maxIterations: 100,
@@ -183,15 +134,13 @@ export function initializeCameraWithPnP(
       verbose: false,
     });
 
-    for (const wp of reliableWorldPoints) {
-      system.addPoint(wp);
-    }
-    system.addCamera(vpConcrete);
-
-    for (const ip of vpConcrete.imagePoints) {
-      const wp = ip.worldPoint as WorldPoint;
-      if (reliableWorldPoints.has(wp)) {
-        system.addImagePoint(ip);
+    if (known) {
+      addPointsAndCameras(system, known.project, solvedPoints, new Set([...known.cameras, vpConcrete]), known.cameras);
+    } else {
+      solvedPoints.forEach(wp => system.addPoint(wp));
+      system.addCamera(vpConcrete);
+      for (const ip of vpConcrete.imagePoints) {
+        if (solvedPoints.has(ip.worldPoint as WorldPoint)) system.addImagePoint(ip);
       }
     }
 
@@ -205,95 +154,50 @@ export function initializeCameraWithPnP(
       vpConcrete.rotation = [w * invMag, x * invMag, y * invMag, z * invMag];
     }
 
-    const error = computeReprojectionError(vpConcrete, reliableWorldPoints);
-
     return {
-      error,
+      residual: result.residual,
+      error: computeReprojectionError(vpConcrete, reliableWorldPoints),
+      pointsInFront: countPointsInFront(),
       position: [...vpConcrete.position] as [number, number, number],
       rotation: [...vpConcrete.rotation] as [number, number, number, number],
+      points: new Map(Array.from(solvedPoints, wp => [wp, [...wp.optimizedXyz!]])),
       iterations: result.iterations
     };
   }
 
-  // First try the standard direction: negative Z from centroid, looking along +Z, world +Y up
-  const initialPosition: [number, number, number] = [centroid[0], centroid[1], centroid[2] - cameraDistance];
+  // Points the camera can see from here, where the attempt left them
+  function countPointsInFront(): number {
+    const intrinsics = viewpointIntrinsics(vpConcrete);
+    return Array.from(reliableWorldPoints)
+      .filter(wp => projectPointToPixel(wp.optimizedXyz!, vpConcrete.position, vpConcrete.rotation, intrinsics))
+      .length;
+  }
 
   const initialError = computeReprojectionError(vpConcrete);
-  let result = runPnPFromDirection(initialPosition, LOOK_ALONG_PLUS_Z);
-  let finalError = result.error;
-  let bestIterations = result.iterations;
-
-  // Helper to count points in front of camera
-  function countPointsInFrontForPose(position: [number, number, number], rotation: [number, number, number, number]): number {
-    const R = quaternionToMatrix(rotation);
-    let count = 0;
-    for (const pt of constrainedPoints) {
-      const rel = [pt[0] - position[0], pt[1] - position[1], pt[2] - position[2]];
-      const camZ = R[2][0] * rel[0] + R[2][1] * rel[1] + R[2][2] * rel[2];
-      if (camZ > 0) count++;
-    }
-    return count;
-  }
-
-  // Check if first direction has valid solution (low error AND points in front)
-  let pointsInFrontForBest = countPointsInFrontForPose(result.position, result.rotation);
-  const isFirstDirectionValid = finalError < 50 && pointsInFrontForBest >= constrainedPoints.length * 0.5;
-
-  // If first direction gave poor results (high error OR points behind), try other directions
-  if (!isFirstDirectionValid) {
-
-    const otherDirections: { name: string; offset: [number, number, number]; rotation: [number, number, number, number] }[] = [
-      { name: '+Z', offset: [0, 0, cameraDistance], rotation: rollHalfTurn([0, 0, 1, 0]) },
-      { name: '-X', offset: [-cameraDistance, 0, 0], rotation: rollHalfTurn([0.707, 0, 0.707, 0]) },
-      { name: '+X', offset: [cameraDistance, 0, 0], rotation: rollHalfTurn([0.707, 0, -0.707, 0]) },
-      { name: '-Y', offset: [0, -cameraDistance, 0], rotation: rollHalfTurn([0.707, -0.707, 0, 0]) },
-      { name: '+Y', offset: [0, cameraDistance, 0], rotation: rollHalfTurn([0.707, 0.707, 0, 0]) },
-    ];
-
-    for (const dir of otherDirections) {
-      const pos: [number, number, number] = [
-        centroid[0] + dir.offset[0],
-        centroid[1] + dir.offset[1],
-        centroid[2] + dir.offset[2]
-      ];
-
-      const dirResult = runPnPFromDirection(pos, dir.rotation);
-      const dirPointsInFront = countPointsInFrontForPose(dirResult.position, dirResult.rotation);
-
-      // A solution is better if: (1) more points in front, or (2) same points in front but lower error
-      const isBetter = dirPointsInFront > pointsInFrontForBest ||
-        (dirPointsInFront === pointsInFrontForBest && dirResult.error < finalError);
-
-      if (isBetter) {
-        finalError = dirResult.error;
-        result = dirResult;
-        bestIterations = dirResult.iterations;
-        pointsInFrontForBest = dirPointsInFront;
-      }
-
-      // Early exit if we found a good solution (low error AND points in front)
-      if (finalError < 10 && pointsInFrontForBest >= constrainedPoints.length * 0.5) break;
-    }
-  }
+  const sides: Array<{ offset: [number, number, number]; rotation: [number, number, number, number] }> = [
+    { offset: [0, 0, -cameraDistance], rotation: LOOK_ALONG_PLUS_Z },
+    { offset: [0, 0, cameraDistance], rotation: rollHalfTurn([0, 0, 1, 0]) },
+    { offset: [-cameraDistance, 0, 0], rotation: rollHalfTurn([0.707, 0, -0.707, 0]) },
+    { offset: [cameraDistance, 0, 0], rotation: rollHalfTurn([0.707, 0, 0.707, 0]) },
+    { offset: [0, -cameraDistance, 0], rotation: rollHalfTurn([0.707, 0.707, 0, 0]) },
+    { offset: [0, cameraDistance, 0], rotation: rollHalfTurn([0.707, -0.707, 0, 0]) },
+  ];
+  const better = (a: Attempt, b: Attempt): Attempt =>
+    b.pointsInFront > a.pointsInFront || (b.pointsInFront === a.pointsInFront && b.residual < a.residual) ? b : a;
+  let result = sides
+    .map(({ offset, rotation }) => runPnPFromDirection(add(centroid, offset), rotation))
+    .reduce(better);
 
   // Points in one plane, or near it, look much the same when the plane tilts the other way, and the search may have ended there
-  const twin = tiltedTheOtherWay(constrainedPoints, centroid, result.position, result.rotation);
-  if (twin) {
-    const twinResult = runPnPFromDirection(twin.position, twin.rotation);
-    const twinPointsInFront = countPointsInFrontForPose(twinResult.position, twinResult.rotation);
-    if (twinPointsInFront >= pointsInFrontForBest && twinResult.error < finalError) {
-      finalError = twinResult.error;
-      result = twinResult;
-      bestIterations = twinResult.iterations;
-      pointsInFrontForBest = twinPointsInFront;
-    }
-  }
+  const twin = tiltedTheOtherWay(Array.from(reliableWorldPoints, wp => result.points.get(wp)!), centroid, result.position, result.rotation);
+  if (twin) result = better(result, runPnPFromDirection(twin.position, twin.rotation));
 
-  // Use the best result
+  const finalError = result.error;
   vpConcrete.position = result.position;
   vpConcrete.rotation = result.rotation;
+  putPoints(result.points);
 
-  log(`PnP: ${vpConcrete.name} (${constrainedPoints.length} pts): err ${initialError.toFixed(0)}→${finalError.toFixed(1)}px, ${bestIterations} iters, pos=[${vpConcrete.position.map(x => x.toFixed(1)).join(',')}]`);
+  log(`PnP: ${vpConcrete.name} (${constrainedPoints.length} pts): err ${initialError.toFixed(0)}→${finalError.toFixed(1)}px, ${result.iterations} iters, pos=[${vpConcrete.position.map(x => x.toFixed(1)).join(',')}]`);
 
   // Validate the result to detect degenerate solutions
   // A degenerate solution typically has:
@@ -357,67 +261,13 @@ export function initializeCameraWithPnP(
   }
 
   // Check 3: Verify that most constrained points are in front of the camera
-  function countPointsInFront(rotation: [number, number, number, number]): number {
-    const R = quaternionToMatrix(rotation);
-    let count = 0;
-    for (const pt of constrainedPoints) {
-      const rel = [
-        pt[0] - vpConcrete.position[0],
-        pt[1] - vpConcrete.position[1],
-        pt[2] - vpConcrete.position[2]
-      ];
-      const camZ = R[2][0] * rel[0] + R[2][1] * rel[1] + R[2][2] * rel[2];
-      if (camZ > 0) count++;
-    }
-    return count;
-  }
-
-  let pointsInFront = countPointsInFront(vpConcrete.rotation);
-
-  // If most/all points are behind the camera, PnP found the "flipped" solution
-  // Try rotating 180° around X axis to flip the view direction
-  if (pointsInFront < constrainedPoints.length * 0.5) {
-
-    // 180° rotation around X axis: quaternion [0, 1, 0, 0]
-    // q_new = q_old * q_flip (right multiply for local rotation)
-    const [w, x, y, z] = vpConcrete.rotation;
-    const flippedRotation: [number, number, number, number] = [
-      -x,  // w' = w*0 - x*1 - y*0 - z*0 = -x
-      w,   // x' = w*1 + x*0 + y*0 - z*0 = w
-      z,   // y' = w*0 - x*0 + y*0 + z*1 = z
-      -y   // z' = w*0 + x*0 - y*1 + z*0 = -y
-    ];
-
-    const flippedPointsInFront = countPointsInFront(flippedRotation);
-    log(`  After flip: ${flippedPointsInFront}/${constrainedPoints.length} points in front`);
-
-    if (flippedPointsInFront > pointsInFront) {
-      // Mirror the position through the centroid
-      // If camera was at P and centroid at C, new position is 2C - P
-      const mirroredPosition: [number, number, number] = [
-        2 * centroid[0] - vpConcrete.position[0],
-        2 * centroid[1] - vpConcrete.position[1],
-        2 * centroid[2] - vpConcrete.position[2]
-      ];
-      log(`  Mirrored position through centroid: [${mirroredPosition.map(x => x.toFixed(3)).join(', ')}]`);
-
-      // Apply flip and mirror WITHOUT re-optimization
-      // Bundle adjustment will refine the pose later
-      vpConcrete.position = mirroredPosition;
-      vpConcrete.rotation = flippedRotation;
-      pointsInFront = flippedPointsInFront;
-
-      // Recompute error with flipped orientation (only using reliable points)
-      finalError = computeReprojectionError(vpConcrete, reliableWorldPoints);
-      log(`  Applied flip - now ${pointsInFront}/${constrainedPoints.length} points in front, error=${finalError.toFixed(2)} px`);
-    }
-  }
-
-  if (pointsInFront < constrainedPoints.length * 0.5 && reliable) {
+  if (result.pointsInFront < constrainedPoints.length * 0.5 && reliable) {
     reliable = false;
-    reason = `Only ${pointsInFront}/${constrainedPoints.length} points in front of camera`;
+    reason = `Only ${result.pointsInFront}/${constrainedPoints.length} points in front of camera`;
     log(`  WARNING: ${reason}`);
   }
+
+  if (!reliable) putPoints(startPositions);
 
   return {
     success: true,

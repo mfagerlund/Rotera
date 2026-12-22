@@ -13,15 +13,6 @@ import type { VanishingLineDto } from './vanishing-line/VanishingLineDto'
 import { VanishingLine } from './vanishing-line/VanishingLine'
 import { DEFAULT_VIEW_SETTINGS } from '../types/visibility'
 
-const MAX_SIGNIFICANT_DIGITS = 8
-
-function roundingReplacer(_key: string, value: unknown): unknown {
-  if (typeof value === 'number' && !Number.isInteger(value) && Number.isFinite(value)) {
-    return parseFloat(value.toPrecision(MAX_SIGNIFICANT_DIGITS))
-  }
-  return value
-}
-
 /** Throws, with what to do about it, when a project is not in the format this version of the app reads. */
 export function requireCurrentFormat({ formatVersion = 0 }: { formatVersion?: number }): void {
   if (formatVersion === CURRENT_FORMAT_VERSION) return
@@ -77,7 +68,7 @@ export class Serialization {
       lastRmsReprojectionError: project.lastRmsReprojectionError
     }
 
-    return JSON.stringify(dto, roundingReplacer, 2)
+    return JSON.stringify(dto, null, 2)
   }
 
   static deserialize(json: string): Project {

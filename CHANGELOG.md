@@ -7,6 +7,14 @@
   but solved at depth ...". Locked points clicked in one image only now take part in the first solver stage, where they
   hold the scale; without them the scene could shrink until they lay behind their camera. A solution with a point
   behind a camera that sees it is also no longer chosen while another attempt gives a possible one.
+- An image placed after the first ones could land anywhere, because its points were free while it was fitted. It is
+  now fitted against everything already known: placed cameras, lines and constraints. Every side and both tilts of
+  the scene are tried.
+- Optimizing the same project twice could give two different results. Attempts that end equally well are now ranked
+  the same way every time, a solve no longer starts from the focal lengths of the previous one, and saving keeps all
+  decimals of a solution.
+- The solver takes curved steps, so solves that used to stop at the iteration limit converge.
+- A good final solution was sometimes thrown away for the one of the first solver stage.
 - The 20 cm calibration sheet no longer runs 5 mm off the right edge of the A4 page, which cut the square.
 - Optimizing a project that was already solved could fail with "Solver invariant violated" and leave a collapsed
   scene, for example after declaring a line between two locked points as Z-aligned. Each solve started from the

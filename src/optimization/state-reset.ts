@@ -87,27 +87,9 @@ export function resetCamerasForInitialization(project: Project): void {
     v.radialDistortion = [0, 0, 0];
     v.tangentialDistortion = [0, 0];
 
-    // Reset clearly garbage focalLength
-    const minFocalLength = Math.min(v.imageWidth, v.imageHeight) * 0.3;
-    const maxFocalLength = Math.max(v.imageWidth, v.imageHeight) * 5;
-    if (v.focalLength < minFocalLength || v.focalLength > maxFocalLength) {
-      v.focalLength = Math.max(v.imageWidth, v.imageHeight);
-    }
-
-    // BUG FIX: Reset focal length for cameras without vanishing lines if it looks optimized
-    // Optimized focal lengths are typically 1.5x-3x the sensor-based default.
-    // If focal length is far from sensor-based default, reset it to avoid using stale values from previous solve.
-    if (v.getVanishingLineCount() === 0) {
-      const sensorBasedFocal = Math.max(v.imageWidth, v.imageHeight);
-      const ratio = v.focalLength / sensorBasedFocal;
-      // If focal length is 1.3x-3x the sensor-based default, it's probably optimized - reset it
-      if (ratio > 1.3 || ratio < 0.7) {
-        v.focalLength = sensorBasedFocal;
-      }
-    }
-
-    // The user never sets the principal point, so any other value was solved by an earlier run.
+    // The user never sets focal length or principal point, so any other value was solved by an earlier run.
     // Starting from it would place the camera differently than the first solve did.
+    v.focalLength = Math.max(v.imageWidth, v.imageHeight);
     v.principalPointX = v.imageWidth / 2;
     v.principalPointY = v.imageHeight / 2;
   }

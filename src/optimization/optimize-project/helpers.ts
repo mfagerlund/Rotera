@@ -17,8 +17,7 @@ import type { IOptimizableCamera } from '../IOptimizable';
 import { log, logProgress } from '../optimization-logger';
 import type { OutlierInfo } from '../outlier-detection';
 import { worldPointSavedInferredXyz } from '../state-reset';
-import { getConstraintPoints } from '../../entities/constraints';
-import { canInitializeWithVanishingPoints } from '../vanishing-points';
+import { addPointsAndCameras } from '../known-geometry';
 import { applyScaleFromAxisLines, translateToAnchorPoint } from '../initialization-phases';
 
 /**
@@ -163,171 +162,27 @@ export function runFreeSolve(
   }
 }
 
-export function runLatePnPInitialization(
-  project: Project,
-  camerasInitialized: string[],
-  camerasInitializedViaLatePnP: Set<Viewpoint>,
-  camerasInitializedViaVP: Set<Viewpoint>,
-  tolerance: number,
-  damping: number
-): void {
-  // Only consider enabled viewpoints for late PnP
-  const viewpointArray = Array.from(project.viewpoints).filter(vp => vp.enabledInSolve);
-  const worldPointSet = new Set(project.worldPoints);
-
-  const stillUninitializedCameras = viewpointArray.filter(vp => {
-    return !camerasInitialized.includes(vp.name);
-  });
-
-  const camerasNeedingLatePnP = stillUninitializedCameras.filter(vp => {
-    const vpConcrete = vp as Viewpoint;
-    const hasImagePoints = vpConcrete.imagePoints.size > 0;
-    const vpConstrainedPoints = Array.from(vpConcrete.imagePoints).filter(ip =>
-      (ip.worldPoint as WorldPoint).isFullyConstrained()
-    );
-    const canUseVP = canInitializeWithVanishingPoints(vpConcrete, worldPointSet);
-    return hasImagePoints && vpConstrainedPoints.length < 3 && !canUseVP;
-  });
-
-  let latePnPCamerasCanSelfConstrain = false;
-  if (camerasNeedingLatePnP.length >= 2) {
-    const worldPointsSeenByLatePnP = new Map<WorldPoint, number>();
-    for (const vp of camerasNeedingLatePnP) {
-      const vpConcrete = vp as Viewpoint;
-      for (const ip of vpConcrete.imagePoints) {
-        const wp = ip.worldPoint as WorldPoint;
-        const count = worldPointsSeenByLatePnP.get(wp) ?? 0;
-        worldPointsSeenByLatePnP.set(wp, count + 1);
-      }
-    }
-    const sharedPoints = Array.from(worldPointsSeenByLatePnP.values()).filter(count => count >= 2).length;
-    if (sharedPoints >= 5) {
-      latePnPCamerasCanSelfConstrain = true;
-      log(`[Prelim] Skip: ${camerasNeedingLatePnP.length} late-PnP cameras share ${sharedPoints} points`);
+/**
+ * Places the cameras that nothing has placed yet, one at a time, each against everything known so far:
+ * the cameras that have a place already, and the lines, markers and constraints. Returns the ones it placed.
+ */
+export function runLatePnPInitialization(project: Project, placedBefore: ReadonlySet<Viewpoint>): Viewpoint[] {
+  const cameras = new Set(placedBefore);
+  const added: Viewpoint[] = [];
+  for (const vp of project.viewpoints) {
+    if (!vp.enabledInSolve || cameras.has(vp) || vp.imagePoints.size === 0) continue;
+    const result = initializeCameraWithPnP(vp, project.worldPoints, { project, cameras });
+    if (result.success && result.reliable) {
+      cameras.add(vp);
+      added.push(vp);
+      log(`[Init] ${vp.name} via late PnP`);
+    } else if (result.success) {
+      log(`[Init] ${vp.name} late PnP unreliable: ${result.reason}`);
+      vp.position = [0, 0, 0];
+      vp.rotation = [1, 0, 0, 0];
     }
   }
-
-  if (camerasInitialized.length > 0 && camerasNeedingLatePnP.length > 0 && !latePnPCamerasCanSelfConstrain) {
-    log(`[Prelim] ${camerasInitialized.length} init camera(s), ${camerasNeedingLatePnP.length} need late PnP`);
-    // Preliminary optimization with initialized cameras only - triangulate shared points
-    const prelimSystem = new ConstraintSystem({
-      tolerance,
-      maxIterations: 500,
-      damping,
-      verbose: false,
-      optimizeCameraIntrinsics: false,
-    });
-
-    project.arucoMarkers.forEach(marker => prelimSystem.addMarker(marker));
-    project.circles.forEach(circle => prelimSystem.addCircle(circle));
-
-    const worldPointArray = Array.from(project.worldPoints) as WorldPoint[];
-    const initializedCameraSet = new Set(camerasInitialized);
-    const uninitializedCameraSet = new Set(camerasNeedingLatePnP.map(vp => vp.name));
-    const prelimPoints = new Set<WorldPoint>();
-
-    // For prelim, only include points that are visible in BOTH:
-    // 1. At least one initialized camera (for triangulation)
-    // 2. At least one uninitialized camera (will be used for late PnP)
-    // This prevents unshared points from pulling shared points into wrong positions.
-    for (const wp of worldPointArray) {
-      const visibleInInitialized = Array.from(wp.imagePoints).some(ip =>
-        initializedCameraSet.has((ip as ImagePoint).viewpoint.name)
-      );
-      const visibleInUninitialized = Array.from(wp.imagePoints).some(ip =>
-        uninitializedCameraSet.has((ip as ImagePoint).viewpoint.name)
-      );
-      if (visibleInInitialized && visibleInUninitialized) {
-        prelimSystem.addPoint(wp);
-        prelimPoints.add(wp);
-      }
-    }
-
-    for (const line of project.lines) {
-      if (prelimPoints.has(line.pointA as WorldPoint) && prelimPoints.has(line.pointB as WorldPoint)) {
-        prelimSystem.addLine(line);
-      }
-    }
-
-    for (const vp of viewpointArray) {
-      if (initializedCameraSet.has(vp.name)) {
-        prelimSystem.addCamera(vp as Viewpoint);
-      }
-    }
-
-    for (const ip of project.imagePoints) {
-      const ipConcrete = ip as ImagePoint;
-      if (ipConcrete.viewpoint.enabledInSolve &&
-          prelimPoints.has(ipConcrete.worldPoint as WorldPoint) &&
-          initializedCameraSet.has(ipConcrete.viewpoint.name)) {
-        prelimSystem.addImagePoint(ipConcrete);
-      }
-    }
-
-    // Only add constraints whose points are all in prelimPoints
-    for (const c of project.constraints) {
-      if (getConstraintPoints(c).every(p => prelimPoints.has(p))) {
-        prelimSystem.addConstraint(c);
-      }
-    }
-
-    const prelimResult = prelimSystem.solve();
-    logProgress('Prelim', prelimResult.residual, `conv=${prelimResult.converged} iter=${prelimResult.iterations}`);
-  }
-
-  // Build set of initialized camera names for triangulation check
-  const initializedCameraSet = new Set(camerasInitialized);
-
-  // Save world point positions before the late PnP loop when multiple cameras need PnP.
-  // The ConstraintSystem solve inside PnP writes back to all entities (including world points),
-  // which would corrupt positions for subsequent late PnP calls.
-  const needSaveRestore = stillUninitializedCameras.length > 1;
-  let savedPositions: Map<WorldPoint, [number, number, number]> | null = null;
-  if (needSaveRestore) {
-    savedPositions = new Map();
-    for (const wp of worldPointSet) {
-      const wpConcrete = wp as WorldPoint;
-      if (wpConcrete.optimizedXyz) {
-        savedPositions.set(wpConcrete, [...wpConcrete.optimizedXyz] as [number, number, number]);
-      }
-    }
-  }
-
-  for (const vp of stillUninitializedCameras) {
-    const vpConcrete = vp as Viewpoint;
-    const hasImagePoints = vpConcrete.imagePoints.size > 0;
-    const hasTriangulatedPoints = Array.from(vpConcrete.imagePoints).some(ip =>
-      (ip.worldPoint as WorldPoint).optimizedXyz !== undefined && (ip.worldPoint as WorldPoint).optimizedXyz !== null
-    );
-
-    if (hasImagePoints && hasTriangulatedPoints) {
-      // Pass initialized camera names so PnP only uses truly triangulated points
-      // (visible in 2+ initialized cameras), not single-camera points with optimizedXyz
-      const pnpResult = initializeCameraWithPnP(vpConcrete, worldPointSet, {
-        useTriangulatedPoints: true,
-        initializedCameraNames: initializedCameraSet,
-      });
-
-      // Restore world point positions after PnP (camera pose is kept).
-      // Only needed when multiple cameras need PnP to prevent corruption between calls.
-      if (savedPositions) {
-        for (const [wp, pos] of savedPositions) {
-          wp.optimizedXyz = pos;
-        }
-      }
-
-      if (pnpResult.success && pnpResult.reliable) {
-        camerasInitialized.push(vpConcrete.name);
-        initializedCameraSet.add(vpConcrete.name);  // Update set for subsequent PnP calls
-        camerasInitializedViaLatePnP.add(vpConcrete);
-        log(`[Init] ${vpConcrete.name} via late PnP`);
-      } else if (pnpResult.success && !pnpResult.reliable) {
-        log(`[Init] ${vpConcrete.name} late PnP unreliable: ${pnpResult.reason}`);
-        vpConcrete.position = [0, 0, 0];
-        vpConcrete.rotation = [1, 0, 0, 0];
-      }
-    }
-  }
+  return added;
 }
 
 /** The points clicked in two or more of these cameras, and those clicked in just one. */
@@ -342,46 +197,6 @@ export function splitByCameraCount(points: WorldPoint[], cameras: ReadonlySet<Vi
     else if (count === 1) singleCameraPoints.add(wp);
   }
   return { multiCameraPoints, singleCameraPoints };
-}
-
-/** Everything known about these points, as these cameras see them: lines, clicks, markers and constraints. */
-function addPointsAndCameras(
-  system: ConstraintSystem,
-  project: Project,
-  points: ReadonlySet<WorldPoint>,
-  cameras: ReadonlySet<Viewpoint>
-): { lines: number; imagePoints: number } {
-  points.forEach(p => system.addPoint(p));
-  project.arucoMarkers.forEach(marker => system.addMarker(marker));
-  let lines = 0;
-  project.lines.forEach(l => {
-    if (points.has(l.pointA as WorldPoint) && points.has(l.pointB as WorldPoint)) {
-      system.addLine(l);
-      lines++;
-    }
-  });
-  for (const vp of project.viewpoints) {
-    const vpConcrete = vp as Viewpoint;
-    if (vpConcrete.enabledInSolve && cameras.has(vpConcrete)) {
-      system.addCamera(vpConcrete);
-    }
-  }
-  let imagePoints = 0;
-  project.imagePoints.forEach(ip => {
-    const ipConcrete = ip as ImagePoint;
-    if (ipConcrete.viewpoint.enabledInSolve &&
-        points.has(ipConcrete.worldPoint as WorldPoint) &&
-        cameras.has(ipConcrete.viewpoint as Viewpoint)) {
-      system.addImagePoint(ipConcrete);
-      imagePoints++;
-    }
-  });
-  project.constraints.forEach(c => {
-    if (getConstraintPoints(c).every(p => points.has(p))) {
-      system.addConstraint(c);
-    }
-  });
-  return { lines, imagePoints };
 }
 
 /** Solves the points and cameras without the circles, first with the focal lengths held, then with them free. */

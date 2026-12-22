@@ -7,7 +7,7 @@
  */
 
 import type { AnalyticalResidualProvider } from './analytical/types';
-import { accumulateNormalEquations } from './analytical/accumulate-normal-equations';
+import { accumulateNormalEquations, type NormalEquations } from './analytical/accumulate-normal-equations';
 import { DampedCholesky } from './analytical/damped-cholesky';
 
 /**
@@ -70,6 +70,15 @@ export interface TransparentLMOptions extends NonlinearLeastSquaresOptions {
 /** Range of the adaptive damping factor lambda. */
 const MIN_DAMPING = 1e-10;
 const MAX_DAMPING = 1e10;
+
+/** Largest acceleration, relative to the straight step, that is still trusted (Transtrum & Sethna's alpha). */
+const MAX_ACCELERATION_RATIO = 0.75;
+
+const norm = (vector: Float64Array): number => Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0));
+
+/** Fewer points behind a camera comes first, then the lower cost. */
+const isBetter = (cost: number, behind: number, otherCost: number, otherBehind: number): boolean =>
+  behind < otherBehind || (behind === otherBehind && cost < otherCost);
 
 /**
  * Compute cost (sum of squared residuals) from analytical providers.
@@ -138,6 +147,31 @@ export function transparentLM(
     }
   }
 
+  const acceleration = new Float64Array(numVariables);
+  const accelerationRhs = new Float64Array(numVariables);
+
+  /**
+   * Geodesic acceleration (Transtrum & Sethna 2012): the second-order part of the step along delta.
+   * A camera moving away while its focal length grows changes the image very little, so the cost has
+   * long curved valleys. A straight step leaves the valley floor at once and is cut to a crawl;
+   * bending the step along the floor keeps it long. False when the acceleration is so large that the
+   * second-order picture does not hold over this step.
+   */
+  const computeAcceleration = (normalEqs: NormalEquations, lambda: number): boolean => {
+    const h = 0.1;
+    const ahead = oldValues.map((value, j) => value + h * delta[j]);
+    const behind = oldValues.map((value, j) => value - h * delta[j]);
+    accelerationRhs.fill(0);
+    analyticalProviders.forEach((provider, p) => {
+      const curvature = (provider.computeResidual(ahead) - 2 * normalEqs.residuals[p] + provider.computeResidual(behind)) / (h * h);
+      provider.variableIndices.forEach((index, k) => {
+        if (index >= 0) accelerationRhs[index] -= normalEqs.gradients[p][k] * curvature;
+      });
+    });
+    return linearSolver.solve(normalEqs.JtJ, lambda, accelerationRhs, acceleration)
+      && 2 * norm(acceleration) <= MAX_ACCELERATION_RATIO * norm(delta);
+  };
+
   /**
    * Renormalize quaternions to unit length.
    * Prevents numerical drift from accumulating over iterations.
@@ -168,6 +202,10 @@ export function transparentLM(
     }
   };
 
+  const clicks = analyticalProviders.filter(provider => provider.isBehindCamera);
+  const countBehind = (vars: Float64Array): number => clicks.filter(click => click.isBehindCamera!(vars)).length;
+
+  let pointsBehind = countBehind(variables);
   let prevCost = Infinity;
   let lambda = Math.max(initialDamping, MIN_DAMPING);
   let converged = false;
@@ -189,7 +227,7 @@ export function transparentLM(
     cost = normalEqs.cost;
 
     // Gradient norm: ||J^T r|| = ||negJtr|| (since negJtr = -J^T r)
-    const gradientNorm = Math.sqrt(negJtr.reduce((sum, g) => sum + g * g, 0));
+    const gradientNorm = norm(negJtr);
 
     if (verbose && iter % 10 === 0) {
       console.log(`[AnalyticalLM] iter=${iter}, cost=${cost.toFixed(6)}, ||grad||=${gradientNorm.toExponential(2)}, lambda=${lambda.toExponential(2)}`);
@@ -206,13 +244,6 @@ export function transparentLM(
     if (Math.abs(prevCost - cost) < costTolerance) {
       converged = true;
       convergenceReason = 'Cost tolerance reached';
-      break;
-    }
-
-    // Check absolute cost tolerance
-    if (cost < costTolerance) {
-      converged = true;
-      convergenceReason = 'Cost below threshold';
       break;
     }
 
@@ -236,7 +267,7 @@ export function transparentLM(
       }
 
       // Check step size
-      const deltaNorm = Math.sqrt(delta.reduce((sum, d) => sum + d * d, 0));
+      const deltaNorm = norm(delta);
       if (deltaNorm < paramTolerance) {
         converged = true;
         convergenceReason = 'Parameter tolerance reached';
@@ -249,10 +280,22 @@ export function transparentLM(
         variables[j] = oldValues[j] + delta[j];
       }
 
-      // Compute new cost
-      const newCost = computeCostFromProviders(variables, analyticalProviders);
+      // Compute new cost, and take the bent step when it ends lower
+      let newCost = computeCostFromProviders(variables, analyticalProviders);
+      let newPointsBehind = countBehind(variables);
+      if (computeAcceleration(normalEqs, lambda)) {
+        const bent = variables.map((value, j) => value + acceleration[j] / 2);
+        const bentCost = computeCostFromProviders(bent, analyticalProviders);
+        const bentPointsBehind = countBehind(bent);
+        if (isBetter(bentCost, bentPointsBehind, newCost, newPointsBehind)) {
+          variables.set(bent);
+          newCost = bentCost;
+          newPointsBehind = bentPointsBehind;
+        }
+      }
 
-      if (newCost < cost) {
+      if (isBetter(newCost, newPointsBehind, cost, pointsBehind)) {
+        pointsBehind = newPointsBehind;
         // Accept step, decrease damping
         lambda = Math.max(lambda / dampingDecreaseFactor, MIN_DAMPING);
         accepted = true;

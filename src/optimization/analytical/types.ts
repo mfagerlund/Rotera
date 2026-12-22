@@ -59,6 +59,13 @@ export interface AnalyticalResidualProvider {
   computeGradient(variables: Float64Array): Float64Array;
 
   /**
+   * For a click: whether its point is behind the camera, where no picture of it exists. The penalty
+   * there can be lower than the error of a poor pose, so the solver never takes a step that puts more
+   * points there.
+   */
+  isBehindCamera?(variables: Float64Array): boolean;
+
+  /**
    * Optional owner info for mapping residuals back to entities after solve.
    * Set during buildAnalyticalProviders() to track which entity
    * each residual belongs to for populating lastResiduals.

@@ -173,18 +173,29 @@ describe('GOLDEN-7: Full Bundle Adjustment (CORRECT VERSION)', () => {
     console.log('Camera           | Ground Truth Pos        | Final Pos               | Error');
     console.log('-----------------|-------------------------|-------------------------|-------');
 
+    // The two locked points leave the rotation about the X axis free, so it is taken out before comparing
+    const [, trueY, trueZ] = groundTruthCameras[0].position;
+    const [, foundY, foundZ] = cameras[0].position;
+    const turn = Math.atan2(trueZ, trueY) - Math.atan2(foundZ, foundY);
+    const turnAboutX = ([x, y, z]: number[]): [number, number, number] => [
+      x,
+      y * Math.cos(turn) - z * Math.sin(turn),
+      y * Math.sin(turn) + z * Math.cos(turn),
+    ];
+
     let maxCameraError = 0;
     for (let i = 0; i < cameras.length; i++) {
       const cam = cameras[i];
       const gt = groundTruthCameras[i];
-      const dx = cam.position[0] - gt.position[0];
-      const dy = cam.position[1] - gt.position[1];
-      const dz = cam.position[2] - gt.position[2];
+      const position = turnAboutX(cam.position);
+      const dx = position[0] - gt.position[0];
+      const dy = position[1] - gt.position[1];
+      const dz = position[2] - gt.position[2];
       const error = Math.sqrt(dx * dx + dy * dy + dz * dz);
       maxCameraError = Math.max(maxCameraError, error);
 
       const gtPosStr = gt.position.map(x => x.toFixed(1)).join(', ');
-      const finalPosStr = cam.position.map(x => x.toFixed(1)).join(', ');
+      const finalPosStr = position.map(x => x.toFixed(1)).join(', ');
       console.log(`${cam.name.padEnd(16)} | [${gtPosStr.padEnd(22)}] | [${finalPosStr.padEnd(22)}] | ${error.toFixed(3)}`);
     }
 
@@ -202,16 +213,17 @@ describe('GOLDEN-7: Full Bundle Adjustment (CORRECT VERSION)', () => {
         continue;
       }
 
-      const dx = wp.optimizedXyz[0] - gt.xyz[0];
-      const dy = wp.optimizedXyz[1] - gt.xyz[1];
-      const dz = wp.optimizedXyz[2] - gt.xyz[2];
+      const position = turnAboutX(wp.optimizedXyz);
+      const dx = position[0] - gt.xyz[0];
+      const dy = position[1] - gt.xyz[1];
+      const dz = position[2] - gt.xyz[2];
       const error = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (!wp.isFullyLocked()) {
         maxPointError = Math.max(maxPointError, error);
       }
 
       const gtStr = gt.xyz.map(x => x.toFixed(1)).join(', ');
-      const finalStr = wp.optimizedXyz.map(x => x.toFixed(1)).join(', ');
+      const finalStr = position.map(x => x.toFixed(1)).join(', ');
       const lockedFlag = wp.isFullyLocked() ? ' (LOCKED)' : '';
       console.log(`${wp.name.padEnd(5)} | [${gtStr.padEnd(19)}] | [${finalStr.padEnd(19)}] | ${error.toFixed(3)}${lockedFlag}`);
     }
@@ -219,14 +231,8 @@ describe('GOLDEN-7: Full Bundle Adjustment (CORRECT VERSION)', () => {
     console.log(`\nMax camera error: ${maxCameraError.toFixed(3)} units`);
     console.log(`Max point error (excluding locked): ${maxPointError.toFixed(3)} units`);
 
-    console.log('\n=== SUCCESS CRITERIA ===');
-    console.log(`Camera positions within ±40.0 units: ${maxCameraError < 40.0 ? 'PASS' : 'FAIL'} (Essential Matrix init can vary)`);
-    console.log(`Point positions within ±40.0 units: ${maxPointError < 40.0 ? 'PASS' : 'FAIL'} (Essential Matrix init can vary)`);
-
-    // Note: convergence may not always be achieved but positions should be within tolerance.
-    // Essential Matrix initialization has inherent ambiguity that can prevent strict convergence.
-    expect(maxCameraError).toBeLessThan(40.0);
-    expect(maxPointError).toBeLessThan(40.0);
+    expect(maxCameraError).toBeLessThan(0.01);
+    expect(maxPointError).toBeLessThan(0.01);
 
     console.log('\n=== Test completed successfully ===\n');
   });

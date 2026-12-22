@@ -25,7 +25,7 @@ import { estimatePoseDLT } from './epnp';
 
 // Re-export public APIs
 export { initializeCameraWithPnP } from './iterative-refinement';
-export type { PnPInitializationResult, PnPOptions } from './iterative-refinement';
+export type { PnPInitializationResult, KnownScene } from './iterative-refinement';
 export type { PnPResult } from './types';
 
 /**

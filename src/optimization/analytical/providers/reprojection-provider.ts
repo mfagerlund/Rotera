@@ -135,13 +135,20 @@ function createReprojectionComponentProvider(
   const centerOf = (variables: Float64Array): number =>
     centerIdx >= 0 ? variables[centerIdx] : lockedCenter;
 
+  const inCamera = (variables: Float64Array): Point3D => {
+    const wp = getWorldPoint(variables);
+    const cp = getCameraPos(variables);
+    return quatRotate(getQuat(variables), { x: wp.x - cp.x, y: wp.y - cp.y, z: wp.z - cp.z });
+  };
+
   return {
     variableIndices: activeIndices,
 
+    // One of a click's two residuals speaks for both
+    ...(axis.isU && { isBehindCamera: (variables: Float64Array) => inCamera(variables).z < NEAR_PLANE }),
+
     computeResidual(variables: Float64Array): number {
-      const wp = getWorldPoint(variables);
-      const cp = getCameraPos(variables);
-      const cam = quatRotate(getQuat(variables), { x: wp.x - cp.x, y: wp.y - cp.y, z: wp.z - cp.z });
+      const cam = inCamera(variables);
 
       if (cam.z < NEAR_PLANE) return (NEAR_PLANE - cam.z) * PENALTY_SCALE;
 
