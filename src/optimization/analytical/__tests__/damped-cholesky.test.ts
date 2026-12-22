@@ -13,6 +13,25 @@ describe('DampedCholesky', () => {
     expect(x[2]).toBeCloseTo(3, 12);
   });
 
+  it('solves a matrix whose rows start with zeros and whose last row fills in', () => {
+    const n = 5;
+    const JtJ = new Float64Array([
+      4, 0, 0, 0, 0,
+      1, 5, 0, 0, 0,
+      0, 0, 6, 0, 0,
+      0, 2, 0, 7, 0,
+      1, 0, 2, 0, 8,
+    ]);
+    const expected = [1, -2, 3, -4, 5];
+    const at = (i: number, j: number): number => JtJ[Math.max(i, j) * n + Math.min(i, j)];
+    const b = new Float64Array(expected.map((_, i) => expected.reduce((sum, v, j) => sum + at(i, j) * v, 0)));
+    const x = new Float64Array(n);
+
+    expect(new DampedCholesky(n).solve(JtJ, 0, b, x)).toBe(true);
+
+    expected.forEach((v, i) => expect(x[i]).toBeCloseTo(v, 12));
+  });
+
   it('reports a matrix that is not positive definite', () => {
     const singular = new Float64Array([1, 0, 1, 1]);
     const x = new Float64Array(2);
