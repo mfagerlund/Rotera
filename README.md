@@ -44,14 +44,15 @@ See [BLENDER.md](BLENDER.md) for detailed instructions.
 | **World Point (WP)** | A 3D point that can be observed in multiple images |
 | **Image Point (IP)** | A 2D observation linking a world point to a pixel |
 | **Viewpoint** | A camera with intrinsics and pose |
-| **ArUco Marker** | A printed square of known size, with four corner world points |
+| **ArUco Marker** | A printed square, with four corner world points; its size may be unknown |
+| **Circle** | The round edge of a can, lid or hole, marked by clicks along its outline |
 | **Constraint** | Geometric relationships: distances, angles, alignments |
 
 ## ArUco Markers
 
 Print a calibration sheet, put it next to the subject and photograph both. The marker button on an image finds
-the markers in it and places their corners with sub-pixel precision. The first marker sets origin, axes and
-scale. The solver moves every other marker as one rigid square of its known size.
+the markers in it and places their corners with sub-pixel precision. The first marker sets origin and axes,
+and with a measured size also the scale. The solver moves every other marker as one rigid square.
 
 **A marker is one fixed placement relative to the subject.** Every image that shows it must show it in that same
 placement. If you move the sheet between photos, the moved print is a new marker, even though its number is the
@@ -59,8 +60,13 @@ same. The detection dialog suggests an existing marker when the number matches; 
 was moved.
 
 **Measure your print.** Printers scale pages, so the size of a marker is the edge of its black square on paper, and
-that length sets the scale of the project. The detection dialog suggests the nominal size for the sheets Rotera prints
-(ArUco 0 to 3); for any other ArUco number, type the size yourself.
+that length sets the scale of the project. For the sheets Rotera prints (ArUco 0 to 3) the detection dialog offers the
+size they have when printed at 100 %.
+
+**Leave the size empty if you can't measure it.** The marker still fixes shape and orientation, but not scale. The scale
+then comes from another known length: a line or distance, a locked point, a circle of known diameter or a marker with a
+size. Without any, the edge of the first marker counts as 1 unit, and the Markers list and the solve result say
+that the scale is unknown.
 
 The Markers list (Entities menu) renames, resizes and deletes markers, and detects a marker again in all its images.
 After a size change, solve again.
@@ -87,6 +93,23 @@ which fits them to the image anew. Moving the point by hand drops them.
 
 Both edges must belong to the same physical corner in every image. On a bevelled part, the outline seen from one
 side is not the same corner as the outline seen from another.
+
+## Circles
+
+The rim of a can or a hole has no corner to click, but its whole outline is evidence. The **Circle** tool (C) marks it:
+
+1. Select the center first if it already is a world point. Otherwise the circle gets a center of its own.
+2. Click along the outline, at least five points in one image, as far around as you can see. Clicks need not match
+   between images: each one only says "the outline passes here". Drag a click to move it, right-click to remove it.
+3. Type the diameter if you measured it, which also sets the scale, and choose the axis if you know it.
+4. For a cylinder, press **Add the other end of a cylinder** and mark the other rim. The two ends share one size and one
+   axis line. Set "Same size as" to "Its own size" for a cone.
+
+After a solve the outline is drawn over the image. The Circles list (Entities menu) renames, resizes and deletes circles.
+
+Mark at least one ordinary point off the axis: a round object looks the same however it is turned about its axis, so
+circles alone never fix that turn. A single circle seen in one image can also face two ways; an axis, a second circle or
+another image settles it.
 
 ## Constraints
 

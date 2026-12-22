@@ -1,5 +1,5 @@
 {
-  "formatVersion": 4,
+  "formatVersion": 5,
   "name": "Minimal 2 Image, 3 Axis,  9 Points",
   "worldPoints": [
     {
@@ -596,5 +596,6 @@
   "leftSidebarWidth": 180,
   "imageHeights": {},
   "lockCameraPoses": false,
-  "arucoMarkers": []
+  "arucoMarkers": [],
+  "circles": []
 }

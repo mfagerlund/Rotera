@@ -276,7 +276,7 @@ export function initializeCameraWithPnP(
     }
   }
 
-  // Points in one plane look much the same when the plane tilts the other way, and the search may have ended there
+  // Points in one plane, or near it, look much the same when the plane tilts the other way, and the search may have ended there
   const twin = tiltedTheOtherWay(constrainedPoints, centroid, result.position, result.rotation);
   if (twin) {
     const twinResult = runPnPFromDirection(twin.position, twin.rotation);
@@ -429,7 +429,9 @@ export function initializeCameraWithPnP(
 
 /**
  * The other pose from which points in one plane give nearly the same image: the plane's normal, seen from the
- * camera, mirrored in the line of sight to the centroid. Null when the points are not in one plane, or are in line.
+ * camera, mirrored in the line of sight to the centroid. For points a little off the plane it is where to look
+ * for the other minimum. Null when the points are in line, or further than a tenth of their extent from one plane:
+ * those have no such twin.
  */
 function tiltedTheOtherWay(
   points: Array<[number, number, number]>,
@@ -446,7 +448,7 @@ function tiltedTheOtherWay(
   }
   if (magnitude(normal) < 1e-3 * extent * extent) return null;
   normal = normalize(normal);
-  if (arms.some(arm => Math.abs(dot(arm, normal)) > 1e-3 * extent)) return null;
+  if (arms.some(arm => Math.abs(dot(arm, normal)) > 0.1 * extent)) return null;
 
   const toCentroid = quaternionRotateVector(rotation, subtract(centroid, position));
   if (magnitude(toCentroid) < 1e-9) return null;

@@ -1,5 +1,5 @@
 {
-  "formatVersion": 4,
+  "formatVersion": 5,
   "name": "test",
   "worldPoints": [
     {
@@ -893,5 +893,6 @@
         "WorldPoint_3"
       ]
     }
-  ]
+  ],
+  "circles": []
 }

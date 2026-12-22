@@ -6,6 +6,7 @@
  */
 
 import type { ArucoMarker } from '../../entities/aruco-marker';
+import type { Circle, CurveClick } from '../../entities/circle';
 import type { WorldPoint } from '../../entities/world-point/WorldPoint';
 
 /**
@@ -73,12 +74,26 @@ export interface MarkerPoseVariables {
   readonly rotationIndices: readonly [number, number, number, number];
   /** Edge length: a variable for a marker of unknown size, else index -1 and `initial` is its size */
   readonly edge: { readonly index: number; readonly initial: number };
-  readonly corners: ReadonlyArray<{
-    /** The corner in the marker frame, on a square with edge 1 */
-    readonly offset: { x: number; y: number; z: number };
-    /** What getWorldPointIndices returns for the corner: placeholders at or beyond numVariables */
-    readonly indices: readonly [number, number, number];
-  }>;
+}
+
+/** The variables of a circle that is solved for: the ones it has of its own, -1 for what is known or follows from others. */
+export interface CircleVariables {
+  readonly circle: Circle;
+  /** A free normal, whose length has to be held at one */
+  readonly normalIndices: readonly [number, number, number] | null;
+  getNormal(variables: Float64Array): { x: number; y: number; z: number };
+  getRadius(variables: Float64Array): number;
+}
+
+/** A point that follows from other variables instead of having coordinates of its own. */
+export interface DerivedPoint {
+  /** Placeholders for its coordinates, at or beyond numVariables */
+  readonly indices: readonly [number, number, number];
+  /** What it follows from: variables, placeholders of other derived points, or -1 for a known value */
+  readonly variableIndices: readonly number[];
+  getPosition(variables: Float64Array): { x: number; y: number; z: number };
+  /** Gradient for variableIndices, given the gradient g for the point */
+  pullBack(variables: Float64Array, g: { x: number; y: number; z: number }): readonly number[];
 }
 
 /**
@@ -100,7 +115,7 @@ export interface VariableLayout {
    * Returns indices for a world point's [x, y, z].
    * -1 for any locked coordinate.
    * A corner of a solved marker has no variables of its own: its indices are at or beyond numVariables,
-   * and residuals that use them must go through expressOnMarkerPoses.
+   * and residuals that use them must go through expressDerivedPoints.
    * Takes a WorldPoint object (not string) to handle duplicate names.
    */
   getWorldPointIndices(point: WorldPoint): readonly [number, number, number];
@@ -110,6 +125,15 @@ export interface VariableLayout {
 
   /** The markers whose pose is solved for. */
   readonly markerPoses: readonly MarkerPoseVariables[];
+
+  /** The circles that are solved for. */
+  readonly circles: readonly CircleVariables[];
+
+  /** The hidden point of a click on one of the circles. */
+  getCurvePoint(click: CurveClick): DerivedPoint;
+
+  /** Every point without variables of its own: marker corners and clicks on curves. */
+  readonly derivedPoints: readonly DerivedPoint[];
 
   /**
    * Returns indices for camera position [x, y, z].

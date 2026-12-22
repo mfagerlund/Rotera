@@ -8,7 +8,10 @@
 import type { ProjectDto } from '../src/entities/project/ProjectDto'
 import type { Format3Dto } from './format-3'
 
-export function convertToFormat4(source: Format3Dto): ProjectDto {
+/** What format 5 changed (format-5.ts) */
+export type Format4Dto = Omit<ProjectDto, 'circles'>
+
+export function convertToFormat4(source: Format3Dto): Format4Dto {
   if (source.formatVersion !== 3) throw new Error(`Expected a project of format 3, got ${source.formatVersion}.`)
   const { arucoMarkers } = source
   const worldUnit = arucoMarkers[0]?.unit ?? 'm'
@@ -17,7 +20,7 @@ export function convertToFormat4(source: Format3Dto): ProjectDto {
 
   // Entry by entry, so that the unit stays where measurementUnits was in the file
   const entries = Object.entries(source).map(([key, value]) => (key === 'measurementUnits' ? ['worldUnit', worldUnit] : [key, value]))
-  const project = JSON.parse(JSON.stringify(Object.fromEntries(entries))) as ProjectDto
+  const project = JSON.parse(JSON.stringify(Object.fromEntries(entries))) as Format4Dto
   project.formatVersion = 4
   project.worldUnit = worldUnit
   project.arucoMarkers = arucoMarkers.map(({ id, name, markerId, size, cornerIds }) => ({ id, name, markerId, size, cornerIds }))

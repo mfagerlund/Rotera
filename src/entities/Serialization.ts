@@ -5,6 +5,7 @@ import { ImagePoint } from './imagePoint/ImagePoint'
 import { Viewpoint } from './viewpoint/Viewpoint'
 import { deserializeConstraint } from './constraints/constraint-factory'
 import { ArucoMarker } from './aruco-marker'
+import { Circle } from './circle'
 import { SerializationContext } from './serialization/SerializationContext'
 import type { ProjectDto } from './project/ProjectDto'
 import { CURRENT_FORMAT_VERSION } from './project/ProjectDto'
@@ -48,6 +49,7 @@ export class Serialization {
       imagePoints: Array.from(project.imagePoints).map(ip => (ip as ImagePoint).serialize(context)),
       constraints: Array.from(project.constraints).map(c => c.serialize(context)),
       arucoMarkers: Array.from(project.arucoMarkers).map(marker => marker.serialize(context)),
+      circles: Circle.inSerializationOrder(project.circles).map(circle => circle.serialize(context)),
       vanishingLines: allVanishingLines.length > 0 ? allVanishingLines.map(vl => vl.serialize(context)) : undefined,
 
       showPointNames: project.showPointNames,
@@ -111,6 +113,10 @@ export class Serialization {
       dto.arucoMarkers.map(markerDto => ArucoMarker.deserialize(markerDto, context))
     )
 
+    const circles = new Set(
+      dto.circles.map(circleDto => Circle.deserialize(circleDto, context))
+    )
+
     return Project.createFull(
       dto.name,
       worldPoints,
@@ -119,6 +125,7 @@ export class Serialization {
       imagePoints,
       constraints,
       arucoMarkers,
+      circles,
       dto.showPointNames,
       dto.autoSave,
       dto.theme,

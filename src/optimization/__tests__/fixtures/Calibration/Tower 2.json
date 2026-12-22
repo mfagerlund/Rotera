@@ -1,5 +1,5 @@
 {
-  "formatVersion": 4,
+  "formatVersion": 5,
   "name": "Tower 2",
   "worldPoints": [
     {
@@ -1047,5 +1047,6 @@
   },
   "leftSidebarWidth": 180,
   "imageHeights": {},
-  "arucoMarkers": []
+  "arucoMarkers": [],
+  "circles": []
 }

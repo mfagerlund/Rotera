@@ -8,6 +8,7 @@ import {
 } from './types'
 import { renderWorldPoints } from './renderers/worldPointsRenderer'
 import { renderMarkers } from './renderers/markerRenderer'
+import { renderCircles } from './renderers/circleRenderer'
 import { renderLines } from './renderers/imagePointsRenderer'
 import { renderVanishingLines } from './renderers/vanishingGeometryRenderer'
 import { renderCameraVanishingGeometry } from './renderers/cameraGeometryRenderer'
@@ -53,6 +54,8 @@ export const useImageViewerRenderer = ({
     selectedVanishingLines,
     markers,
     selectedMarkers,
+    circles,
+    selectedCircles,
     constraintHighlightedPoints,
     hoveredConstraintId: hoveredConstraintIdForEffect,
     hoveredWorldPoint,
@@ -71,6 +74,7 @@ export const useImageViewerRenderer = ({
     isLoopTraceActive,
     isVanishingLineActive,
     isEdgeCornerActive,
+    isCurveClickActive,
     isDraggingVanishingLine,
     draggedVanishingLine,
     visibility
@@ -112,6 +116,8 @@ export const useImageViewerRenderer = ({
         selectedVanishingLines,
         markers,
         selectedMarkers,
+        circles,
+        selectedCircles,
         constraintHighlightedPoints,
         hoveredWorldPoint,
         hoveredPoint,
@@ -129,6 +135,7 @@ export const useImageViewerRenderer = ({
         isLoopTraceActive,
         isVanishingLineActive,
     isEdgeCornerActive,
+    isCurveClickActive,
         isDraggingVanishingLine,
         draggedVanishingLine,
         visibility,
@@ -146,6 +153,7 @@ export const useImageViewerRenderer = ({
       renderCameraVanishingGeometry(params)
       renderWorldAxes(params)
       renderMarkers(params)
+      renderCircles(params)
       renderWorldPoints(params)
       renderReprojectionErrors(params)
       renderConstructionPreview(params)
@@ -178,6 +186,8 @@ export const useImageViewerRenderer = ({
     selectedVanishingLines,
     markers,
     selectedMarkers,
+    circles,
+    selectedCircles,
     constraintHighlightedPoints,
     hoveredConstraintIdForEffect,
     hoveredWorldPoint,
@@ -196,6 +206,7 @@ export const useImageViewerRenderer = ({
     isLoopTraceActive,
     isVanishingLineActive,
     isEdgeCornerActive,
+    isCurveClickActive,
     isDraggingVanishingLine,
     draggedVanishingLine,
     canvasToImageCoords,

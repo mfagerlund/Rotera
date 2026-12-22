@@ -11,7 +11,7 @@ import type { WorldPoint } from '../entities/world-point';
 import { add, cross, distance, dot, magnitude, normalize, scale, subtract } from '../utils/vec3';
 import { quaternionInverse, quaternionRotateVector } from '../utils/quaternion';
 import { pixelToCameraRay, projectPointToPixel } from './analytical/project-point-plain';
-import type { PlainCameraIntrinsics } from './analytical/project-point-plain';
+import { viewpointIntrinsics } from '../utils/projection';
 import { scaleScene } from './initialization-phases';
 import { matrixToQuaternion } from './math-utils-common';
 import { log } from './optimization-logger';
@@ -61,18 +61,6 @@ export function fitMarkerPose([tl, tr, br, bl]: CornerPositions): MarkerPose {
 export function solvedCornerPositions(corners: MarkerCornerPoints): CornerPositions | null {
   const [tl, tr, br, bl] = corners.map(corner => corner.optimizedXyz);
   return tl && tr && br && bl ? [tl, tr, br, bl] : null;
-}
-
-function viewpointIntrinsics(viewpoint: Viewpoint): PlainCameraIntrinsics {
-  const [k1, k2, k3] = viewpoint.radialDistortion;
-  const [p1, p2] = viewpoint.tangentialDistortion;
-  return {
-    fx: viewpoint.focalLength,
-    fy: viewpoint.focalLength * viewpoint.aspectRatio,
-    cx: viewpoint.principalPointX,
-    cy: viewpoint.principalPointY,
-    k1, k2, k3, p1, p2,
-  };
 }
 
 /**

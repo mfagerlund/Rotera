@@ -1,5 +1,5 @@
 {
-  "formatVersion": 4,
+  "formatVersion": 5,
   "name": "Minimal 1 Image",
   "worldPoints": [
     {
@@ -238,5 +238,6 @@
     "Viewpoint_9": 352
   },
   "lockCameraPoses": false,
-  "arucoMarkers": []
+  "arucoMarkers": [],
+  "circles": []
 }

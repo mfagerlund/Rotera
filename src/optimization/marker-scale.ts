@@ -9,15 +9,17 @@
 import { Project } from '../entities/project';
 import type { WorldPoint } from '../entities/world-point';
 import { type ArucoMarker, PROVISIONAL_EDGE } from '../entities/aruco-marker';
+import type { Circle } from '../entities/circle';
 import { DistanceConstraint } from '../entities/constraints/distance-constraint';
 import { FixedPointConstraint } from '../entities/constraints/fixed-point-constraint';
 import { Serialization } from '../entities/Serialization';
+import { isPlaceable } from './circle-seed';
 import { meanSide } from './marker-pose';
 import type { OptimizeProjectOptions, OptimizeProjectResult } from './optimize-project/types';
 
 type Vec3 = [number, number, number];
 
-/** A length the user gave: along a line, between two points, of a marker's edge, or of a coordinate from the anchor */
+/** A length the user gave: along a line, between two points, of a marker's edge, of a circle's radius, or of a coordinate from the anchor */
 interface ScaleSource {
   known: number;
   /** False when the photos leave the measured points free along a ray, so that the length says nothing */
@@ -50,6 +52,11 @@ function scaleSources(project: Project, anchor: ArucoMarker): ScaleSource[] {
     return photos >= 2 || (photos === 1 && (
       point.lockedXyz.some(isScaleFree)
       || Array.from(project.lines).some(line => line.direction !== 'free' && (line.pointA === point || line.pointB === point))));
+  };
+
+  const isCirclePlaced = (circle: Circle): boolean => {
+    const photos = circle.viewpoints.filter(vp => vp.enabledInSolve && isPlaceable(circle, new Set([vp]))).length;
+    return photos >= 2 || (photos === 1 && isPlaced(circle.center));
   };
 
   const sources: ScaleSource[] = [];
@@ -93,6 +100,16 @@ function scaleSources(project: Project, anchor: ArucoMarker): ScaleSource[] {
         return tl && tr && br && bl ? meanSide([tl, tr, br, bl]) : null;
       },
       release: () => marker.setSize(null),
+    });
+  }
+
+  for (const owner of project.circles) {
+    if (owner.knownRadius === null) continue;
+    sources.push({
+      known: owner.knownRadius,
+      usable: Array.from(project.circles).some(circle => circle.radiusOwner === owner && isCirclePlaced(circle)),
+      measure: () => owner.radius,
+      release: () => owner.setKnownRadius(null),
     });
   }
 

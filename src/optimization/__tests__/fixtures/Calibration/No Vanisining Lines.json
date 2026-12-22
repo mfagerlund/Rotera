@@ -1,5 +1,5 @@
 {
-  "formatVersion": 4,
+  "formatVersion": 5,
   "name": "No Vanisining Lines",
   "worldPoints": [
     {
@@ -835,5 +835,6 @@
     },
     "isExpanded": false
   },
-  "arucoMarkers": []
+  "arucoMarkers": [],
+  "circles": []
 }

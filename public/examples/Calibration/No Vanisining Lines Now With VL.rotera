@@ -1,5 +1,5 @@
 {
-  "formatVersion": 4,
+  "formatVersion": 5,
   "name": "No Vanisining Lines Now With VL",
   "worldPoints": [
     {
@@ -738,5 +738,6 @@
     "C1": 271
   },
   "lockCameraPoses": false,
-  "arucoMarkers": []
+  "arucoMarkers": [],
+  "circles": []
 }

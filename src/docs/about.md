@@ -94,6 +94,15 @@ See your reconstruction in 3D. Camera positions, world points, and lines are all
 - Pan with **middle mouse drag** or **Ctrl + drag**
 - Zoom with **scroll wheel**
 
+### Circles
+
+Cans, lids and holes have no corners to click. With the **Circle** tool (**C**) you click along the round outline instead:
+
+- Click **at least five points** in one image, spread as far around the outline as you can see
+- Type the **diameter** if you measured it; that also sets the scale
+- **Add the other end of a cylinder** makes a second circle of the same size on the same axis
+- Mark at least one ordinary point beside the round object, so that the solver knows how it is turned
+
 ### Viewpoint List
 
 The left panel shows all your loaded images (viewpoints). You can:
@@ -231,6 +240,7 @@ Export your project as a `.rotera` file and import it into Blender using the add
 | **Escape** | Deselect |
 | **W** | World point tool |
 | **L** | Line tool |
+| **C** | Circle tool |
 | **O** | Loop tool |
 | **E** | Corner tool |
 | **V** | Vanishing line tool |

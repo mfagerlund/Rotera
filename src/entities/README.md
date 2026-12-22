@@ -17,6 +17,7 @@ The entity layer has been completely refactored and stabilized. Any changes to e
 - `Project.ts` - Stable ✓ (includes automatic inference propagation)
 - `Serialization.ts` - Stable ✓
 - `ArucoMarker.ts` - printed number, measured size and four corner points
+- `Circle.ts`, `CurveClick.ts` - center point, axis and size, with the clicks along its outline
 
 ## Recent Addition: Coordinate Inference System
 
@@ -72,12 +73,26 @@ the `Marker_<id>_TL` naming convention.
   `markerId` as a key.
 - `viewpoints` is computed: the images in which all four corners are marked. Nothing is stored twice.
 - `isAnchored`: the corners are locked and the marker sets the world frame. Otherwise the solver gives the marker
-  one pose, and the corners follow from the pose and `size`.
-- `size` is the measured edge of the black square, in `project.worldUnit`. `setSize` changes it later: locked corners
-  move with it around BR, the corner nearest the origin.
-- Any printed number is accepted; `calibration/marker-registry.ts` only suggests a size for the sheets Rotera prints.
+  one pose, and the corners follow from the pose and the edge.
+- `size` is the measured edge of the black square, in `project.worldUnit`, or null when nobody measured it: the solver then
+  finds the edge. `setSize` changes it later: locked corners move with it around BR, the corner nearest the origin. An
+  anchored marker without a size has its corners locked at a provisional edge (1 unit, or what the last solve found).
+- Any printed number is accepted; `calibration/marker-registry.ts` only knows the size of the sheets Rotera prints.
 - Deleting a corner point removes the marker from the project. `deleteArucoMarker` in `useDomainOperations`
   deletes the marker with its corners.
+
+## Circles
+
+`Circle` holds its `center` (`WorldPoint`), the direction of its axis (`normalAlong`: a coordinate axis, a `Line`, or
+null when it is solved) and its size (`knownRadius`, or `sameRadiusAs` another circle).
+
+- **A cylinder is two circles** whose centers are the ends of one line, with `normalAlong` that line and the second
+  `sameRadiusAs` the first. There is no cylinder entity.
+- `CurveClick` is an image click somewhere on a curve, not on a known point. Its place along the curve is a free
+  parameter that only exists inside the solver.
+- `radiusOwner` is the circle whose size counts; set a shared size there.
+- `optimizedNormal` and `optimizedRadius` are the solver's results; the center's are in the `WorldPoint`.
+- Deleting the center point deletes the circle. `deleteCircle` in `useDomainOperations` deletes a center nothing else uses.
 
 ## Key Architecture Rules
 

@@ -1,5 +1,5 @@
 {
-  "formatVersion": 4,
+  "formatVersion": 5,
   "name": "Balcony House",
   "worldPoints": [
     {
@@ -1172,5 +1172,6 @@
     "2": 280
   },
   "lockCameraPoses": false,
-  "arucoMarkers": []
+  "arucoMarkers": [],
+  "circles": []
 }

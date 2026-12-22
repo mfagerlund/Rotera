@@ -7,8 +7,9 @@ import { faCrosshairs } from '@fortawesome/free-solid-svg-icons'
 import FloatingWindow from './FloatingWindow'
 import { EntityTable, EntityTableColumn } from './EntityTable'
 import { useConfirm } from './ConfirmDialog'
+import { MeasureInput } from './MeasureInput'
 import type { Project } from '../entities/project'
-import { isValidMarkerSize, type ArucoMarker } from '../entities/aruco-marker'
+import type { ArucoMarker } from '../entities/aruco-marker'
 import { redetectMarker } from '../calibration/redetect-marker'
 import { isScaleUnknown } from '../optimization/marker-scale'
 
@@ -21,42 +22,6 @@ interface ArucoMarkersManagerProps {
   onDeleteAllMarkers: () => void
   onSelectMarker: (marker: ArucoMarker) => void
 }
-
-/** The measured edge length, empty when unknown; takes effect on Enter or when the field is left, so that half-typed sizes are never used. */
-const MarkerSizeInput: React.FC<{ marker: ArucoMarker; project: Project }> = observer(({ marker, project }) => {
-  const [draft, setDraft] = useState<string | null>(null)
-
-  const commit = (input: HTMLInputElement) => {
-    // A number field reports text that is no number as empty too
-    const size = input.value === '' ? null : Number(input.value)
-    const isValid = size === null ? !input.validity.badInput : isValidMarkerSize(size)
-    if (draft !== null && isValid && size !== marker.size) {
-      marker.setSize(size)
-      project.propagateInferences()
-    }
-    setDraft(null)
-  }
-
-  return (
-    <>
-      <input
-        className="marker-size-input"
-        type="number"
-        min="0"
-        step="any"
-        aria-label={`Size of ${marker.label}`}
-        title="The black square's edge, measured on the print. Leave empty if you can't measure it: the marker still fixes shape and orientation, but not scale. Optimize again after a change."
-        placeholder="unknown"
-        value={draft ?? marker.size ?? ''}
-        onClick={(e) => e.stopPropagation()}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={(e) => commit(e.currentTarget)}
-        onKeyDown={(e) => { if (e.key === 'Enter') commit(e.currentTarget) }}
-      />
-      {' '}{project.worldUnit}
-    </>
-  )
-})
 
 export const ArucoMarkersManager: React.FC<ArucoMarkersManagerProps> = observer(({
   isOpen,
@@ -98,6 +63,11 @@ export const ArucoMarkersManager: React.FC<ArucoMarkersManagerProps> = observer(
     }
   }
 
+  const positionOf = (marker: ArucoMarker): string => {
+    if (!marker.isAnchored) return 'Solved'
+    return marker.size === null && isScaleUnknown(project) ? 'Anchor, scale unknown' : 'Anchor'
+  }
+
   // EntityTable is no observer, so a cell that shows something that changes observes it itself
   const columns: EntityTableColumn<ArucoMarker>[] = [
     {
@@ -106,7 +76,7 @@ export const ArucoMarkersManager: React.FC<ArucoMarkersManagerProps> = observer(
         <Observer>
           {() => (
             <input
-              className="marker-name-input"
+              className="name-input"
               aria-label={`Name of ${marker.label}`}
               value={marker.name}
               onClick={(e) => e.stopPropagation()}
@@ -117,13 +87,23 @@ export const ArucoMarkersManager: React.FC<ArucoMarkersManagerProps> = observer(
       )
     },
     { header: 'ArUco', render: (marker) => marker.markerId, className: 'dir-cell' },
-    { header: 'Size', render: (marker) => <MarkerSizeInput marker={marker} project={project} />, className: 'length-cell' },
+    { header: 'Size', render: (marker) => (
+        <Observer>
+          {() => (
+            <MeasureInput
+              project={project}
+              value={marker.size}
+              label={`Size of ${marker.label}`}
+              title="The black square's edge, measured on the print. Leave empty if you can't measure it: the marker still fixes shape and orientation, but not scale. Optimize again after a change."
+              placeholder="unknown"
+              onCommit={(size) => marker.setSize(size)}
+              optional
+            />
+          )}
+        </Observer>
+      ), className: 'length-cell' },
     { header: 'Images', render: (marker) => <Observer>{() => <>{marker.viewpoints.length}</>}</Observer>, className: 'dir-cell' },
-    { header: 'Position', render: (marker) => (
-      <Observer>
-        {() => <>{!marker.isAnchored ? 'Solved' : marker.size === null && isScaleUnknown(project) ? 'Anchor, scale unknown' : 'Anchor'}</>}
-      </Observer>
-    ) },
+    { header: 'Position', render: (marker) => <Observer>{() => <>{positionOf(marker)}</>}</Observer> },
     {
       header: '',
       render: (marker) => (

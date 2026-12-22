@@ -10,6 +10,7 @@ import { importRoteraText } from './rotera-file'
 import { convertToFormat2 } from '../../../scripts/format-2'
 import { convertToFormat3 } from '../../../scripts/format-3'
 import { convertToFormat4 } from '../../../scripts/format-4'
+import { convertToFormat5 } from '../../../scripts/format-5'
 
 const DB_NAME = 'Rotera-db'
 
@@ -75,7 +76,8 @@ export async function importLegacyProjects(ws: DocstoreWorkspace): Promise<numbe
           const viewpoint = dto.viewpoints?.find(v => v.filename === image.metadata.originalFilename)
           if (viewpoint) viewpoint.url = await blobToDataUrl(image.blob)
         }
-        const { result } = await createProject(ws, folderPath(stored.folderId), await importRoteraText(JSON.stringify(convertToFormat4(convertToFormat3(convertToFormat2(dto).project).project))))
+        const converted = convertToFormat5(convertToFormat4(convertToFormat3(convertToFormat2(dto).project).project))
+        const { result } = await createProject(ws, folderPath(stored.folderId), await importRoteraText(JSON.stringify(converted)))
         if (result.ok) imported++
       } catch (error) {
         console.error(`Failed to rescue project "${stored.name}":`, error)

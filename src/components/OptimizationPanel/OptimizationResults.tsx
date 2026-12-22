@@ -467,6 +467,31 @@ export const OptimizationResults: React.FC<OptimizationResultsProps> = observer(
                 </CollapsibleSection>
               )}
 
+              {project.circles.size > 0 && (
+                <CollapsibleSection title="Circles" count={project.circles.size} defaultExpanded={true}>
+                  <table className="entity-table">
+                    <thead>
+                      <tr>
+                        <th>Name</th>
+                        <th>Diameter</th>
+                        <th>Clicks</th>
+                        <th>RMS (px)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {Array.from(project.circles, circle => (
+                        <tr key={getEntityKey(circle)}>
+                          <td>{circle.getName()}</td>
+                          <td>{circle.radius === null ? '-' : formatNumber(2 * circle.radius)}</td>
+                          <td>{circle.clicks.size}</td>
+                          <td>{circle.rmsPixels === null ? '-' : formatNumber(circle.rmsPixels)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </CollapsibleSection>
+              )}
+
               {/* Coplanar Constraints */}
               {(() => {
                 const coplanarConstraints = Array.from(project.constraints).filter(
