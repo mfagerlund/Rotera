@@ -20,6 +20,7 @@ export function renderLoupeHelper(params: RenderParams): void {
     isLoopTraceActive,
     isVanishingLineActive,
     isEdgeCornerActive,
+    isCurveClickActive,
     isDraggingVanishingLine
   } = params
 
@@ -31,6 +32,7 @@ export function renderLoupeHelper(params: RenderParams): void {
     isLoopTraceActive ||
     isVanishingLineActive ||
     isEdgeCornerActive ||
+    isCurveClickActive ||
     isDraggingVanishingLine
 
   if (!isPlacementInteractionActive) {

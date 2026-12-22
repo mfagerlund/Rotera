@@ -13,8 +13,10 @@ import VanishingLineTool from './VanishingLineTool'
 import { MarkerDetectionDialog } from '../MarkerDetectionDialog'
 import { getProject } from '../../store/project-store'
 import EdgeCornerTool from './EdgeCornerTool'
+import CircleTool from './CircleTool'
 import type { ActiveTool } from '../../hooks/useMainLayoutState'
 import type { EdgeCornerTool as EdgeCornerToolState } from '../../hooks/useEdgeCornerTool'
+import type { CircleTool as CircleToolState } from '../../hooks/useCircleTool'
 import FloatingWindow from '../FloatingWindow'
 import { Line, LineDirection } from '../../entities/line'
 import { WorldPoint } from '../../entities/world-point'
@@ -42,6 +44,7 @@ interface CreationToolsManagerProps {
   activeTool: ActiveTool
   onToolChange: (tool: ActiveTool) => void
   edgeCornerTool: EdgeCornerToolState
+  circleTool: CircleToolState
   currentVanishingLineAxis?: 'x' | 'y' | 'z'
   onVanishingLineAxisChange?: (axis: 'x' | 'y' | 'z') => void
   orientationPaintDirection?: LineDirection
@@ -52,7 +55,6 @@ interface CreationToolsManagerProps {
   onCreateLine: (pointA: WorldPoint, pointB: WorldPoint, constraints?: LineConstraints) => void
   onCreateConstraint?: (constraint: Constraint) => void
   onCreatePlane: (definition: { name: string; points: WorldPoint[] }) => void
-  onCreateCircle: (definition: { center: WorldPoint; radius: number } | { pointA: WorldPoint; pointB: WorldPoint; pointC: WorldPoint }) => void
   onConstructionPreviewChange?: (preview: ConstructionPreview | null) => void
   onClearSelection?: () => void
   onSelectWorldPoint?: (worldPoint: WorldPoint) => void
@@ -76,6 +78,7 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
   activeTool,
   onToolChange,
   edgeCornerTool,
+  circleTool,
   currentVanishingLineAxis = 'x',
   onVanishingLineAxisChange,
   orientationPaintDirection = 'free',
@@ -86,7 +89,6 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
   onCreateLine,
   onCreateConstraint,
   onCreatePlane,
-  onCreateCircle,
   onConstructionPreviewChange,
   onClearSelection,
   onSelectWorldPoint,
@@ -312,7 +314,7 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
         <button
           className={`tool-button ${activeTool === 'circle' ? 'active' : ''}`}
           onClick={() => handleToolActivation('circle')}
-          title="Create circle (center + radius or 3 points) (C)"
+          title="Mark a circle, cylinder or cone by clicking along its outline (C)"
         >
           <span className="tool-icon"><FontAwesomeIcon icon={faCircleRegular} /></span>
           {!isCollapsed && <span className="tool-label">Circle</span>}
@@ -534,6 +536,19 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
         minHeight={40}
       >
         <EdgeCornerTool tool={edgeCornerTool} />
+      </FloatingWindow>
+
+      {/* Floating Circle Tool */}
+      <FloatingWindow
+        title="Circle"
+        isOpen={activeTool === 'circle'}
+        onClose={handleToolCancel}
+        storageKey="circle-tool"
+        showOkCancel={false}
+        minWidth={220}
+        minHeight={40}
+      >
+        <CircleTool tool={circleTool} />
       </FloatingWindow>
 
       {/* Floating Vanishing Line Tool */}

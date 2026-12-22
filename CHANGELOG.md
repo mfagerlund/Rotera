@@ -7,6 +7,12 @@
   which the library publishes through top-level `this`. `vite.config.ts` rewrites them to `exports`.
 
 ### Added
+- Circles: the tool behind key C and the Circle button marks a round outline with clicks along it. A circle has a
+  center point, an axis (solved, a coordinate axis or a line) and a diameter that can be measured, solved or shared with
+  another circle; two circles on the ends of one line are a cylinder. The solver places cameras from circles, takes the
+  scale from a measured diameter and draws the solved outline over the image. Circles have a list in the Entities menu
+  and a section in the solve results with the pixel error of each.
+  Project format 5.
 - A Markers button in the tool toolbar detects ArUco markers in the current image.
 - The About window shows real screenshots in place of the grey placeholders. `npm run docs:screenshots` makes
   them from the bundled examples (`scripts/docs-screenshots.ts`) and saves them in `public/docs/screenshots/`.
@@ -96,6 +102,7 @@
   The examples and test fixtures are converted.
 
 ### Removed
+- "Make points lie on circle", which the solver ignored, and the old Circle tool, which did nothing.
 - `ProjectionConstraint`: the solver never used it, the app never created one, and image points do its job.
   No example, fixture or stored project contains one.
 - The load-time migration of old line directions (`entities/migrations`), now part of the converter.

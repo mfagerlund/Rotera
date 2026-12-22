@@ -1,6 +1,7 @@
 import type { IconDefinition } from '@fortawesome/free-solid-svg-icons'
 import {
   faBullseye,
+  faCircleNotch,
   faDrawPolygon,
   faLocationDot,
   faQrcode,
@@ -77,6 +78,14 @@ export function getEntitySummaries(project: Project): EntitySummary[] {
       icon: faQrcode,
       count: project.arucoMarkers.size,
       detail: `${Array.from(project.arucoMarkers).filter(marker => marker.isAnchored).length} anchored`
+    },
+    {
+      popup: 'showCirclesPopup',
+      label: 'Circles',
+      statusBarLabel: 'Circles',
+      icon: faCircleNotch,
+      count: project.circles.size,
+      detail: `${Array.from(project.circles).filter(circle => circle.radiusIsKnown).length} with known diameter`
     },
     {
       popup: 'showCoplanarConstraintsPopup',

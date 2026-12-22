@@ -15,6 +15,8 @@ import ImagePointsManager, { ImagePointReference } from '../ImagePointsManager'
 import ConstraintsManager from '../ConstraintsManager'
 import CoplanarConstraintsManager from '../CoplanarConstraintsManager'
 import ArucoMarkersManager from '../ArucoMarkersManager'
+import { CirclesManager } from '../CirclesManager'
+import type { Circle } from '../../entities/circle'
 import type { ArucoMarker } from '../../entities/aruco-marker'
 import WorldPointEditor from '../WorldPointEditor'
 import { VanishingPointQualityWindow } from '../VanishingPointQualityWindow'
@@ -72,6 +74,11 @@ interface BottomPanelProps {
   onDeleteArucoMarker: (marker: ArucoMarker) => void
   onDeleteAllArucoMarkers: () => void
   onSelectArucoMarker: (marker: ArucoMarker) => void
+  selectedCircles: Circle[]
+  onEditCircle: (circle: Circle) => void
+  onDeleteCircle: (circle: Circle) => void
+  onDeleteAllCircles: () => void
+  onSelectCircle: (circle: Circle) => void
   project: Project | null
   onOptimizationStart?: () => void
   onOptimizationComplete: (success: boolean, message: string) => void
@@ -135,6 +142,11 @@ export const BottomPanel: React.FC<BottomPanelProps> = observer(({
   onDeleteArucoMarker,
   onDeleteAllArucoMarkers,
   onSelectArucoMarker,
+  selectedCircles,
+  onEditCircle,
+  onDeleteCircle,
+  onDeleteAllCircles,
+  onSelectCircle,
   project,
   onOptimizationStart,
   onOptimizationComplete,
@@ -244,6 +256,19 @@ export const BottomPanel: React.FC<BottomPanelProps> = observer(({
           onDeleteMarker={onDeleteArucoMarker}
           onDeleteAllMarkers={onDeleteAllArucoMarkers}
           onSelectMarker={onSelectArucoMarker}
+        />
+      )}
+
+      {project && (
+        <CirclesManager
+          isOpen={entityPopups.showCirclesPopup}
+          onClose={() => onClosePopup('showCirclesPopup')}
+          project={project}
+          selectedCircles={selectedCircles}
+          onEditCircle={onEditCircle}
+          onDeleteCircle={onDeleteCircle}
+          onDeleteAllCircles={onDeleteAllCircles}
+          onSelectCircle={onSelectCircle}
         />
       )}
 

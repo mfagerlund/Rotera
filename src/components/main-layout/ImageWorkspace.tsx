@@ -8,6 +8,7 @@ import { Line as LineEntity } from '../../entities/line'
 import type { ImageViewerPropsBase } from '../image-viewer/types'
 import { VanishingLine } from '../../entities/vanishing-line'
 import type { ArucoMarker } from '../../entities/aruco-marker'
+import type { Circle } from '../../entities/circle'
 import { VisibilitySettings, LockSettings } from '../../types/visibility'
 import { ToolContext } from '../../types/tool-context'
 
@@ -16,6 +17,7 @@ interface ImageWorkspaceProps {
   isLoopTraceActive: boolean
   isVanishingLineActive?: boolean
   onEdgeStroke?: ImageViewerPropsBase['onEdgeStroke']
+  curveClickTool?: ImageViewerPropsBase['curveClickTool']
   currentVanishingLineAxis?: 'x' | 'y' | 'z'
   image: Viewpoint | null
   imageViewerRef: React.RefObject<ImageViewerRef>
@@ -44,6 +46,8 @@ interface ImageWorkspaceProps {
   selectedVanishingLines?: VanishingLine[]
   markers: Set<ArucoMarker>
   selectedMarkers: ArucoMarker[]
+  circles: Set<Circle>
+  selectedCircles: Circle[]
   visibility?: VisibilitySettings
   locking?: LockSettings
   toolContext?: ToolContext
@@ -78,12 +82,15 @@ const ImageWorkspace: React.FC<ImageWorkspaceProps> = ({
   isLoopTraceActive,
   isVanishingLineActive,
   onEdgeStroke,
+  curveClickTool,
   currentVanishingLineAxis,
   onCreateVanishingLine,
   onVanishingLineClick,
   selectedVanishingLines,
   markers,
   selectedMarkers,
+  circles,
+  selectedCircles,
   visibility,
   locking,
   toolContext,
@@ -149,12 +156,15 @@ const ImageWorkspace: React.FC<ImageWorkspaceProps> = ({
           isLoopTraceActive={isLoopTraceActive}
           isVanishingLineActive={isVanishingLineActive}
           onEdgeStroke={onEdgeStroke}
+          curveClickTool={curveClickTool}
           currentVanishingLineAxis={currentVanishingLineAxis}
           onCreateVanishingLine={onCreateVanishingLine}
           onVanishingLineClick={onVanishingLineClick}
           selectedVanishingLines={selectedVanishingLines}
           markers={markers}
           selectedMarkers={selectedMarkers}
+          circles={circles}
+          selectedCircles={selectedCircles}
           visibility={visibility}
           locking={locking}
           toolContext={toolContext}

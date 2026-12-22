@@ -1,4 +1,5 @@
 import { useCallback, RefObject } from 'react'
+import type { CurveClickHandlers } from '../../../hooks/useCircleTool'
 import { WorldPoint } from '../../../entities/world-point'
 import { Line } from '../../../entities/line'
 import type { EdgeSegment } from '../../../entities/imagePoint'
@@ -28,6 +29,7 @@ export interface UseImageViewerEventsParams {
   isLoopTraceActive: boolean
   isVanishingLineActive: boolean
   onEdgeStroke?: (stroke: EdgeSegment, searchRadius: number) => void
+  curveClickTool?: CurveClickHandlers
   currentVanishingLineAxis?: VanishingLineAxis
   onPointClick: (worldPoint: WorldPoint, ctrlKey: boolean, shiftKey: boolean) => void
   onLineClick?: (lineEntity: Line, ctrlKey: boolean, shiftKey: boolean) => void
@@ -42,6 +44,9 @@ export interface UseImageViewerEventsParams {
   onMousePositionChange?: (position: { u: number; v: number } | null) => void
   onEscapePressed?: () => void
 }
+
+/** How near a click on a curve, in canvas pixels, a press takes hold of it */
+const GRAB_CANVAS = 10
 
 /** Movement, in canvas pixels, that makes a press a stroke. */
 const MIN_STROKE_CANVAS_LENGTH = 6
@@ -74,6 +79,7 @@ export function useImageViewerEvents({
   isLoopTraceActive,
   isVanishingLineActive,
   onEdgeStroke,
+  curveClickTool,
   currentVanishingLineAxis,
   onPointClick,
   onLineClick,
@@ -90,7 +96,7 @@ export function useImageViewerEvents({
 }: UseImageViewerEventsParams): UseImageViewerEventsReturn {
 
   const placementModeActive = placementMode?.active ?? false
-  const creationContextActive = placementModeActive || isPointCreationActive || isLoopTraceActive || isVanishingLineActive || !!onEdgeStroke
+  const creationContextActive = placementModeActive || isPointCreationActive || isLoopTraceActive || isVanishingLineActive || !!onEdgeStroke || !!curveClickTool
   const isPlacementInteractionActive = pointDragState.isDraggingPoint || precisionDragState.isDragDropActive || creationContextActive
 
   // Pan and zoom handlers
@@ -171,7 +177,10 @@ export function useImageViewerEvents({
       panAndZoom.startPan(x, y)
       event.preventDefault()
     } else if (event.button === 0) {
-      if (onEdgeStroke) {
+      if (curveClickTool) {
+        const at = transform.canvasToImageCoords(x, y)
+        if (at) curveClickTool.press(at, GRAB_CANVAS / imageViewerState.scale)
+      } else if (onEdgeStroke) {
         if (!vanishingLineDragState.edgeStrokeStart) {
           vanishingLineDragState.setEdgeStrokeStart(transform.canvasToImageCoords(x, y))
         }
@@ -206,6 +215,8 @@ export function useImageViewerEvents({
     placementMode,
     isVanishingLineActive,
     onEdgeStroke,
+    curveClickTool,
+    imageViewerState,
     onCreateVanishingLine,
     onCreatePoint,
     panAndZoom,
@@ -236,6 +247,8 @@ export function useImageViewerEvents({
     } else if (pointDragState.draggedPoint && onMovePoint) {
       pointDrag.updatePointDrag(x, y)
     } else {
+      const at = transform.canvasToImageCoords(x, y)
+      if (at) curveClickTool?.drag(at)
       pointDrag.handleHoverDuringPlacement(x, y)
 
       const nearbyPoint = selectionManager.findNearbyPoint(x, y)
@@ -260,6 +273,7 @@ export function useImageViewerEvents({
     selectionManager,
     transform,
     onMovePoint,
+    curveClickTool,
     onMousePositionChange,
     onPointHover,
     panAndZoom,
@@ -285,12 +299,14 @@ export function useImageViewerEvents({
 
   const handleMouseUp = useCallback((event: React.MouseEvent) => {
     finishEdgeStroke(event)
+    curveClickTool?.release()
     panAndZoom.stopPan()
     pointDrag.stopPointDrag()
     vanishingLineDrag.stopVanishingLineDrag()
-  }, [finishEdgeStroke, panAndZoom, pointDrag, vanishingLineDrag])
+  }, [finishEdgeStroke, curveClickTool, panAndZoom, pointDrag, vanishingLineDrag])
 
   const handleMouseLeave = useCallback(() => {
+    curveClickTool?.release()
     panAndZoom.stopPan()
     pointDragState.setHoveredPoint(null)
     pointDragState.setHoveredLine(null)
@@ -306,11 +322,19 @@ export function useImageViewerEvents({
 
     pointDrag.stopPointDrag()
     vanishingLineDrag.stopVanishingLineDrag()
-  }, [pointDragState, onPointHover, onMousePositionChange, panAndZoom, pointDrag, vanishingLineDrag])
+  }, [curveClickTool, pointDragState, onPointHover, onMousePositionChange, panAndZoom, pointDrag, vanishingLineDrag])
 
   const handleContextMenu = useCallback((event: React.MouseEvent) => {
-    clickHandlers.handleContextMenu(event)
-  }, [clickHandlers])
+    const canvas = canvasRef.current
+    if (!curveClickTool || !canvas) {
+      clickHandlers.handleContextMenu(event)
+      return
+    }
+    event.preventDefault()
+    const rect = canvas.getBoundingClientRect()
+    const at = transform.canvasToImageCoords(event.clientX - rect.left, event.clientY - rect.top)
+    if (at) curveClickTool.removeAt(at, GRAB_CANVAS / imageViewerState.scale)
+  }, [canvasRef, clickHandlers, curveClickTool, transform, imageViewerState])
 
   const handleWheel = useCallback((event: React.WheelEvent) => {
     panAndZoom.handleWheel(event)

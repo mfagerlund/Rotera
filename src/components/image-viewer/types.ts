@@ -2,6 +2,8 @@ import type { EdgeSegment } from '../../entities/imagePoint'
 import { Viewpoint } from '../../entities/viewpoint'
 import { WorldPoint } from '../../entities/world-point'
 import type { ArucoMarker } from '../../entities/aruco-marker'
+import type { CurveClickHandlers } from '../../hooks/useCircleTool'
+import type { Circle } from '../../entities/circle'
 import { VanishingLine, VanishingLineAxis } from '../../entities/vanishing-line'
 
 export interface CanvasPoint {
@@ -58,6 +60,8 @@ export interface ImageViewerPropsBase {
   isVanishingLineActive?: boolean
   /** Set while the corner tool is active: a stroke along an edge, and how far from it to look for the edge. */
   onEdgeStroke?: (stroke: EdgeSegment, searchRadius: number) => void
+  /** Set while clicks go to a curve */
+  curveClickTool?: CurveClickHandlers
   currentVanishingLineAxis?: VanishingLineAxis
   visibility?: VisibilitySettings
   locking?: LockSettings
@@ -75,6 +79,8 @@ export interface ImageViewerRenderState {
   selectedVanishingLines: VanishingLine[]
   markers: Set<ArucoMarker>
   selectedMarkers: ArucoMarker[]
+  circles: Set<Circle>
+  selectedCircles: Circle[]
   constraintHighlightedPoints: WorldPoint[]
   hoveredConstraintId: string | null
   hoveredWorldPoint: WorldPoint | null
@@ -93,6 +99,7 @@ export interface ImageViewerRenderState {
   isLoopTraceActive: boolean
   isVanishingLineActive: boolean
   isEdgeCornerActive: boolean
+  isCurveClickActive: boolean
   currentVanishingLineAxis: VanishingLineAxis | undefined
   isDraggingVanishingLine: boolean
   draggedVanishingLine: VanishingLine | null

@@ -100,6 +100,14 @@ export class Circle implements ISerializable<CircleDto>, ISelectable {
     return Array.from(new Set(Array.from(this.clicks, click => click.viewpoint)))
   }
 
+  /** Distance in pixels between the clicks and the solved outline; null before a solve. */
+  get rmsPixels(): number | null {
+    const solved = Array.from(this.clicks).filter(click => click.lastResiduals.length > 0)
+    if (solved.length === 0) return null
+    const sum = solved.reduce((total, { lastResiduals: [du, dv] }) => total + du * du + dv * dv, 0)
+    return Math.sqrt(sum / solved.length)
+  }
+
   clicksIn(viewpoint: Viewpoint): CurveClick[] {
     return Array.from(this.clicks).filter(click => click.viewpoint === viewpoint)
   }

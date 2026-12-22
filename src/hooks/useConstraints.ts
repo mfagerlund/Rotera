@@ -100,12 +100,6 @@ export const useConstraints = (
         icon: '⊥',
         tooltip: 'Make lines perpendicular',
         enabled: lineCount === 2
-      },
-      {
-        type: 'points_equal_distance',
-        icon: '○',
-        tooltip: `Make points lie on circle`,
-        enabled: pointCount >= 3
       }
     ]
   }, [])
@@ -220,16 +214,6 @@ export const useConstraints = (
       )
     }
 
-    // Circle constraints (3+ points)
-    if (pointCount >= 3) {
-      constraints.push({
-        type: 'points_equal_distance',
-        icon: '○',
-        tooltip: `Make ${pointCount} points lie on circle`,
-        enabled: true
-      })
-    }
-
     return constraints
   }, [])
 
@@ -307,7 +291,6 @@ export const useConstraints = (
             )
           }
         }
-        // TODO: Add support for circle/equal distances constraint
         break
       }
 
@@ -538,9 +521,6 @@ function getInitialConstraintParameters(
         // Angle between two lines - pass the Line objects directly
         params.line1 = selectedLines[0]
         params.line2 = selectedLines[1]
-      } else if (selectedPoints.length > 3) {
-        // Circle constraint: multiple points
-        params.points = selectedPoints
       }
       break
 
