@@ -8,6 +8,7 @@ import { useSyncExternalStore } from 'react'
 import { DocstoreClient } from '../../docstore/core/client.ts'
 import { DocstoreWorkspace } from '../../docstore/browser/workspace.ts'
 import type { ReadableStore } from '../../docstore/browser/store.ts'
+import type { SignOutResult } from '../../docstore/browser/sync.ts'
 import { dirOf } from '../../docstore/core/paths.ts'
 import { localStorageTokens } from '../../docstore/index.ts'
 import { DOCSTORE_APP, DOCSTORE_URL, PROJECT_KIND } from './config'
@@ -44,9 +45,14 @@ export function signInWithGoogle(): Promise<boolean> {
   })
 }
 
-export async function signOut(): Promise<void> {
-  await cloud.signOut()
-  location.reload()
+/**
+ * Send what is still waiting, then sign out and reload. Signing out empties this browser's copy of
+ * the account, so while anything is unsent it refuses and says what; `discard` loses it.
+ */
+export async function signOut(options: { discard?: boolean } = {}): Promise<SignOutResult> {
+  const result = await cloud.signOut(options)
+  if (result.ok) location.reload()
+  return result
 }
 
 /** How many projects were made on this device while signed out. */
