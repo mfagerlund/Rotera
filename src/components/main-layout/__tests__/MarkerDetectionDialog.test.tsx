@@ -27,11 +27,11 @@ describe('MarkerDetectionDialog', () => {
     expect(input.value).toBe('')
     expect(input.parentElement?.textContent).toContain('mm')
     expect(screen.getByText(/Leave empty if you can't measure it/)).toBeTruthy()
-    expect(screen.getByText(/Scale unknown/)).toBeTruthy()
+    expect(screen.getByText(/Without a size/)).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Rotera sheet printed at 100 %: 5 cm' }))
     expect(input.value).toBe('50')
-    expect(screen.queryByText(/Scale unknown/)).toBeNull()
+    expect(screen.queryByText(/Without a size/)).toBeNull()
 
     fireEvent.change(input, { target: { value: '48.5' } })
     fireEvent.click(apply)

@@ -33,15 +33,18 @@ export function generateCalibrationSheet(markerId: number): string {
   const scaleFactor = markerSizeMm / markSize // mm per viewBox unit
   const quietZoneMm = scaleFactor // 1 cell of white border required for detection
 
+  // A square too wide for the margin on both sides is centered, so that all of it is on the page
+  const leftMm = Math.min(MARGIN_MM, (A4_WIDTH_MM - markerSizeMm) / 2)
+
   // Offset SVG so the visible black border starts at the page margin.
   // The left/top quiet zone extends into the margin area (page edge = white contrast).
-  const svgX = MARGIN_MM - quietZoneMm
+  const svgX = leftMm - quietZoneMm
   const svgY = MARGIN_MM - quietZoneMm
 
   // Gap between marker BR corner and axis origin, rounded to nearest 1cm.
   // Must exceed the quiet zone (s/7) to avoid breaking ArUco detection.
   const gapMm = getMarkerGapMeters(def) * 1000
-  const originX = MARGIN_MM + markerSizeMm + gapMm
+  const originX = leftMm + markerSizeMm + gapMm
   const originY = MARGIN_MM + markerSizeMm + gapMm
 
   // Available space for axes (clamped to A4 edges)
@@ -68,7 +71,7 @@ export function generateCalibrationSheet(markerId: number): string {
 
   // Size and print instruction, outside the quiet zone: right of the marker, or below one that fills the width
   const fitsBeside = markerSizeMm <= 100
-  const noteX = fitsBeside ? MARGIN_MM + markerSizeMm + quietZoneMm + 2 : MARGIN_MM
+  const noteX = fitsBeside ? leftMm + markerSizeMm + quietZoneMm + 2 : leftMm
   const noteY = fitsBeside ? MARGIN_MM + 4 : MARGIN_MM + markerSizeMm + quietZoneMm + 5
   const note = [`Black square's edge: ${def.label}`, 'Print at 100 % (not fit to page);', 'measure the black square to check']
   note.forEach((line, i) => {
@@ -117,7 +120,7 @@ export function generateCalibrationSheet(markerId: number): string {
   // Verification ruler at bottom
   const rulerY = A4_HEIGHT_MM - MARGIN_MM - 8
   const verifyLengthMm = markerSizeMm
-  const rulerX = MARGIN_MM
+  const rulerX = leftMm
   svg += `  <line x1="${rulerX}" y1="${rulerY}" x2="${rulerX + verifyLengthMm}" y2="${rulerY}" stroke="black" stroke-width="0.5"/>\n`
   svg += `  <line x1="${rulerX}" y1="${rulerY - 2}" x2="${rulerX}" y2="${rulerY + 2}" stroke="black" stroke-width="0.5"/>\n`
   svg += `  <line x1="${rulerX + verifyLengthMm}" y1="${rulerY - 2}" x2="${rulerX + verifyLengthMm}" y2="${rulerY + 2}" stroke="black" stroke-width="0.5"/>\n`

@@ -63,7 +63,7 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
   const createsAnchor = existingMarkers.length === 0
   const createsMarker = choices.includes(null)
   const sizeInvalid = choices.some((choice, i) => choice === null && sizes[i] !== '' && !isValidMarkerSize(Number(sizes[i])))
-  const scaleUnknown = createsAnchor && sizes.every(size => size === '')
+  const anchorUnsized = createsAnchor && sizes.every(size => size === '')
   const setSize = (index: number, size: string) => setSizes(sizes.map((old, j) => (j === index ? size : old)))
 
   const handleApply = (event: React.FormEvent) => {
@@ -176,9 +176,9 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
                     marker still fixes shape and orientation, but not scale.
                   </div>
                 )}
-                {scaleUnknown && (
+                {anchorUnsized && (
                   <div style={{ fontSize: '12px', color: '#f39c12', marginTop: '6px' }}>
-                    Scale unknown: until something else gives a length, the first marker&apos;s edge counts as 1 {project.worldUnit}.
+                    Without a size, the scale has to come from something else, such as a known distance. If nothing gives it, the first marker&apos;s edge counts as 1 {project.worldUnit}.
                   </div>
                 )}
                 {chosenTwice && (

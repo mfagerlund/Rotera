@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Fixed
+- The 20 cm calibration sheet no longer runs 5 mm off the right edge of the A4 page, which cut the square.
 - Marker detection failed on rotera.xyz ("AR is undefined"): the production build lost js-aruco2's exports,
   which the library publishes through top-level `this`. `vite.config.ts` rewrites them to `exports`.
 - A camera placed from a flat marker could start tilted the wrong way and stay there. The initial pose now tries both
