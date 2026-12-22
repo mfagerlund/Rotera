@@ -53,7 +53,7 @@ The stored edges are an optional field (`cornerEdges`), so the project format ve
 ## The strokes used
 
 One line per corner and image. A pair of pixel positions is a stroke. A name with two numbers is a stroke from the
-clicked corner towards that clicked point, between those two percentages of the distance. The search radius was 3 px.
+clicked corner towards that clicked point, between those two distances in pixels. The search radius was 3 px.
 
 ```
  'WP1@1':[['WP6',10,90],[[578,446],[628,386]]],
