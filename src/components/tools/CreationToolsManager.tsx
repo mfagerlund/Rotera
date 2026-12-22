@@ -3,13 +3,16 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react'
 import { observer } from 'mobx-react-lite'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faLocationDot, faRuler, faSquare, faPaintBrush, faChevronLeft, faLink, faDraftingCompass, faThumbTack } from '@fortawesome/free-solid-svg-icons'
+import { faLocationDot, faRuler, faSquare, faPaintBrush, faChevronLeft, faLink, faDraftingCompass, faThumbTack, faCropSimple } from '@fortawesome/free-solid-svg-icons'
 import { faCircle as faCircleRegular } from '@fortawesome/free-regular-svg-icons'
 import LineCreationTool from './LineCreationTool'
 import LoopTraceTool from './LoopTraceTool'
 import OrientationPaintTool from './OrientationPaintTool'
 import CoplanarCreationTool from './CoplanarCreationTool'
 import VanishingLineTool from './VanishingLineTool'
+import EdgeCornerTool from './EdgeCornerTool'
+import type { ActiveTool } from '../../hooks/useMainLayoutState'
+import type { EdgeCornerTool as EdgeCornerToolState } from '../../hooks/useEdgeCornerTool'
 import FloatingWindow from '../FloatingWindow'
 import { Line, LineDirection } from '../../entities/line'
 import { WorldPoint } from '../../entities/world-point'
@@ -22,8 +25,6 @@ import { CoplanarPointsConstraint } from '../../entities/constraints/coplanar-po
 import { Constraint } from '../../entities/constraints/base-constraint'
 import '../../styles/tools.css'
 
-type ToolType = 'select' | 'point' | 'line' | 'plane' | 'circle' | 'loop' | 'vanishing' | 'orientationPaint'
-
 interface LineConstraints {
   name?: string
   color?: string
@@ -35,8 +36,9 @@ interface LineConstraints {
 
 interface CreationToolsManagerProps {
   selectedEntities: ISelectable[]
-  activeTool: ToolType
-  onToolChange: (tool: ToolType) => void
+  activeTool: ActiveTool
+  onToolChange: (tool: ActiveTool) => void
+  edgeCornerTool: EdgeCornerToolState
   currentVanishingLineAxis?: 'x' | 'y' | 'z'
   onVanishingLineAxisChange?: (axis: 'x' | 'y' | 'z') => void
   orientationPaintDirection?: LineDirection
@@ -70,6 +72,7 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
   selectedEntities,
   activeTool,
   onToolChange,
+  edgeCornerTool,
   currentVanishingLineAxis = 'x',
   onVanishingLineAxisChange,
   orientationPaintDirection = 'free',
@@ -148,7 +151,7 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
     })
   }, [onConstructionPreviewChange])
 
-  const handleToolActivation = useCallback((tool: ToolType) => {
+  const handleToolActivation = useCallback((tool: ActiveTool) => {
     if (activeTool === tool) {
       // Deactivate if same tool clicked
       onToolChange('select')
@@ -289,6 +292,16 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
           <span className="tool-icon"><FontAwesomeIcon icon={faLocationDot} /></span>
           {!isCollapsed && <span className="tool-label">Point</span>}
           {!isCollapsed && <span className="tool-shortcut">W</span>}
+        </button>
+
+        <button
+          className={`tool-button ${activeTool === 'edgeCorner' ? 'active' : ''}`}
+          onClick={() => handleToolActivation('edgeCorner')}
+          title="Place a point where two edges intersect (E)"
+        >
+          <span className="tool-icon"><FontAwesomeIcon icon={faCropSimple} /></span>
+          {!isCollapsed && <span className="tool-label">Corner</span>}
+          {!isCollapsed && <span className="tool-shortcut">E</span>}
         </button>
 
         <button
@@ -501,6 +514,22 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
           selectedDirection={orientationPaintDirection}
           onDirectionChange={onOrientationPaintDirectionChange || (() => {})}
         />
+      </FloatingWindow>
+
+      {/* Floating Corner from Edges Tool */}
+      <FloatingWindow
+        title="Corner from Edges"
+        isOpen={activeTool === 'edgeCorner'}
+        onClose={handleToolCancel}
+        storageKey="edge-corner-tool"
+        showOkCancel={true}
+        onOk={edgeCornerTool.confirm}
+        onCancel={handleToolCancel}
+        okDisabled={!edgeCornerTool.corner}
+        minWidth={220}
+        minHeight={40}
+      >
+        <EdgeCornerTool tool={edgeCornerTool} />
       </FloatingWindow>
 
       {/* Floating Vanishing Line Tool */}

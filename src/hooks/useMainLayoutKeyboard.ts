@@ -158,6 +158,9 @@ export function useMainLayoutKeyboard({
           case 'o':
             setActiveTool(activeTool === 'loop' ? 'select' : 'loop')
             break
+          case 'e':
+            setActiveTool(activeTool === 'edgeCorner' ? 'select' : 'edgeCorner')
+            break
           case 'v':
             setActiveTool(activeTool === 'vanishing' ? 'select' : 'vanishing')
             break

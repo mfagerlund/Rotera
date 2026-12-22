@@ -72,6 +72,7 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
   onScaleChange,
   isLoopTraceActive = false,
   isVanishingLineActive = false,
+  onEdgeStroke,
   currentVanishingLineAxis,
   onCreateVanishingLine,
   onVanishingLineClick,
@@ -137,6 +138,7 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
     isPointCreationActive,
     isLoopTraceActive,
     isVanishingLineActive,
+    onEdgeStroke,
     currentVanishingLineAxis,
     onPointClick,
     onLineClick,
@@ -180,7 +182,13 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
   }, [])
 
   const placementModeActive = placementMode?.active ?? false
-  const creationContextActive = placementModeActive || isPointCreationActive || isLoopTraceActive || isVanishingLineActive
+  const isEdgeCornerActive = !!onEdgeStroke
+
+  // A stroke begun in one image, or before the tool was closed, must not continue later.
+  const { setEdgeStrokeStart } = vanishingLineDragState
+  useEffect(() => () => setEdgeStrokeStart(null), [isEdgeCornerActive, image, setEdgeStrokeStart])
+
+  const creationContextActive = placementModeActive || isPointCreationActive || isLoopTraceActive || isVanishingLineActive || isEdgeCornerActive
   const isPlacementInteractionActive = pointDragState.isDraggingPoint || precisionDragState.isDragDropActive || creationContextActive
 
   const renderState = useMemo<ImageViewerRenderState>(() => ({
@@ -205,6 +213,9 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
       type: 'vanishing-line',
       vanishingLineStart: vanishingLineDragState.vanishingLineStart,
       vanishingLineAxis: currentVanishingLineAxis
+    } : isEdgeCornerActive && constructionPreview ? {
+      ...constructionPreview,
+      edgeStrokeStart: vanishingLineDragState.edgeStrokeStart
     } : constructionPreview,
     currentMousePos: imageViewerState.currentMousePos,
     isPrecisionDrag: precisionDragState.isPrecisionDrag,
@@ -213,6 +224,7 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
     isPointCreationActive,
     isLoopTraceActive,
     isVanishingLineActive,
+    isEdgeCornerActive,
     currentVanishingLineAxis,
     isDraggingVanishingLine: vanishingLineDragState.isDraggingVanishingLine,
     draggedVanishingLine: vanishingLineDragState.draggedVanishingLine,
@@ -231,6 +243,7 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
     isLoopTraceActive,
     isPointCreationActive,
     isVanishingLineActive,
+    isEdgeCornerActive,
     lineEntities,
     placementModeActive,
     pointDragState.draggedPoint,
@@ -246,6 +259,7 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
     vanishingLineDragState.draggedVanishingLine,
     vanishingLineDragState.isDraggingVanishingLine,
     vanishingLineDragState.vanishingLineStart,
+    vanishingLineDragState.edgeStrokeStart,
     visibility,
     worldPoints
   ])

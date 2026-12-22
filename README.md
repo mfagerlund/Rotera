@@ -45,6 +45,24 @@ See [BLENDER.md](BLENDER.md) for detailed instructions.
 | **Viewpoint** | A camera with intrinsics and pose |
 | **Constraint** | Geometric relationships: distances, angles, alignments |
 
+## Corner from Edges
+
+Real corners are often rounded or hidden, so a click on them is a guess. The **Corner** tool (E) finds the
+corner from its two edges instead:
+
+1. To re-place an existing point, select it first. With nothing selected, the tool makes a new point.
+2. Drag a short stroke along each edge, or click its two ends. Stay on the straight part: only the stretch you
+   stroke is used, so a rounded corner outside it does no harm.
+3. Each stroke snaps to the image edge with sub-pixel precision. The fitted edges are drawn in cyan and their
+   intersection in magenta. The panel shows how well each edge fits; well under half a pixel rms is good.
+4. Press Enter or OK to place the point, or stroke again to start over.
+
+The edges are saved with the image point. Select the point and open the tool again to get **Snap stored edges**,
+which fits them to the image anew. Moving the point by hand drops them.
+
+Both edges must belong to the same physical corner in every image. On a bevelled part, the outline seen from one
+side is not the same corner as the outline seen from another.
+
 ## Constraints
 
 - **Known coordinates** - Fix any subset of {x, y, z} for a point

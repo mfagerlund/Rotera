@@ -8,6 +8,9 @@
   into a marker.
 - Marker detection handles several markers per image and asks for each one whether it is a marker the
   project already has or a new one. A marker is one fixed placement; a moved print is a new marker.
+- "Corner" tool (E) in the image view: stroke two edges and the image point goes where the fitted edges
+  intersect, for corners that are rounded or hidden. Works for a new point and for the selected one. The two
+  edges are saved with the image point, so it can be snapped again; moving the point by hand drops them.
 - "Entities" menu in the top toolbar: the number of world points (with locked and fully constrained), image
   points, lines, vanishing lines and constraints. Each row opens the same list as the bottom bar; vanishing
   lines open the Vanishing Point Quality window.

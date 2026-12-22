@@ -1,13 +1,6 @@
 import type { ImageLike } from 'js-aruco2'
 import type { DetectedMarkerCorner, MarkerCorners } from './detect-markers'
-
-/** A line as a point on it and a unit direction. */
-interface FittedLine {
-  u: number
-  v: number
-  du: number
-  dv: number
-}
+import { fitLineRobustly, intersectLines, sampleLuminance, type FittedLine } from './edge-line-fit'
 
 const PASSES = 3
 const PROFILE_STEP = 0.25
@@ -20,12 +13,6 @@ const SIDE_START = 0.06
 const SIDE_END = 0.94
 /** An ArUco marker is 7 cells wide; its black border and the white margin around it are one cell each. */
 const CELLS_PER_SIDE = 7
-
-/** sRGB byte to linear light. A blurred edge has its half-way level on the true edge only in linear light. */
-const LINEAR = Float64Array.from({ length: 256 }, (_, i) => {
-  const c = i / 255
-  return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
-})
 
 /**
  * Move whole-pixel marker corners to sub-pixel ones: find the dark-to-bright edge along each side, fit a
@@ -55,7 +42,7 @@ function refineOnce(image: ImageLike, corners: MarkerCorners): MarkerCorners | n
     if (!line) return null
     sides.push(line)
   }
-  const refined = corners.map((_, i) => intersect(sides[(i + 3) % 4], sides[i]))
+  const refined = corners.map((_, i) => intersectLines(sides[(i + 3) % 4], sides[i]))
   return refined.every(c => c !== null) ? refined as MarkerCorners : null
 }
 
@@ -87,7 +74,7 @@ function fitSide(
     if (offset !== null) points.push({ u: u + offset * nu, v: v + offset * nv })
   }
   if (points.length < Math.max(MIN_EDGE_POINTS, count / 2)) return null
-  return fitLineRobustly(points)
+  return fitLineRobustly(points).line
 }
 
 /** Signed distance from (u, v) along the outward normal to where the profile passes half-way from dark to bright. */
@@ -96,7 +83,7 @@ function findEdge(image: ImageLike, u: number, v: number, nu: number, nv: number
   const profile: number[] = []
   for (let i = 0; i < n; i++) {
     const s = -radius + i * PROFILE_STEP
-    const value = sample(image, u + s * nu, v + s * nv)
+    const value = sampleLuminance(image, u + s * nu, v + s * nv)
     if (value === null) return null
     profile.push(value)
   }
@@ -116,55 +103,4 @@ function findEdge(image: ImageLike, u: number, v: number, nu: number, nv: number
     }
   }
   return best
-}
-
-/** Bilinear linear-light brightness at an image position, or null outside the image. */
-function sample(image: ImageLike, u: number, v: number): number | null {
-  const x = u - 0.5
-  const y = v - 0.5
-  const x0 = Math.floor(x)
-  const y0 = Math.floor(y)
-  if (x0 < 0 || y0 < 0 || x0 + 1 >= image.width || y0 + 1 >= image.height) return null
-  const fx = x - x0
-  const fy = y - y0
-  const at = (px: number, py: number) => {
-    const i = (py * image.width + px) * 4
-    return 0.2126 * LINEAR[image.data[i]] + 0.7152 * LINEAR[image.data[i + 1]] + 0.0722 * LINEAR[image.data[i + 2]]
-  }
-  return (1 - fy) * ((1 - fx) * at(x0, y0) + fx * at(x0 + 1, y0)) +
-    fy * ((1 - fx) * at(x0, y0 + 1) + fx * at(x0 + 1, y0 + 1))
-}
-
-/** Total least squares line, refitted without the points that lie far from it. */
-function fitLineRobustly(points: DetectedMarkerCorner[]): FittedLine {
-  let line = fitLine(points)
-  for (let round = 0; round < 3; round++) {
-    const distance = (p: DetectedMarkerCorner) => Math.abs((p.u - line.u) * line.dv - (p.v - line.v) * line.du)
-    const sorted = points.map(distance).sort((x, y) => x - y)
-    const limit = Math.max(0.1, 3 * 1.4826 * sorted[sorted.length >> 1])
-    line = fitLine(points.filter(p => distance(p) <= limit))
-  }
-  return line
-}
-
-function fitLine(points: DetectedMarkerCorner[]): FittedLine {
-  const u = points.reduce((sum, p) => sum + p.u, 0) / points.length
-  const v = points.reduce((sum, p) => sum + p.v, 0) / points.length
-  let uu = 0
-  let uv = 0
-  let vv = 0
-  for (const p of points) {
-    uu += (p.u - u) * (p.u - u)
-    uv += (p.u - u) * (p.v - v)
-    vv += (p.v - v) * (p.v - v)
-  }
-  const angle = 0.5 * Math.atan2(2 * uv, uu - vv)
-  return { u, v, du: Math.cos(angle), dv: Math.sin(angle) }
-}
-
-function intersect(a: FittedLine, b: FittedLine): DetectedMarkerCorner | null {
-  const cross = a.du * b.dv - a.dv * b.du
-  if (Math.abs(cross) < 1e-6) return null
-  const t = ((b.u - a.u) * b.dv - (b.v - a.v) * b.du) / cross
-  return { u: a.u + t * a.du, v: a.v + t * a.dv }
 }

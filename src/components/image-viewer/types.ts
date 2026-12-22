@@ -1,3 +1,4 @@
+import type { EdgeSegment } from '../../entities/imagePoint'
 import { Viewpoint } from '../../entities/viewpoint'
 import { WorldPoint } from '../../entities/world-point'
 import { VanishingLine, VanishingLineAxis } from '../../entities/vanishing-line'
@@ -17,7 +18,7 @@ export type CanvasOffset = CanvasPoint
 export type PanVelocity = CanvasPoint
 
 export interface ConstructionPreview {
-  type: 'line' | 'loop-chain' | 'vanishing-line'
+  type: 'line' | 'loop-chain' | 'vanishing-line' | 'corner-edges'
   pointA?: WorldPoint
   pointB?: WorldPoint
   showToCursor?: boolean
@@ -30,6 +31,10 @@ export interface ConstructionPreview {
   // For vanishing-line type
   vanishingLineStart?: ImageCoords
   vanishingLineAxis?: VanishingLineAxis
+  // For corner-edges type
+  edges?: EdgeSegment[]
+  corner?: ImageCoords | null
+  edgeStrokeStart?: ImageCoords | null
 }
 
 import { Line } from '../../entities/line'
@@ -50,6 +55,8 @@ export interface ImageViewerPropsBase {
   activeConstraintType?: string | null
   constructionPreview?: ConstructionPreview | null
   isVanishingLineActive?: boolean
+  /** Set while the corner tool is active: a stroke along an edge, and how far from it to look for the edge. */
+  onEdgeStroke?: (stroke: EdgeSegment, searchRadius: number) => void
   currentVanishingLineAxis?: VanishingLineAxis
   visibility?: VisibilitySettings
   locking?: LockSettings
@@ -82,6 +89,7 @@ export interface ImageViewerRenderState {
   isPointCreationActive: boolean
   isLoopTraceActive: boolean
   isVanishingLineActive: boolean
+  isEdgeCornerActive: boolean
   currentVanishingLineAxis: VanishingLineAxis | undefined
   isDraggingVanishingLine: boolean
   draggedVanishingLine: VanishingLine | null

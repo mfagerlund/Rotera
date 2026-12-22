@@ -1,3 +1,4 @@
+import type { ConstructionPreview, ImageCoords } from '../types'
 import { RenderParams } from './types'
 
 export function renderConstructionPreview(params: RenderParams): void {
@@ -117,6 +118,11 @@ export function renderConstructionPreview(params: RenderParams): void {
     return
   }
 
+  if (constructionPreview.type === 'corner-edges') {
+    renderCornerEdges(params, constructionPreview)
+    return
+  }
+
   if (constructionPreview.type !== 'line') {
     return
   }
@@ -180,5 +186,46 @@ export function renderConstructionPreview(params: RenderParams): void {
     ctx.lineTo(x2, y2)
     ctx.stroke()
     ctx.setLineDash([])
+  }
+}
+
+function renderCornerEdges({ ctx, scale, offset, currentMousePos }: RenderParams, preview: ConstructionPreview): void {
+  const toCanvas = ({ u, v }: ImageCoords) => ({ x: u * scale + offset.x, y: v * scale + offset.y })
+
+  const strokeLine = (from: { x: number; y: number }, to: { x: number; y: number }, color: string, width: number, dash: number[]) => {
+    ctx.strokeStyle = color
+    ctx.lineWidth = width
+    ctx.setLineDash(dash)
+    ctx.beginPath()
+    ctx.moveTo(from.x, from.y)
+    ctx.lineTo(to.x, to.y)
+    ctx.stroke()
+    ctx.setLineDash([])
+  }
+
+  const corner = preview.corner ? toCanvas(preview.corner) : null
+
+  for (const edge of preview.edges ?? []) {
+    const from = toCanvas(edge.from)
+    const to = toCanvas(edge.to)
+    if (corner) {
+      const near = Math.hypot(from.x - corner.x, from.y - corner.y) < Math.hypot(to.x - corner.x, to.y - corner.y) ? from : to
+      strokeLine(near, corner, '#ffd400', 1, [4, 4])
+    }
+    strokeLine(from, to, '#00e5ff', 1.5, [])
+  }
+
+  if (corner) {
+    ctx.strokeStyle = '#ff2d95'
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.arc(corner.x, corner.y, 6, 0, 2 * Math.PI)
+    ctx.stroke()
+    strokeLine({ x: corner.x - 3, y: corner.y }, { x: corner.x + 3, y: corner.y }, '#ff2d95', 1, [])
+    strokeLine({ x: corner.x, y: corner.y - 3 }, { x: corner.x, y: corner.y + 3 }, '#ff2d95', 1, [])
+  }
+
+  if (preview.edgeStrokeStart && currentMousePos) {
+    strokeLine(toCanvas(preview.edgeStrokeStart), currentMousePos, '#ffffff', 1, [6, 6])
   }
 }

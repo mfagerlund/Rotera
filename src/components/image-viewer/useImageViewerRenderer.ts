@@ -67,6 +67,7 @@ export const useImageViewerRenderer = ({
     isPointCreationActive,
     isLoopTraceActive,
     isVanishingLineActive,
+    isEdgeCornerActive,
     isDraggingVanishingLine,
     draggedVanishingLine,
     visibility
@@ -122,6 +123,7 @@ export const useImageViewerRenderer = ({
         isPointCreationActive,
         isLoopTraceActive,
         isVanishingLineActive,
+    isEdgeCornerActive,
         isDraggingVanishingLine,
         draggedVanishingLine,
         visibility,
@@ -185,6 +187,7 @@ export const useImageViewerRenderer = ({
     isPointCreationActive,
     isLoopTraceActive,
     isVanishingLineActive,
+    isEdgeCornerActive,
     isDraggingVanishingLine,
     draggedVanishingLine,
     canvasToImageCoords,

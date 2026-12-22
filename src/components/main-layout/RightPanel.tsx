@@ -6,6 +6,7 @@ import { Viewpoint } from '../../entities/viewpoint'
 import type { ISelectable } from '../../types/selectable'
 import { ConstructionPreview } from '../image-viewer/types'
 import { ActiveTool } from '../../hooks/useMainLayoutState'
+import type { EdgeCornerTool } from '../../hooks/useEdgeCornerTool'
 import CreationToolsManager from '../tools/CreationToolsManager'
 import ConstraintPropertyPanel from '../ConstraintPropertyPanel'
 import { CoplanarPointsConstraint } from '../../entities/constraints/coplanar-points-constraint'
@@ -76,6 +77,7 @@ interface RightPanelProps {
   onUpdateCoplanarConstraint: (constraint: CoplanarPointsConstraint, updates: { name: string; points: WorldPoint[] }) => void
   onDeleteCoplanarConstraint: (constraint: CoplanarPointsConstraint) => void
   onClearEditingCoplanarConstraint: () => void
+  edgeCornerTool: EdgeCornerTool
   currentVanishingLineAxis: 'x' | 'y' | 'z'
   onVanishingLineAxisChange: (axis: 'x' | 'y' | 'z') => void
   orientationPaintDirection: LineDirection
@@ -114,6 +116,7 @@ export const RightPanel: React.FC<RightPanelProps> = observer(({
   onUpdateCoplanarConstraint,
   onDeleteCoplanarConstraint,
   onClearEditingCoplanarConstraint,
+  edgeCornerTool,
   currentVanishingLineAxis,
   onVanishingLineAxisChange,
   orientationPaintDirection,
@@ -154,6 +157,7 @@ export const RightPanel: React.FC<RightPanelProps> = observer(({
         onUpdateCoplanarConstraint={onUpdateCoplanarConstraint}
         onDeleteCoplanarConstraint={onDeleteCoplanarConstraint}
         onClearEditingCoplanarConstraint={onClearEditingCoplanarConstraint}
+        edgeCornerTool={edgeCornerTool}
         currentVanishingLineAxis={currentVanishingLineAxis}
         onVanishingLineAxisChange={onVanishingLineAxisChange}
         orientationPaintDirection={orientationPaintDirection}

@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { observer } from 'mobx-react-lite'
 import { useEntityProject } from '../../hooks/useEntityProject'
 import { useDomainOperations } from '../../hooks/useDomainOperations'
+import { useEdgeCornerTool } from '../../hooks/useEdgeCornerTool'
+import type { CornerEdges } from '../../entities/imagePoint'
 import { useSelection, useSelectionKeyboard } from '../../hooks/useSelection'
 import { useConstraints } from '../../hooks/useConstraints'
 import { useMainLayoutState, type EntityPopupKey } from '../../hooks/useMainLayoutState'
@@ -10,7 +12,7 @@ import { useMainLayoutKeyboard } from '../../hooks/useMainLayoutKeyboard'
 import { useLayoutState } from './hooks/useLayoutState'
 import { useBottomPanelHandlers } from './hooks/useBottomPanelHandlers'
 import { usePanelHandlers } from './hooks/usePanelHandlers'
-import { ConstructionPreview } from '../image-viewer/types'
+import { ConstructionPreview, ImageCoords } from '../image-viewer/types'
 import { Line as LineEntity, LineDirection } from '../../entities/line'
 import { WorldPoint } from '../../entities/world-point'
 import { VanishingLine } from '../../entities/vanishing-line'
@@ -34,7 +36,7 @@ import { RightPanel } from './RightPanel'
 import { BottomPanel } from './BottomPanel'
 import { StatusBar } from './StatusBar'
 import { VisibilitySettings, LockSettings, DEFAULT_VIEW_SETTINGS } from '../../types/visibility'
-import { ToolContext, SELECT_TOOL_CONTEXT, LINE_TOOL_CONTEXT, VANISHING_LINE_TOOL_CONTEXT, LOOP_TOOL_CONTEXT } from '../../types/tool-context'
+import { ToolContext, SELECT_TOOL_CONTEXT, LINE_TOOL_CONTEXT, VANISHING_LINE_TOOL_CONTEXT, EDGE_CORNER_TOOL_CONTEXT, LOOP_TOOL_CONTEXT } from '../../types/tool-context'
 import type { OpenDocument } from '../../docstore/browser/workspace.ts'
 import { dirOf, joinPath } from '../../docstore/core/paths.ts'
 import { workspace } from '../../services/storage/workspace'
@@ -287,6 +289,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
 
   const toolContext = useMemo((): ToolContext => {
     if (activeTool === 'vanishing') return VANISHING_LINE_TOOL_CONTEXT
+    if (activeTool === 'edgeCorner') return EDGE_CORNER_TOOL_CONTEXT
     if (activeTool === 'loop') return LOOP_TOOL_CONTEXT
     if (activeTool === 'point') return LINE_TOOL_CONTEXT
     return SELECT_TOOL_CONTEXT
@@ -499,6 +502,14 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     setEntityPopup('showVPQualityWindow', true)
   }, [handleEntityClick, setEntityPopup])
 
+  const createWorldPointAt = useCallback((viewpoint: Viewpoint, u: number, v: number, cornerEdges?: CornerEdges) => {
+    const wpNumber = getNextWorldPointNumber(worldPointsArray)
+    const color = generateWorldPointColor(wpNumber - 1)
+    const worldPoint = WorldPoint.create(`WP${wpNumber}`, { color, lockedXyz: [null, null, null] })
+    addImagePointToWorldPoint(worldPoint, viewpoint, u, v, cornerEdges)
+    return worldPoint
+  }, [worldPointsArray, addImagePointToWorldPoint])
+
   const handleImageClick = useCallback((u: number, v: number) => {
     if (!project) return
 
@@ -506,36 +517,27 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
       addImagePointToWorldPoint(placementMode.worldPoint, currentImage, u, v)
       cancelPlacementMode()
     } else if (activeTool === 'point' && currentImage) {
-      const wpNumber = getNextWorldPointNumber(worldPointsArray)
-      const color = generateWorldPointColor(wpNumber - 1)
-      const newWp = WorldPoint.create(`WP${wpNumber}`, { color, lockedXyz: [null, null, null] })
-      project.addWorldPoint(newWp)
-      addImagePointToWorldPoint(newWp, currentImage, u, v)
+      createWorldPointAt(currentImage, u, v)
       setActiveTool('select')
     } else if (activeTool === 'loop' && currentImage) {
-      const wpNumber = getNextWorldPointNumber(worldPointsArray)
-      const color = generateWorldPointColor(wpNumber - 1)
-      const newWp = WorldPoint.create(`WP${wpNumber}`, { color, lockedXyz: [null, null, null] })
-      project.addWorldPoint(newWp)
-      addImagePointToWorldPoint(newWp, currentImage, u, v)
-      addToSelection(newWp)
+      addToSelection(createWorldPointAt(currentImage, u, v))
     }
-  }, [placementMode, currentImage, activeTool, project, worldPointsArray, addImagePointToWorldPoint, cancelPlacementMode, setActiveTool, addToSelection])
+  }, [placementMode, currentImage, activeTool, project, createWorldPointAt, addImagePointToWorldPoint, cancelPlacementMode, setActiveTool, addToSelection])
 
-  const handleMovePoint = useCallback((worldPoint: WorldPoint, u: number, v: number) => {
+  const handleMovePoint = useCallback((worldPoint: WorldPoint, u: number, v: number, cornerEdges?: CornerEdges) => {
     if (currentImage) {
-      // Snap coincident points onto their line in image space
+      // Snap coincident points onto their line in image space; a corner measured from its edges stays put
       let snappedU = u, snappedV = v
-      if (worldPoint.coincidentWithLines.size > 0) {
+      if (!cornerEdges && worldPoint.coincidentWithLines.size > 0) {
         const snapped = snapToCoincidentLine(worldPoint, u, v, currentImage)
         if (snapped) { snappedU = snapped.u; snappedV = snapped.v }
       }
 
       const imagePoint = currentImage.getImagePointsForWorldPoint(worldPoint)[0]
       if (imagePoint) {
-        moveImagePoint(imagePoint, snappedU, snappedV)
+        moveImagePoint(imagePoint, snappedU, snappedV, cornerEdges)
       } else {
-        addImagePointToWorldPoint(worldPoint, currentImage, snappedU, snappedV)
+        addImagePointToWorldPoint(worldPoint, currentImage, snappedU, snappedV, cornerEdges)
       }
 
       // Cascade: if this point is an endpoint of any line, reproject coincident points
@@ -560,6 +562,20 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
       }
     }
   }, [currentImage, moveImagePoint, addImagePointToWorldPoint])
+
+  const handlePlaceCorner = useCallback((target: WorldPoint | null, { u, v }: ImageCoords, edges: CornerEdges) => {
+    if (!currentImage) return
+    if (target) handleMovePoint(target, u, v, edges)
+    else createWorldPointAt(currentImage, u, v, edges)
+    setActiveTool('select')
+  }, [currentImage, handleMovePoint, createWorldPointAt, setActiveTool])
+
+  const edgeCornerTool = useEdgeCornerTool({
+    isActive: activeTool === 'edgeCorner',
+    viewpoint: currentImage,
+    target: selectedPointEntities.length === 1 ? selectedPointEntities[0] : null,
+    onPlaceCorner: handlePlaceCorner
+  })
 
   const handlePlaceWorldPoint = useCallback((worldPoint: WorldPoint, viewpoint: import('../../entities/viewpoint').Viewpoint, u: number, v: number) => {
     addImagePointToWorldPoint(worldPoint, viewpoint, u, v)
@@ -642,10 +658,11 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
       hoveredWorldPoint={hoveredWorldPoint}
       placementMode={placementMode}
       activeConstraintType={activeConstraintType}
-      constructionPreview={constructionPreview}
+      constructionPreview={activeTool === 'edgeCorner' ? edgeCornerTool.preview : constructionPreview}
       isPointCreationActive={activeTool === 'point'}
       isLoopTraceActive={activeTool === 'loop'}
       isVanishingLineActive={activeTool === 'vanishing'}
+      onEdgeStroke={activeTool === 'edgeCorner' ? edgeCornerTool.addStroke : undefined}
       currentVanishingLineAxis={currentVanishingLineAxis}
       onCreateVanishingLine={handleCreateVanishingLine}
       onPointClick={handleEnhancedPointClick}
@@ -672,6 +689,8 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
   ), [
     activeConstraintType,
     constructionPreview,
+    edgeCornerTool.preview,
+    edgeCornerTool.addStroke,
     currentImage,
     activeTool,
     handleEnhancedLineClick,
@@ -847,6 +866,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
                   deleteConstraint(constraint)
                 }}
                 onClearEditingCoplanarConstraint={() => setEditingCoplanarConstraint(null)}
+                edgeCornerTool={edgeCornerTool}
                 currentVanishingLineAxis={currentVanishingLineAxis}
                 onVanishingLineAxisChange={setCurrentVanishingLineAxis}
                 orientationPaintDirection={orientationPaintDirection}

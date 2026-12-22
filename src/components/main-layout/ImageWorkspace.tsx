@@ -5,6 +5,7 @@ import { ConstructionPreview } from '../image-viewer/types'
 import { Viewpoint } from '../../entities/viewpoint'
 import { WorldPoint } from '../../entities/world-point'
 import { Line as LineEntity } from '../../entities/line'
+import type { ImageViewerPropsBase } from '../image-viewer/types'
 import { VanishingLine } from '../../entities/vanishing-line'
 import { VisibilitySettings, LockSettings } from '../../types/visibility'
 import { ToolContext } from '../../types/tool-context'
@@ -13,6 +14,7 @@ interface ImageWorkspaceProps {
   isPointCreationActive: boolean
   isLoopTraceActive: boolean
   isVanishingLineActive?: boolean
+  onEdgeStroke?: ImageViewerPropsBase['onEdgeStroke']
   currentVanishingLineAxis?: 'x' | 'y' | 'z'
   image: Viewpoint | null
   imageViewerRef: React.RefObject<ImageViewerRef>
@@ -72,6 +74,7 @@ const ImageWorkspace: React.FC<ImageWorkspaceProps> = ({
   isPointCreationActive,
   isLoopTraceActive,
   isVanishingLineActive,
+  onEdgeStroke,
   currentVanishingLineAxis,
   onCreateVanishingLine,
   onVanishingLineClick,
@@ -140,6 +143,7 @@ const ImageWorkspace: React.FC<ImageWorkspaceProps> = ({
           isPointCreationActive={isPointCreationActive}
           isLoopTraceActive={isLoopTraceActive}
           isVanishingLineActive={isVanishingLineActive}
+          onEdgeStroke={onEdgeStroke}
           currentVanishingLineAxis={currentVanishingLineAxis}
           onCreateVanishingLine={onCreateVanishingLine}
           onVanishingLineClick={onVanishingLineClick}
