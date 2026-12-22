@@ -30,6 +30,8 @@ export interface SolverStateSnapshot {
     position: [number, number, number];
     rotation: [number, number, number, number];
     focalLength: number;
+    principalPointX: number;
+    principalPointY: number;
   }>;
   circles: Map<Circle, { normal: [number, number, number] | null; radius: number | null }>;
   residual: number;
@@ -60,6 +62,8 @@ export function snapshotSolverState(
       position: [...vp.position] as [number, number, number],
       rotation: [...vp.rotation] as [number, number, number, number],
       focalLength: vp.focalLength,
+      principalPointX: vp.principalPointX,
+      principalPointY: vp.principalPointY,
     });
   }
 
@@ -82,6 +86,8 @@ export function restoreSolverState(snapshot: SolverStateSnapshot): void {
     vp.position = [...state.position] as [number, number, number];
     vp.rotation = [...state.rotation] as [number, number, number, number];
     vp.focalLength = state.focalLength;
+    vp.principalPointX = state.principalPointX;
+    vp.principalPointY = state.principalPointY;
   }
 
   for (const [circle, { normal, radius }] of snapshot.circles) circle.setOptimized(normal, radius);
@@ -449,8 +455,9 @@ export function runStage1Optimization(
   }
 
   if (singleCameraPoints.size > 0) {
+    // A point whose place is known goes there; its lines and rays could only move it off its lock.
     for (const wp of singleCameraPoints) {
-      wp.optimizedXyz = undefined;
+      wp.optimizedXyz = wp.isFullyConstrained() ? (wp.getEffectiveXyz() as [number, number, number]) : undefined;
     }
 
     const initResult = initializeSingleCameraPoints(

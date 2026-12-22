@@ -276,4 +276,19 @@ describe('Regression - Calibration', () => {
     const spread = Math.max(...results) - Math.min(...results)
     expect(spread).toBeLessThan(1)
   })
+
+  // Every Optimize must start from the same place. The first solve moves the principal points; the second one
+  // used to start from them and solved WP7, locked at [0, 0, 10] and joined to the origin by a Z line, to z = 1.99.
+  it('Battery Holder Z Line.rotera - solving again gives the same result', async () => {
+    const jsonData = fs.readFileSync(path.join(FIXTURES_DIR, 'Battery Holder Z Line.rotera'), 'utf8')
+    const project = loadProjectFromJson(jsonData)
+    const rms: number[] = []
+    for (let i = 0; i < 2; i++) {
+      const result = await optimizeProject(project, PRODUCTION_OPTIONS)
+      expectLocksHeld(project)
+      rms.push(result.rmsReprojectionError!)
+    }
+    expect(rms[0]).toBeLessThan(1.5)
+    expect(rms[1]).toBeCloseTo(rms[0], 6)
+  })
 })

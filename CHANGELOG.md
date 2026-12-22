@@ -4,6 +4,11 @@
 
 ### Fixed
 - The 20 cm calibration sheet no longer runs 5 mm off the right edge of the A4 page, which cut the square.
+- Optimizing a project that was already solved could fail with "Solver invariant violated" and leave a collapsed
+  scene, for example after declaring a line between two locked points as Z-aligned. Each solve started from the
+  principal points of the previous one; they now start at the image centers. A locked point clicked in one image
+  only is also placed at its lock instead of along its lines, and falling back to the first solver stage restores
+  the principal points too.
 - Marker detection failed on rotera.xyz ("AR is undefined"): the production build lost js-aruco2's exports,
   which the library publishes through top-level `this`. `vite.config.ts` rewrites them to `exports`.
 - A camera placed from a flat marker could start tilted the wrong way and stay there. The initial pose now tries both

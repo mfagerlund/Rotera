@@ -106,12 +106,10 @@ export function resetCamerasForInitialization(project: Project): void {
       }
     }
 
-    // Principal point should be within image bounds
-    if (v.principalPointX < 0 || v.principalPointX > v.imageWidth ||
-        v.principalPointY < 0 || v.principalPointY > v.imageHeight) {
-      v.principalPointX = v.imageWidth / 2;
-      v.principalPointY = v.imageHeight / 2;
-    }
+    // The user never sets the principal point, so any other value was solved by an earlier run.
+    // Starting from it would place the camera differently than the first solve did.
+    v.principalPointX = v.imageWidth / 2;
+    v.principalPointY = v.imageHeight / 2;
   }
 
   // BUG FIX: Clear optimizedXyz on ALL world points, not just unconstrained
