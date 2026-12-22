@@ -5,6 +5,7 @@
  * never materializing the full Jacobian matrix.
  */
 
+import type { ArucoMarker } from '../../entities/aruco-marker';
 import type { WorldPoint } from '../../entities/world-point/WorldPoint';
 
 /**
@@ -64,6 +65,20 @@ export interface AnalyticalResidualProvider {
   owner?: ResidualOwner;
 }
 
+/** The pose variables of a marker that is solved for, and the corners that follow from them. */
+export interface MarkerPoseVariables {
+  readonly marker: ArucoMarker;
+  readonly positionIndices: readonly [number, number, number];
+  /** Quaternion [w, x, y, z] from the marker frame to the world */
+  readonly rotationIndices: readonly [number, number, number, number];
+  readonly corners: ReadonlyArray<{
+    /** The corner in the marker frame */
+    readonly offset: { x: number; y: number; z: number };
+    /** What getWorldPointIndices returns for the corner: placeholders at or beyond numVariables */
+    readonly indices: readonly [number, number, number];
+  }>;
+}
+
 /**
  * Maps entities to variable indices in the flat optimization array.
  * Built once at solve() start, immutable during optimization.
@@ -82,9 +97,17 @@ export interface VariableLayout {
   /**
    * Returns indices for a world point's [x, y, z].
    * -1 for any locked coordinate.
+   * A corner of a solved marker has no variables of its own: its indices are at or beyond numVariables,
+   * and residuals that use them must go through expressOnMarkerPoses.
    * Takes a WorldPoint object (not string) to handle duplicate names.
    */
   getWorldPointIndices(point: WorldPoint): readonly [number, number, number];
+
+  /** Returns a function that reads a world point's position from the variables, wherever it comes from. */
+  getWorldPointGetter(point: WorldPoint): (variables: Float64Array) => { x: number; y: number; z: number };
+
+  /** The markers whose pose is solved for. */
+  readonly markerPoses: readonly MarkerPoseVariables[];
 
   /**
    * Returns indices for camera position [x, y, z].

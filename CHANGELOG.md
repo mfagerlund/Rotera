@@ -26,6 +26,8 @@
   "Copy N projects from this device to my account" button moves the signed-out work up.
 
 ### Changed
+- The solver moves an ArUco marker as one rigid square of its known size (position and rotation) instead of four
+  free corners. A marker alone is enough to set the scale of a project.
 - Detected marker corners are sub-pixel (lines fitted to the marker sides), and detecting again in an
   image moves the marker's image points instead of adding new ones.
 - The chain rule through the camera pose, the equal-angles and equal-distances gradients and the Jacobian of the

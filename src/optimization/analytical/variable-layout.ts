@@ -8,9 +8,12 @@
  * Free coordinates get sequential indices in the variable array.
  */
 
+import type { ArucoMarker } from '../../entities/aruco-marker';
 import type { WorldPoint } from '../../entities/world-point/WorldPoint';
 import type { IOptimizableCamera } from '../IOptimizable';
-import type { VariableLayout } from './types';
+import { fitMarkerPose, markerCornerOffsets, solvedCornerPositions } from '../marker-pose';
+import { quatRotate } from './quat-rotate';
+import type { MarkerPoseVariables, VariableLayout } from './types';
 
 /**
  * Options for adding a camera to the layout.
@@ -34,6 +37,8 @@ export class VariableLayoutBuilder {
   // Use WorldPoint objects as keys (not names) to handle duplicate names
   private pointIndices = new Map<WorldPoint, [number, number, number]>();
   private pointLockedValues = new Map<WorldPoint, [number | null, number | null, number | null]>();
+
+  private markers: Array<Pick<MarkerPoseVariables, 'marker' | 'positionIndices' | 'rotationIndices'>> = [];
 
   // Camera position indices: [x, y, z], -1 for locked
   private cameraPosIndices = new Map<string, [number, number, number]>();
@@ -99,6 +104,28 @@ export class VariableLayoutBuilder {
       yLocked ? yValue : null,
       zLocked ? zValue : null,
     ]);
+  }
+
+  /**
+   * Add a marker that is solved for as a rigid body: 7 pose variables, starting from the pose that best fits
+   * the corners' current positions. Its corner points must not be added themselves.
+   */
+  addMarker(marker: ArucoMarker): void {
+    const corners = solvedCornerPositions(marker.corners);
+    const { position, rotation } = corners
+      ? fitMarkerPose(corners)
+      : { position: [0, 0, 0], rotation: [1, 0, 0, 0] };
+
+    this.markers.push({
+      marker,
+      positionIndices: [this.allocate(position[0]), this.allocate(position[1]), this.allocate(position[2])],
+      rotationIndices: [
+        this.allocate(rotation[0]),
+        this.allocate(rotation[1]),
+        this.allocate(rotation[2]),
+        this.allocate(rotation[3]),
+      ],
+    });
   }
 
   /**
@@ -209,9 +236,42 @@ export class VariableLayoutBuilder {
     const cameraIntrinsicsIndices = new Map(this.cameraIntrinsicsIndices);
     const cameraIntrinsicsValues = new Map(this.cameraIntrinsicsValues);
 
+    const cornerGetters = new Map<WorldPoint, ReturnType<typeof createPointGetter>>();
+    let nextCornerIndex = numVariables;
+    const markerPoses = this.markers.map((entry): MarkerPoseVariables => {
+      const getPosition = createPointGetter(entry.positionIndices, [null, null, null]);
+      const getRotation = createQuaternionGetter(entry.rotationIndices, [1, 0, 0, 0]);
+      const corners = markerCornerOffsets(entry.marker.size).map(([x, y, z], i) => {
+        const offset = { x, y, z };
+        const corner = entry.marker.corners[i];
+        if (pointIndices.has(corner)) {
+          throw new Error(`Corner "${corner.name}" of marker "${entry.marker.name}" is already in the layout`);
+        }
+        const indices: [number, number, number] = [nextCornerIndex, nextCornerIndex + 1, nextCornerIndex + 2];
+        nextCornerIndex += 3;
+        pointIndices.set(corner, indices);
+        cornerGetters.set(corner, variables => {
+          const centre = getPosition(variables);
+          const rotation = getRotation(variables);
+          const arm = quatRotate(rotation, offset);
+          // quatRotate scales by |q|^2; a marker keeps its size at any quaternion length
+          const lengthSq = rotation.w ** 2 + rotation.x ** 2 + rotation.y ** 2 + rotation.z ** 2;
+          return { x: centre.x + arm.x / lengthSq, y: centre.y + arm.y / lengthSq, z: centre.z + arm.z / lengthSq };
+        });
+        return { offset, indices };
+      });
+      return { ...entry, corners };
+    });
+
     return {
       numVariables,
       initialValues,
+      markerPoses,
+
+      getWorldPointGetter(point: WorldPoint) {
+        return cornerGetters.get(point)
+          ?? createPointGetter(this.getWorldPointIndices(point), pointLockedValues.get(point) ?? [null, null, null]);
+      },
 
       getWorldPointIndices(point: WorldPoint): readonly [number, number, number] {
         const indices = pointIndices.get(point);

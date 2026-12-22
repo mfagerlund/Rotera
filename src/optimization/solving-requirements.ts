@@ -1,4 +1,5 @@
 import type { IViewpoint, IWorldPoint, ILine } from '../entities/interfaces';
+import type { ArucoMarker } from '../entities/aruco-marker';
 import type { WorldPoint } from '../entities/world-point';
 import type { Project } from '../entities/project';
 
@@ -9,11 +10,12 @@ export interface ViewpointPair {
   fullyLockedSharedPoints: IWorldPoint[];
   hasScaleConstraint: boolean;
   scaleInfo?: {
-    type: 'distance' | 'line';
+    type: 'distance' | 'line' | 'marker';
     value: number;
     point1?: IWorldPoint;
     point2?: IWorldPoint;
     line?: ILine;
+    marker?: ArucoMarker;
   };
 }
 
@@ -91,6 +93,15 @@ export function findBestViewpointPair(project: Project): ViewpointPair | null {
         }
       }
 
+      if (!hasScaleConstraint) {
+        const marker = Array.from(project.arucoMarkers).find(candidate =>
+          candidate.corners.every(corner => sharedWorldPoints.includes(corner)));
+        if (marker) {
+          hasScaleConstraint = true;
+          scaleInfo = { type: 'marker', value: marker.size, marker };
+        }
+      }
+
       pairs.push({
         viewpoint1: vp1,
         viewpoint2: vp2,
@@ -160,7 +171,8 @@ export function validateSolvingRequirements(project: Project): SolvingRequiremen
   if (!bestPair.hasScaleConstraint) {
     errors.push('No scale constraint found. Provide either:');
     errors.push('  - Two fully locked world points, OR');
-    errors.push('  - A line with a defined length (targetLength)');
+    errors.push('  - A line with a defined length (targetLength), OR');
+    errors.push('  - An ArUco marker visible in both viewpoints');
     return {
       isValid: false,
       errors,

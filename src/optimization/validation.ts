@@ -16,7 +16,7 @@ export function hasPointsField(c: unknown): c is { points: WorldPoint[] } {
  * Validate that the project has the minimum requirements for optimization.
  *
  * TIER 1: At least one fully constrained point (locked or inferred).
- * TIER 2: Scale constraint (2+ locked points OR line with targetLength).
+ * TIER 2: Scale constraint (2+ locked points OR line with targetLength OR an ArUco marker, whose size is known).
  */
 export function validateProjectConstraints(project: Project): ValidationResult {
   const worldPointArray = Array.from(project.worldPoints) as WorldPoint[];
@@ -38,14 +38,15 @@ export function validateProjectConstraints(project: Project): ValidationResult {
   const hasLengthConstrainedLine = Array.from(project.lines).some(
     line => line.targetLength !== undefined && line.targetLength > 0
   );
-  const hasScaleConstraint = lockedPoints.length >= 2 || hasLengthConstrainedLine;
+  const hasScaleConstraint = lockedPoints.length >= 2 || hasLengthConstrainedLine || project.arucoMarkers.size > 0;
 
   if (!hasScaleConstraint) {
     return {
       valid: false,
       error: 'No scale constraint found. The scene needs a known distance to establish scale. Provide either:\n' +
         '  - Two fully locked world points (the distance between them defines scale), OR\n' +
-        '  - A line with a defined length (targetLength)',
+        '  - A line with a defined length (targetLength), OR\n' +
+        '  - An ArUco marker of known size',
       lockedPoints: lockedPoints.length,
       hasScaleConstraint: false,
     };

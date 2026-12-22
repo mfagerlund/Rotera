@@ -137,6 +137,7 @@ export function runFreeSolve(
     });
 
     pointArray.forEach(p => freeSystem.addPoint(p));
+    project.arucoMarkers.forEach(marker => freeSystem.addMarker(marker));
     lineArray.forEach(l => freeSystem.addLine(l));
     // Only add enabled viewpoints
     const vpArray = (Array.from(project.viewpoints) as Viewpoint[]).filter(vp => vp.enabledInSolve);
@@ -219,6 +220,8 @@ export function runLatePnPInitialization(
       verbose: false,
       optimizeCameraIntrinsics: false,
     });
+
+    project.arucoMarkers.forEach(marker => prelimSystem.addMarker(marker));
 
     const worldPointArray = Array.from(project.worldPoints) as WorldPoint[];
     const initializedCameraSet = new Set(camerasInitialized);
@@ -353,6 +356,7 @@ export function runStage1Optimization(
   });
 
   multiCameraPoints.forEach(p => stage1System.addPoint(p));
+  project.arucoMarkers.forEach(marker => stage1System.addMarker(marker));
   let stage1Lines = 0;
   project.lines.forEach(l => {
     if (multiCameraPoints.has(l.pointA as WorldPoint) && multiCameraPoints.has(l.pointB as WorldPoint)) {
