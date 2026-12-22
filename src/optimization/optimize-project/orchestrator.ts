@@ -11,7 +11,7 @@ import { ImagePoint } from '../../entities/imagePoint';
 import { Line } from '../../entities/line';
 import { initializeWorldPoints as unifiedInitialize } from '../unified-initialization/index';
 import { canInitializeWithVanishingPoints } from '../vanishing-points';
-import { alignSceneToLineDirections, alignSceneToLockedPoints, AlignmentQualityCallback, AlignmentResult } from '../coordinate-alignment/index';
+import { alignSceneToLineDirections, alignSceneToLockedPoints, knownPointsSettleScene, AlignmentQualityCallback, AlignmentResult } from '../coordinate-alignment/index';
 import type { IOptimizableCamera } from '../IOptimizable';
 import { log, logProgress, clearOptimizationLogs, setVerbosity, getBestResidualSoFar } from '../optimization-logger';
 import { initializeCameras } from '../camera-initialization';
@@ -278,9 +278,11 @@ export async function optimizeProject(
       offsetCamerasFromOrigin(viewpointArray, lockedPointsForCheck, axisConstrainedLines);
     }
 
-    const useFreeSolve = usedEssentialMatrix && axisConstrainedLines.length === 0;
+    // Three known points turn the scene better than the direction of a line between points that are still guesses
+    const useFreeSolve = usedEssentialMatrix &&
+      (axisConstrainedLines.length === 0 || (!vpEmHybridApplied && knownPointsSettleScene(worldPointArray)));
     if (useFreeSolve) {
-      log('[FreeSolve] No axis constraints - using free solve then align');
+      log('[FreeSolve] The known points place the scene - using free solve then align');
     }
 
     unifiedInitialize(worldPointArray, lineArray, constraintArray, {
@@ -292,7 +294,7 @@ export async function optimizeProject(
       varyDirections: options._varyDirections,
     });
 
-    if (axisConstrainedLines.length > 0) {
+    if (axisConstrainedLines.length > 0 && !useFreeSolve) {
       // Create quality callback for degenerate Essential Matrix cases
       const qualityCallback: AlignmentQualityCallback | undefined = usedEssentialMatrix
         ? (maxIter: number) => {
@@ -355,7 +357,7 @@ export async function optimizeProject(
       const initializedCameraSet = new Set(camerasInitialized);
       fixCamerasAtLockedPoints(viewpointArray, lockedPointsForCheck, appliedScaleFactor, initializedCameraSet);
 
-    } else if (usedEssentialMatrix && lockedPointsForCheck.length < 2) {
+    } else if (useFreeSolve && lockedPointsForCheck.length < 2) {
       log('[WARN] No axis constraints + <2 locked points - orientation arbitrary');
     }
 

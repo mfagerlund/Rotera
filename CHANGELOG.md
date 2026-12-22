@@ -36,6 +36,9 @@
 - A point whose clicks fit best infinitely far away no longer keeps the solver running until the iteration limit. The
   solver stops once 50 iterations together lower the cost by less than a thousandth.
 - A good final solution was sometimes thrown away for the one of the first solver stage.
+- Projects with camera pairs, such as the spray can, solve faster once clicks are moved or a line is added (spray can:
+  6-67 s to 2-10 s side by side on a busy machine), with the same results. The solver stops trying starts once two
+  agree on a good solution, skips duplicate ones, and lets known points rather than one axis line place the scene.
 - The spray can example solves about 7 times faster (31.4 s to 4.6 s side by side on a busy machine), with the same
   result. A marker on the wrong one of its two tilts is now found after a short solve instead of after full ones that
   ran out of iterations, and placing circles and factoring the equations cost less.

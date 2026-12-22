@@ -73,6 +73,6 @@ fraction of a second. The far starts add 1 to 3 seconds, only when the best star
 Solves that run side by side used to throw away each other's ranking of starting pairs and compute it again for every
 attempt. Each solve now keeps its own, which took the regression test file from 288 to 46 seconds.
 
-Spray Can With Markers is still the slowest project: up to 62 seconds for a variant while 15 others were running, 11 to 19 when it runs alone.
+Spray Can With Markers was the slowest project here; its variants have since been made faster, see `canperf2-report.md`.
 
 Tests: 549 passed, 2 skipped. Duplication is 1.99 % of lines. `check.sh` passes.
