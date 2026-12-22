@@ -49,6 +49,11 @@ export function resetOptimizationState(project: Project): void {
     imagePoint.reprojectedV = undefined;
   }
 
+  // Reset clicks on circles
+  for (const circle of project.circles) {
+    for (const click of circle.clicks) click.lastResiduals = [];
+  }
+
   // Reset lines
   for (const line of project.lines) {
     (line as Line).lastResiduals = [];
@@ -114,6 +119,12 @@ export function resetCamerasForInitialization(project: Project): void {
   const wpArray = Array.from(project.worldPoints) as WorldPoint[];
   for (const wp of wpArray) {
     wp.optimizedXyz = undefined;
+  }
+
+  for (const circle of project.circles) {
+    circle.optimizedNormal = null;
+    circle.optimizedRadius = null;
+    for (const click of circle.clicks) click.optimizedXyz = null;
   }
 }
 

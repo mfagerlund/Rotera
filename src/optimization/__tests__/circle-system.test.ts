@@ -10,7 +10,7 @@ import { nearestAngle, projectCircle } from '../circle-geometry'
 import type { CircleShape } from '../circle-geometry'
 import { ConstraintSystem } from '../constraint-system'
 import { markerCornerPositions } from '../marker-pose'
-import { expectNumericGradients, lookAt, noiseOf, type Vec3 } from './synthetic-photos'
+import { clickOutline, expectNumericGradients, lookAt, noiseOf, type Vec3 } from './synthetic-photos'
 
 function camera(eye: Vec3): Viewpoint {
   const view = Viewpoint.create('V', 'V.png', '', 1000, 800, {
@@ -18,13 +18,6 @@ function camera(eye: Vec3): Viewpoint {
   })
   view.radialDistortion = [0.05, -0.02, 0]
   return view
-}
-
-function clickOutline(circle: Circle, shape: CircleShape, view: Viewpoint, count: number, noise: () => number): void {
-  projectCircle(shape, cameraPoseOf(view), count).slice(0, count).forEach(pixel => {
-    if (!pixel) throw new Error('Behind the camera')
-    circle.addClick(view, pixel[0] + noise(), pixel[1] + noise())
-  })
 }
 
 function at(name: string, xyz: Vec3): WorldPoint {

@@ -21,6 +21,8 @@ import { cameraPoseOf } from './camera-pose';
 import { nearestAngle, solvedCircleShape } from './circle-geometry';
 import type { CircleShape } from './circle-geometry';
 import { circleViews, MIN_CLICKS_TO_PLACE } from './circle-view';
+import { scaleScene } from './initialization-phases';
+import { log } from './optimization-logger';
 
 /** A candidate as one camera sees it: center = from + radius * toCenter */
 interface WorldCandidate {
@@ -116,6 +118,43 @@ export function seedCircles(
   let total = 0;
   for (const group of groupsOf(placeable)) total += seedGroup(group, placed, centers, anchor);
   return total;
+}
+
+/**
+ * Scale the scene so that circles of known radius get their size where two placed photos show them.
+ *
+ * @returns The scale factor applied, or 1 if no circle tells
+ */
+export function applyScaleFromCircles(
+  circles: Iterable<Circle>,
+  points: WorldPoint[],
+  viewpoints: Viewpoint[],
+  placed: ReadonlySet<Viewpoint>
+): number {
+  const ratios: number[] = [];
+  for (const circle of circles) {
+    if (!circle.radiusIsKnown || !circle.radius) continue;
+    const views = circle.viewpoints.filter(vp => placed.has(vp)).flatMap(viewpoint => {
+      // The mirror candidates have nearly the same center, so either will do for its distance
+      const [view] = circleViews(circle.clicksIn(viewpoint), viewpoint);
+      if (!view) return [];
+      const direction = quaternionRotateVector(quaternionInverse(viewpoint.rotation), normalize(view.center));
+      return [{ position: viewpoint.position, direction, distanceInRadii: Math.hypot(...view.center) }];
+    });
+    for (const here of views) {
+      for (const there of views) {
+        if (here === there) continue;
+        const along = alongFirst(here.position, here.direction, there.position, there.direction);
+        if (along !== null && along > 0) ratios.push(circle.radius * here.distanceInRadii / along);
+      }
+    }
+  }
+  if (ratios.length === 0) return 1;
+
+  const factor = ratios.sort((a, b) => a - b)[Math.floor(ratios.length / 2)];
+  log(`[Scale] Circles: scale=${factor.toFixed(3)} from ${ratios.length} pairs of photos`);
+  scaleScene(factor, points, viewpoints);
+  return factor;
 }
 
 /** Circles that share a radius or a line belong together, whether directly or through others. */

@@ -144,10 +144,10 @@ function firstAnchor(viewpoint: Viewpoint, circles: readonly Circle[]): CircleAn
 
 function placeCamera(viewpoint: Viewpoint, scene: CircleScene, placed: ReadonlySet<Viewpoint>): boolean {
   const isFirst = placed.size === 0;
-  const anchor = isFirst
-    ? firstAnchor(viewpoint, scene.circles)
-    : anchorShapes(viewpoint, scene.circles, placed)
-        .sort((a, b) => b.circle.clicksIn(viewpoint).length - a.circle.clicksIn(viewpoint).length)[0];
+  const joining = anchorShapes(viewpoint, scene.circles, placed)
+    .sort((a, b) => b.circle.clicksIn(viewpoint).length - a.circle.clicksIn(viewpoint).length);
+  const anchor = isFirst ? firstAnchor(viewpoint, scene.circles) : joining[0];
+  const offAxis = joining.filter(other => !turnsInPlace(other.shape, anchor.shape));
   const views = new Set([...placed, viewpoint]);
   const start = snapshotSolverState(scene.points, [...views], scene.circles, 0);
 
@@ -159,7 +159,7 @@ function placeCamera(viewpoint: Viewpoint, scene: CircleScene, placed: ReadonlyS
 
   const costOf = (pose: Pose): number => {
     setPose(viewpoint, pose);
-    if (!isFirst) return othersError(scene.circles, viewpoint, placed);
+    if (!isFirst) return squaredShapeErrors(joining.filter(other => turnsInPlace(other.shape, anchor.shape)), viewpoint);
     return seedCircles(scene.circles, new Set([viewpoint]), {
       circle: anchor.circle,
       shape: { ...anchor.shape, radius: pose.radius },
@@ -180,7 +180,7 @@ function placeCamera(viewpoint: Viewpoint, scene: CircleScene, placed: ReadonlyS
 
   const candidates = promising
     .flatMap(({ pose, cost }) =>
-      spins(pose, anchor.shape, spun => pointsError(viewpoint, spun, seenPoints, placed, inWorldFrame, scene.circles))
+      spins(pose, anchor.shape, spun => pointsError(viewpoint, spun, seenPoints, placed, inWorldFrame, offAxis))
         .map(spun => ({ pose: spun.pose, cost: cost + spun.cost })))
     .sort((a, b) => a.cost - b.cost)
     .slice(0, MAX_SOLVED);
@@ -208,11 +208,17 @@ function placeCamera(viewpoint: Viewpoint, scene: CircleScene, placed: ReadonlyS
   return best !== null;
 }
 
-/** How far the placed circles are from this camera's clicks on them, those off the common axis included */
-function othersError(circles: readonly Circle[], viewpoint: Viewpoint, placed: ReadonlySet<Viewpoint>): number {
+/** Whether a turn about the axis of the second circle leaves the first one as it is */
+function turnsInPlace(circle: CircleShape, about: CircleShape): boolean {
+  const axis = normalize(about.normal);
+  const between = subtract(circle.center, about.center);
+  const offAxis = Math.hypot(...subtract(between, scale(axis, dot(between, axis))));
+  return degreesBetweenAxes(circle.normal, axis) < 1 && offAxis < 0.01 * about.radius;
+}
+
+function squaredShapeErrors(anchors: readonly CircleAnchor[], viewpoint: Viewpoint): number {
   const view = new Set([viewpoint]);
-  return anchorShapes(viewpoint, circles, placed).reduce(
-    (sum, { circle, shape }) => sum + squaredShapeError(circle, shape, view), 0);
+  return anchors.reduce((sum, { circle, shape }) => sum + squaredShapeError(circle, shape, view), 0);
 }
 
 function setPose(viewpoint: Viewpoint, { position, rotation, focalLength }: Pose): void {
@@ -307,14 +313,14 @@ function spins(pose: Pose, shape: CircleShape, costOf: (pose: Pose) => number): 
   return minima.length > 0 ? minima.slice(0, 2) : [scanned[0]];
 }
 
-/** How badly a turned pose fits what is off the axis: known points, points other cameras see, other placed circles */
+/** How badly a turned pose fits what is off the axis: known points, points other cameras see, placed circles */
 function pointsError(
   viewpoint: Viewpoint,
   pose: Pose,
   points: readonly WorldPoint[],
   placed: ReadonlySet<Viewpoint>,
   inWorldFrame: boolean,
-  circles: readonly Circle[]
+  offAxis: readonly CircleAnchor[]
 ): number {
   setPose(viewpoint, pose);
   const camera = cameraPoseOf(viewpoint);
@@ -343,8 +349,7 @@ function pointsError(
       else total += MAX_SQUARED_POINT_ERROR;
     }
   }
-  if (placed.size > 0) total += Math.min(othersError(circles, viewpoint, placed), 1e6);
-  return total;
+  return total + Math.min(squaredShapeErrors(offAxis, viewpoint), 1e6);
 }
 
 /** Tells poses apart that fit equally well: upright, looking from above, with a focal length near the present one */

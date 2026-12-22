@@ -1,6 +1,10 @@
 /** What tests with computed photos share: where a camera looks, repeatable noise, and a check of all gradients. */
 import { cross, normalize, subtract } from '../../utils/vec3'
 import type { AnalyticalResidualProvider, VariableLayout } from '../analytical/types'
+import type { Circle } from '../../entities/circle'
+import type { Viewpoint } from '../../entities/viewpoint'
+import { cameraPoseOf, type CameraPose } from '../camera-pose'
+import { projectCircle, type CircleShape } from '../circle-geometry'
 import { matrixToQuaternion } from '../math-utils-common'
 
 export type Vec3 = [number, number, number]
@@ -19,6 +23,16 @@ export function noiseOf(amplitude: number): () => number {
     state = (state * 48271) % 2147483647
     return amplitude * (2 * state / 2147483647 - 1)
   }
+}
+
+/** Clicks `count` points along the outline of a circle, as seen from `pose`. */
+export function clickOutline(
+  circle: Circle, shape: CircleShape, view: Viewpoint, count: number, noise: () => number, pose: CameraPose = cameraPoseOf(view)
+): void {
+  projectCircle(shape, pose, count).slice(0, count).forEach(pixel => {
+    if (!pixel) throw new Error('Behind the camera')
+    circle.addClick(view, pixel[0] + noise(), pixel[1] + noise())
+  })
 }
 
 /** Compares every gradient of a system with central differences, a little away from its starting values. */
