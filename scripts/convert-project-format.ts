@@ -1,0 +1,56 @@
+/**
+ * Rewrites .rotera files (or exported project .json files) of an older format in the current one, in place.
+ * See format-2.ts and format-3.ts for what changes. Files already in the current format are skipped.
+ *
+ * Usage: npx tsx scripts/convert-project-format.ts [--dry-run] <file or folder> ...
+ */
+import * as fs from 'fs'
+import * as path from 'path'
+import { CURRENT_FORMAT_VERSION, type ProjectDto } from '../src/entities/project/ProjectDto'
+import { convertToFormat2 } from './format-2'
+import { convertToFormat3 } from './format-3'
+
+const args = process.argv.slice(2)
+const dryRun = args.includes('--dry-run')
+const targets = args.filter(a => a !== '--dry-run')
+if (targets.length === 0) {
+  console.error('Usage: npx tsx scripts/convert-project-format.ts [--dry-run] <file or folder> ...')
+  process.exit(1)
+}
+
+function projectFiles(target: string): string[] {
+  if (!fs.statSync(target).isDirectory()) return [target]
+  return fs.readdirSync(target, { recursive: true, encoding: 'utf8' })
+    .filter(f => /\.(rotera|json)$/.test(f))
+    .map(f => path.join(target, f))
+}
+
+for (const file of targets.flatMap(projectFiles)) {
+  const text = fs.readFileSync(file, 'utf8')
+  const source = JSON.parse(text) as { formatVersion?: number; worldPoints?: unknown; viewpoints?: unknown }
+  if (!Array.isArray(source.worldPoints) || !Array.isArray(source.viewpoints)) {
+    console.log(`${file}: skipped, not a project`)
+    continue
+  }
+  if (source.formatVersion === CURRENT_FORMAT_VERSION) {
+    console.log(`${file}: skipped, already format ${CURRENT_FORMAT_VERSION}`)
+    continue
+  }
+  const solution = source.formatVersion === 2 ? null : convertToFormat2(source)
+  const { project, notes } = convertToFormat3(solution?.project ?? source as ProjectDto)
+  const report = solution?.report
+  if (!dryRun) {
+    const eol = text.includes('\r\n') ? '\r\n' : '\n'
+    fs.writeFileSync(file, JSON.stringify(project, null, 2).replace(/\n/g, eol) + (text.endsWith('\n') ? eol : ''))
+  }
+  const details = [
+    `format ${source.formatVersion ?? 0} -> ${CURRENT_FORMAT_VERSION}`,
+    report?.kind,
+    report?.mirroredAxis && `world ${report.mirroredAxis} mirrored`,
+    report?.locksMirrored && 'locks mirrored too',
+    report?.medianError !== undefined && `median ${report.medianError.toFixed(2)} px`,
+    ...(report?.notes ?? []),
+    ...notes,
+  ].filter(Boolean)
+  console.log(`${file}: ${details.join(', ')}`)
+}

@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "name": "Eight Points, VL To Free Points",
   "worldPoints": [
     {
@@ -786,5 +786,6 @@
   "imageHeights": {},
   "lockCameraPoses": false,
   "lastMedianReprojectionError": 52.496399,
-  "lastRmsReprojectionError": 67.553329
+  "lastRmsReprojectionError": 67.553329,
+  "arucoMarkers": []
 }

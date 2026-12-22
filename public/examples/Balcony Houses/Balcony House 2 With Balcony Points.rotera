@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "name": "Balcony House 2 With Balcony Points",
   "worldPoints": [
     {
@@ -788,5 +788,6 @@
   },
   "leftSidebarWidth": 180,
   "imageHeights": {},
-  "lockCameraPoses": false
+  "lockCameraPoses": false,
+  "arucoMarkers": []
 }

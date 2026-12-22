@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "name": "Fixture With 2 Images",
   "worldPoints": [
     {
@@ -716,5 +716,6 @@
       "vanishingLines": false
     },
     "isExpanded": false
-  }
+  },
+  "arucoMarkers": []
 }

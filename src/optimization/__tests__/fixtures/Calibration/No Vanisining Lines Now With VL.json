@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "name": "No Vanisining Lines Now With VL",
   "worldPoints": [
     {
@@ -732,5 +732,6 @@
       "vanishingLines": false
     },
     "isExpanded": false
-  }
+  },
+  "arucoMarkers": []
 }

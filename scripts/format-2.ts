@@ -1,7 +1,6 @@
 /**
  * Converts one project from format 0 or 1 to format 2. Used by the command line script
- * (convert-to-format-2.ts) and by the one-time rescue of old browser storage (legacy-rescue.ts);
- * the app itself opens format 2 only.
+ * (convert-project-format.ts) and by the one-time rescue of old browser storage (legacy-rescue.ts).
  *
  * Format 2 means: the stored solution belongs to the right-handed camera (+X right, +Y down,
  * +Z forward, v = cy + fy*Y/Z). Files of format 1 hold one of three kinds, and only the

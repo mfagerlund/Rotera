@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Added
+- ArUco markers are entities (`ArucoMarker`): printed number, size and four corner points by reference.
+  Project format 3 stores them; `scripts/convert-project-format.ts` turns points named `Marker_<id>_TL`...
+  into a marker.
+- Marker detection handles several markers per image and asks for each one whether it is a marker the
+  project already has or a new one. A marker is one fixed placement; a moved print is a new marker.
 - When the final RMS is 0.5 px or more, the solver names the clicks that do not fit the rest of the project
   (`optimize-project/suspect-clicks.ts`). They appear under Outliers and get the red mark; the solution
   still uses every click.
@@ -18,6 +23,8 @@
   "Copy N projects from this device to my account" button moves the signed-out work up.
 
 ### Changed
+- Detected marker corners are sub-pixel (lines fitted to the marker sides), and detecting again in an
+  image moves the marker's image points instead of adding new ones.
 - Hosted on the Hetzner VPS behind Caddy instead of GitHub Pages: pushes to main build and rsync
   `dist/` to `/var/www/rotera`. The docstore is reached as `https://api.rotera.xyz`, so Google
   sign-in shows rotera.xyz.
@@ -47,8 +54,8 @@
   or returns a non-unit quaternion (`optimize-project/invariants.ts`).
 - Candidate testing probes every sign sibling (inference branch, alignment) of a start before it
   accepts a good-enough result, so the sign is chosen on full cost instead of by queue order.
-- Project format 2: a stored solution belongs to the right-handed camera. The app opens format 2 only
-  and says so for older files. `npx tsx scripts/convert-to-format-2.ts [--dry-run] <file or folder>`
+- Project format 2: a stored solution belongs to the right-handed camera. The app opens the current format
+  only and says so for older files. `npx tsx scripts/convert-project-format.ts [--dry-run] <file or folder>`
   rewrites older projects in place; for a project in the account, `docstore cat <path>` it to a file,
   convert, and `docstore put <path> --file <file>`. The script rewrites stored poses and optimized
   points; coordinate locks change only when signed locks on all three axes form a left-handed frame.

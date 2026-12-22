@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "name": "Minimal 2 Image 2 Axis",
   "worldPoints": [
     {
@@ -592,5 +592,6 @@
       "vanishingLines": false
     },
     "isExpanded": false
-  }
+  },
+  "arucoMarkers": []
 }

@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "name": "Three Boxes",
   "worldPoints": [
     {
@@ -560,5 +560,6 @@
     "isExpanded": false
   },
   "leftSidebarWidth": 180,
-  "imageHeights": {}
+  "imageHeights": {},
+  "arucoMarkers": []
 }

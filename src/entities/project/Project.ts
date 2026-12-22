@@ -3,6 +3,7 @@ import type {Line} from '../line'
 import type {Viewpoint} from '../viewpoint'
 import type {ImagePoint} from '../imagePoint'
 import type {Constraint} from '../constraints'
+import type {ArucoMarker} from '../aruco-marker'
 import { CoplanarPointsConstraint } from '../constraints/coplanar-points-constraint'
 import {makeAutoObservable} from 'mobx'
 import { propagateCoordinateInferences, type InferenceConflict } from '../world-point/coordinate-inference'
@@ -41,6 +42,7 @@ export class Project {
     viewpoints: Set<Viewpoint>
     imagePoints: Set<ImagePoint>
     constraints: Set<Constraint>
+    arucoMarkers: Set<ArucoMarker>
     inferenceConflicts: InferenceConflict[] = []
 
     showPointNames: boolean
@@ -74,6 +76,7 @@ export class Project {
         viewpoints: Set<Viewpoint>,
         imagePoints: Set<ImagePoint>,
         constraints: Set<Constraint>,
+        arucoMarkers: Set<ArucoMarker>,
         showPointNames: boolean,
         autoSave: boolean,
         theme: Theme,
@@ -104,6 +107,7 @@ export class Project {
         this.viewpoints = viewpoints
         this.imagePoints = imagePoints
         this.constraints = constraints
+        this.arucoMarkers = arucoMarkers
         this.showPointNames = showPointNames
         this.autoSave = autoSave
         this.theme = theme
@@ -140,6 +144,7 @@ export class Project {
             new Set<Viewpoint>(),
             new Set<ImagePoint>(),
             new Set<Constraint>(),
+            new Set<ArucoMarker>(),
             true,
             true,
             'dark',
@@ -171,6 +176,7 @@ export class Project {
         viewpoints: Set<Viewpoint>,
         imagePoints: Set<ImagePoint>,
         constraints: Set<Constraint>,
+        arucoMarkers: Set<ArucoMarker>,
         showPointNames: boolean,
         autoSave: boolean,
         theme: Theme,
@@ -202,6 +208,7 @@ export class Project {
             viewpoints,
             imagePoints,
             constraints,
+            arucoMarkers,
             showPointNames,
             autoSave,
             theme,
@@ -235,6 +242,9 @@ export class Project {
 
     removeWorldPoint(point: WorldPoint): void {
         this.worldPoints.delete(point)
+        for (const marker of this.arucoMarkers) {
+            if (marker.corners.includes(point)) this.removeArucoMarker(marker)
+        }
     }
 
     addLine(line: Line): void {
@@ -269,6 +279,15 @@ export class Project {
         this.constraints.delete(constraint)
     }
 
+    addArucoMarker(marker: ArucoMarker): void {
+        this.arucoMarkers.add(marker)
+    }
+
+    /** Removes the marker only; its corner points stay as ordinary world points. */
+    removeArucoMarker(marker: ArucoMarker): void {
+        this.arucoMarkers.delete(marker)
+    }
+
     clear(): void {
         // Clear nested collections first (in case UI holds stale references)
         for (const viewpoint of this.viewpoints) {
@@ -291,6 +310,7 @@ export class Project {
         this.viewpoints.clear()
         this.imagePoints.clear()
         this.constraints.clear()
+        this.arucoMarkers.clear()
         this.inferenceConflicts = []
     }
 
@@ -300,7 +320,8 @@ export class Project {
             lines: this.lines.size,
             viewpoints: this.viewpoints.size,
             imagePoints: this.imagePoints.size,
-            constraints: this.constraints.size
+            constraints: this.constraints.size,
+            arucoMarkers: this.arucoMarkers.size
         }
     }
 

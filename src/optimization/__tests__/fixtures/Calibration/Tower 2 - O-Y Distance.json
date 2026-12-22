@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "name": "Tower 2",
   "worldPoints": [
     {
@@ -1032,5 +1032,6 @@
       "vanishingLines": false
     },
     "isExpanded": false
-  }
+  },
+  "arucoMarkers": []
 }

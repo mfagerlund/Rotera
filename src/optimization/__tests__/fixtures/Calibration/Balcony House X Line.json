@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "name": "Balcony House X Line",
   "worldPoints": [
     {
@@ -586,5 +586,6 @@
   "leftSidebarWidth": 180,
   "imageHeights": {},
   "lockCameraPoses": false,
-  "lastMedianReprojectionError": 0.48541671
+  "lastMedianReprojectionError": 0.48541671,
+  "arucoMarkers": []
 }
