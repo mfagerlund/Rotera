@@ -4,10 +4,11 @@ import type { Point3D, Quaternion, QuaternionGrad } from './gradient-types';
 
 export interface MarkerArmDotGradResult {
   value: number;
+  dedge: number;
   dq: QuaternionGrad;
 }
 
-export function marker_arm_dot(offset: Point3D, q: Quaternion, g: Point3D): number {
+export function marker_arm_dot(offset: Point3D, edge: number, q: Quaternion, g: Point3D): number {
   const _tmp0 = q.x * q.y;
   const _tmp1 = q.w * q.z;
   const _tmp2 = q.x * q.z;
@@ -22,10 +23,10 @@ export function marker_arm_dot(offset: Point3D, q: Quaternion, g: Point3D): numb
   const armX = 2 * ((_tmp0 - _tmp1) * offset.y + (_tmp2 + _tmp3) * offset.z) + (((ww + xx) - yy) - zz) * offset.x;
   const armY = 2 * ((_tmp0 + _tmp1) * offset.x + (_tmp4 - _tmp5) * offset.z) + ((_tmp6 + yy) - zz) * offset.y;
   const armZ = 2 * ((_tmp2 - _tmp3) * offset.x + (_tmp4 + _tmp5) * offset.y) + (_tmp6 - yy + zz) * offset.z;
-  return (g.x * armX + g.y * armY + g.z * armZ) / (ww + xx + yy + zz);
+  return (edge * (g.x * armX + g.y * armY + g.z * armZ)) / (ww + xx + yy + zz);
 }
 
-export function marker_arm_dot_grad(offset: Point3D, q: Quaternion, g: Point3D): MarkerArmDotGradResult {
+export function marker_arm_dot_grad(offset: Point3D, edge: number, q: Quaternion, g: Point3D): MarkerArmDotGradResult {
   const _fwd0 = q.x * q.y;
   const _fwd1 = q.w * q.z;
   const _fwd2 = q.x * q.z;
@@ -40,36 +41,38 @@ export function marker_arm_dot_grad(offset: Point3D, q: Quaternion, g: Point3D):
   const armX = 2 * ((_fwd0 - _fwd1) * offset.y + (_fwd2 + _fwd3) * offset.z) + (((ww + xx) - yy) - zz) * offset.x;
   const armY = 2 * ((_fwd0 + _fwd1) * offset.x + (_fwd4 - _fwd5) * offset.z) + ((_fwd6 + yy) - zz) * offset.y;
   const armZ = 2 * ((_fwd2 - _fwd3) * offset.x + (_fwd4 + _fwd5) * offset.y) + (_fwd6 - yy + zz) * offset.z;
-  const value = (g.x * armX + g.y * armY + g.z * armZ) / (ww + xx + yy + zz);
+  const value = (edge * (g.x * armX + g.y * armY + g.z * armZ)) / (ww + xx + yy + zz);
 
   // Gradients
-  const _tmp3 = q.y * offset.z;
-  const _tmp4 = q.z * offset.y;
-  const _tmp5 = q.w * offset.x;
-  const _tmp0 = 2 * (_tmp3 - _tmp4 + _tmp5);
-  const _tmp9 = q.x * offset.y;
-  const _tmp10 = q.y * offset.x;
-  const _tmp11 = q.w * offset.z;
-  const _tmp6 = 2 * (_tmp9 - _tmp10 + _tmp11);
-  const _tmp14 = q.w * offset.y;
-  const _tmp16 = q.z * offset.x;
-  const _tmp17 = q.x * offset.z;
-  const _tmp12 = 2 * (_tmp14 + _tmp16 - _tmp17);
-  const _tmp21 = g.x * armX + g.y * armY + g.z * armZ;
+  const _tmp0 = g.x * armX + g.y * armY + g.z * armZ;
+  const _tmp13 = q.y * offset.z;
+  const _tmp14 = q.z * offset.y;
+  const _tmp15 = q.w * offset.x;
+  const _tmp10 = 2 * (_tmp13 - _tmp14 + _tmp15);
+  const _tmp19 = q.x * offset.y;
+  const _tmp20 = q.y * offset.x;
+  const _tmp21 = q.w * offset.z;
+  const _tmp16 = 2 * (_tmp19 - _tmp20 + _tmp21);
+  const _tmp24 = q.w * offset.y;
+  const _tmp26 = q.z * offset.x;
+  const _tmp27 = q.x * offset.z;
+  const _tmp22 = 2 * (_tmp24 + _tmp26 - _tmp27);
   const _tmp28 = 2 * (q.y * offset.y + q.z * offset.z + q.x * offset.x);
-  const _tmp18 = ww + xx + yy + zz;
-  const _tmp26 = 1 / (_tmp18 * _tmp18);
+  const _tmp5 = ww + xx + yy + zz;
+  const _tmp8 = 1 / (_tmp5 * _tmp5);
 
+  const dedge = _tmp0 * _tmp5 * _tmp8;
   // Gradient for q
   const dq = {
-    w: ((g.x * _tmp0 + g.z * _tmp6 + g.y * _tmp12) * _tmp18 - _tmp21 * 2 * q.w) * _tmp26,
-    x: ((g.x * _tmp28 + g.z * _tmp12 + g.y * 2 * ((_tmp10 - _tmp11) - _tmp9)) * _tmp18 - _tmp21 * 2 * q.x) * _tmp26,
-    y: ((g.x * _tmp6 + g.z * 2 * ((_tmp4 - _tmp5) - _tmp3) + g.y * _tmp28) * _tmp18 - _tmp21 * 2 * q.y) * _tmp26,
-    z: ((g.x * 2 * ((_tmp17 - _tmp14) - _tmp16) + g.z * _tmp28 + g.y * _tmp0) * _tmp18 - _tmp21 * 2 * q.z) * _tmp26,
+    w: edge * ((g.x * _tmp10 + g.z * _tmp16 + g.y * _tmp22) * _tmp5 - _tmp0 * 2 * q.w) * _tmp8,
+    x: edge * ((g.x * _tmp28 + g.z * _tmp22 + g.y * 2 * ((_tmp20 - _tmp21) - _tmp19)) * _tmp5 - _tmp0 * 2 * q.x) * _tmp8,
+    y: edge * ((g.x * _tmp16 + g.z * 2 * ((_tmp14 - _tmp15) - _tmp13) + g.y * _tmp28) * _tmp5 - _tmp0 * 2 * q.y) * _tmp8,
+    z: edge * ((g.x * 2 * ((_tmp27 - _tmp24) - _tmp26) + g.z * _tmp28 + g.y * _tmp10) * _tmp5 - _tmp0 * 2 * q.z) * _tmp8,
   };
 
   return {
     value,
+    dedge,
     dq,
   };
 }

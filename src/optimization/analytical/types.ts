@@ -66,15 +66,14 @@ export interface AnalyticalResidualProvider {
   owner?: ResidualOwner;
 }
 
-/** The variables of a marker that is solved for: its pose, and its edge when that is unknown. */
+/** The pose variables of a marker that is solved for, and the corners that follow from them. */
 export interface MarkerPoseVariables {
   readonly marker: ArucoMarker;
-  /** Variable holding the log of the edge length, shared by markers of the same unknown size; -1 when the edge is fixed */
-  readonly edgeIndex: number;
-  readonly getEdge: (variables: Float64Array) => number;
   readonly positionIndices: readonly [number, number, number];
   /** Quaternion [w, x, y, z] from the marker frame to the world */
   readonly rotationIndices: readonly [number, number, number, number];
+  /** Edge length: a variable for a marker of unknown size, else index -1 and `initial` is its size */
+  readonly edge: { readonly index: number; readonly initial: number };
 }
 
 /** The variables of a circle that is solved for: the ones it has of its own, -1 for what is known or follows from others. */

@@ -96,7 +96,7 @@ export function findBestViewpointPair(project: Project): ViewpointPair | null {
       if (!hasScaleConstraint) {
         const marker = Array.from(project.arucoMarkers).find(candidate =>
           candidate.size !== null && candidate.corners.every(corner => sharedWorldPoints.includes(corner)));
-        if (marker && marker.size !== null) {
+        if (marker?.size) {
           hasScaleConstraint = true;
           scaleInfo = { type: 'marker', value: marker.size, marker };
         }

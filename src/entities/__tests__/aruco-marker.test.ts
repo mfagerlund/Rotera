@@ -4,7 +4,6 @@ import * as path from 'path'
 import { convertToFormat3 } from '../../../scripts/format-3'
 import { convertToFormat4 } from '../../../scripts/format-4'
 import { convertToFormat5 } from '../../../scripts/format-5'
-import { convertToFormat6 } from '../../../scripts/format-6'
 import { createMarker, placeMarkerCorners, suggestMarkers } from '../../calibration/apply-marker'
 import type { MarkerCorners } from '../../calibration/detect-markers'
 import { getSuggestedMarkerSize } from '../../calibration/marker-registry'
@@ -113,6 +112,22 @@ describe('ArucoMarker', () => {
     expect(free.corners.map(c => c.lockedXyz)).toEqual(Array(4).fill([null, null, null]))
   })
 
+  it('takes no size: the anchor stands at 1 unit until it gets one, and survives saving', () => {
+    const { project } = projectWithViews(0)
+    const anchor = createMarker(project, 1, null, 'floor')
+    expect(anchor.size).toBeNull()
+    expect(anchor.corners.map(c => c.lockedXyz)).toEqual([[-1, 0, -1], [0, 0, -1], [0, 0, 0], [-1, 0, 0]])
+
+    const [loaded] = Serialization.deserialize(Serialization.serialize(project)).arucoMarkers
+    expect(loaded).toMatchObject({ size: null, isAnchored: true })
+
+    anchor.setSize(4)
+    expect(anchor.corners.map(c => c.lockedXyz)).toEqual([[-4, 0, -4], [0, 0, -4], [0, 0, 0], [-4, 0, 0]])
+    expect(() => anchor.setProvisionalEdge(2)).toThrow()
+    anchor.setSize(null)
+    expect(anchor.size).toBeNull()
+  })
+
   it.each([0, -1, NaN, Infinity])('refuses the size %s', size => {
     const { project } = projectWithViews(0)
     const marker = createMarker(project, 1, 5, 'floor')
@@ -135,63 +150,13 @@ describe('ArucoMarker', () => {
   })
 })
 
-describe('ArucoMarker of unknown size', () => {
-  it('locks the anchor at an edge of 1, at its printed place on the sheet', () => {
-    const { project } = projectWithViews(0)
-    const anchor = createMarker(project, 1, null, 'floor')
-    expect(anchor).toMatchObject({ size: null, isAnchored: true, fixedEdge: 1 })
-    expect(anchor.corners.map(c => c.lockedXyz)).toEqual([[-1.2, 0, -1.2], [-0.2, 0, -1.2], [-0.2, 0, -0.2], [-1.2, 0, -0.2]])
-
-    anchor.setSize(5)
-    expect(anchor.fixedEdge).toBe(5)
-    expect(anchor.corners.map(c => c.lockedXyz)).toEqual([[-6, 0, -6], [-1, 0, -6], [-1, 0, -1], [-6, 0, -1]])
-  })
-
-  it('gives every marker printed at the same size a size measured on one of them', () => {
-    const { project } = projectWithViews(0)
-    const [anchor, second, other] = [1, 2, 3].map(id => createMarker(project, id, null, 'floor'))
-    expect(second.fixedEdge).toBeNull()
-    second.setSameSizeAs(anchor)
-    expect(second.fixedEdge).toBe(1)
-    second.setSize(5)
-    expect([anchor, second, other].map(marker => marker.size)).toEqual([5, 5, null])
-    expect(anchor.corners[2].lockedXyz).toEqual([-1, 0, -1])
-
-    second.setSameSizeAs(null)
-    second.setSize(null)
-    expect([anchor, second].map(marker => marker.size)).toEqual([5, null])
-    expect(anchor.sameSizeMarkers).toEqual([])
-  })
-
-  it('no longer shares its size after it is removed', () => {
-    const { project } = projectWithViews(0)
-    const [anchor, second] = [1, 2].map(id => createMarker(project, id, null, 'floor'))
-    second.setSameSizeAs(anchor)
-    project.removeArucoMarker(anchor)
-    expect(second).toMatchObject({ sameSizeMarkers: [], fixedEdge: null })
-  })
-
-  it('survives a save, still sharing', () => {
-    const { project } = projectWithViews(0)
-    const [first, second] = [1, 2, 3].map(id => createMarker(project, id, null, 'floor'))
-    first.setSameSizeAs(second)
-    const text = Serialization.serialize(project)
-    const loaded = Serialization.deserialize(text)
-    expect(Serialization.serialize(loaded)).toBe(text)
-    const [a, b, c] = loaded.arucoMarkers
-    expect(a.sameSizeMarkers).toEqual([b])
-    b.setSize(4)
-    expect([a, b, c].map(marker => marker.size)).toEqual([4, 4, null])
-  })
-})
-
 describe('convertToFormat3', () => {
   const source = (): ProjectDto => JSON.parse(fs.readFileSync(BATTERY_HOLDER, 'utf8')) as ProjectDto
 
   it('makes the named points of Battery Holder a marker', () => {
     const before = source()
     const { project: dto } = convertToFormat3(before)
-    const project = Serialization.deserialize(JSON.stringify(convertToFormat6(convertToFormat5(convertToFormat4(dto)))))
+    const project = Serialization.deserialize(JSON.stringify(convertToFormat5(convertToFormat4(dto))))
     const [marker] = project.arucoMarkers
     expect(project.worldUnit).toBe('cm')
     expect(project.arucoMarkers.size).toBe(1)

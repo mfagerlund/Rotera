@@ -8,7 +8,7 @@
  * Free coordinates get sequential indices in the variable array.
  */
 
-import type { ArucoMarker } from '../../entities/aruco-marker';
+import { PROVISIONAL_EDGE, type ArucoMarker } from '../../entities/aruco-marker';
 import type { Circle, CurveClick } from '../../entities/circle';
 import type { WorldPoint } from '../../entities/world-point/WorldPoint';
 import type { IOptimizableCamera } from '../IOptimizable';
@@ -120,25 +120,18 @@ export class VariableLayoutBuilder {
   }
 
   /**
-   * Add a marker that is solved for as a rigid body: 7 pose variables, starting from the pose that best fits
-   * the corners' current positions. Markers of the same unknown size share one more variable, the log of their
-   * edge length, which keeps it positive. The corner points must not be added themselves.
+   * Add a marker that is solved for as a rigid body: 7 pose variables, and its edge if the size is unknown,
+   * starting from the square that best fits the corners' current positions. Its corner points must not be added themselves.
    */
   addMarker(marker: ArucoMarker): void {
     const corners = solvedCornerPositions(marker.corners);
     const { position, rotation } = corners
       ? fitMarkerPose(corners)
       : { position: [0, 0, 0], rotation: [1, 0, 0, 0] };
-    const { fixedEdge, sameSizeMarkers } = marker;
-    const edgeIndex = fixedEdge !== null
-      ? -1
-      : this.markers.find(entry => sameSizeMarkers.includes(entry.marker))?.edgeIndex
-        ?? this.allocate(corners ? Math.log(meanSide(corners)) : 0);
+    const initial = marker.size ?? (corners ? meanSide(corners) : PROVISIONAL_EDGE);
 
     this.markers.push({
       marker,
-      edgeIndex,
-      getEdge: variables => fixedEdge ?? Math.exp(variables[edgeIndex]),
       positionIndices: [this.allocate(position[0]), this.allocate(position[1]), this.allocate(position[2])],
       rotationIndices: [
         this.allocate(rotation[0]),
@@ -146,6 +139,7 @@ export class VariableLayoutBuilder {
         this.allocate(rotation[2]),
         this.allocate(rotation[3]),
       ],
+      edge: { index: marker.size === null ? this.allocate(initial) : -1, initial },
     });
   }
 
@@ -283,16 +277,19 @@ export class VariableLayoutBuilder {
       return [nextPlaceholder - 3, nextPlaceholder - 2, nextPlaceholder - 1];
     };
     const cornerPoints = new Map<WorldPoint, DerivedPoint>();
-    for (const { marker, edgeIndex, getEdge, positionIndices, rotationIndices } of this.markers) {
+    for (const { marker, positionIndices, rotationIndices, edge } of this.markers) {
       const position = { indices: positionIndices, get: createPointGetter(positionIndices, [null, null, null]) };
       const rotation = { indices: rotationIndices, get: createQuaternionGetter(rotationIndices, [1, 0, 0, 0]) };
-      const edge = { index: edgeIndex, get: getEdge };
+      const edgeSource = {
+        index: edge.index,
+        get: (variables: Float64Array) => edge.index >= 0 ? variables[edge.index] : edge.initial,
+      };
       markerCornerOffsets(1).forEach(([x, y, z], i) => {
         const corner = marker.corners[i];
         if (pointIndices.has(corner)) {
           throw new Error(`Corner "${corner.name}" of marker "${marker.name}" is already in the layout`);
         }
-        const point = markerCornerPoint(placeholders(), { x, y, z }, edge, position, rotation);
+        const point = markerCornerPoint(placeholders(), { x, y, z }, position, rotation, edgeSource);
         pointIndices.set(corner, [...point.indices]);
         cornerPoints.set(corner, point);
       });

@@ -21,7 +21,7 @@ export const MeasureInput: React.FC<MeasureInputProps> = observer(({
 
   const commit = (input: HTMLInputElement) => {
     setDraft(null)
-    // A number field reports text that is not a number as empty, which is not the same as cleared
+    // A number field reports text that is no number as empty
     if (draft === null || input.validity.badInput) return
     const next = draft.trim() === '' ? null : Number(draft)
     const isValid = next === null ? optional : Number.isFinite(next) && next > 0

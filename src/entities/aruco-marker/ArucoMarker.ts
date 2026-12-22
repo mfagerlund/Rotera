@@ -5,7 +5,6 @@ import type { ISerializable } from '../serialization/ISerializable'
 import type { SerializationContext } from '../serialization/SerializationContext'
 import type { ISelectable, SelectableType } from '../../types/selectable'
 import type { ArucoMarkerDto } from './ArucoMarkerDto'
-import { MarkerSize } from './MarkerSize'
 import { round6 } from '../../utils/round6'
 
 /** Corner order everywhere: clockwise from the top left, as printed. */
@@ -21,70 +20,52 @@ function assertValidSize(name: string, size: number | null): void {
   if (size !== null && !isValidMarkerSize(size)) throw new Error(`Marker "${name}" needs a positive size, got ${size}`)
 }
 
+/** The edge the world anchor gets while nothing says how large it is */
+export const PROVISIONAL_EDGE = 1
+
 /**
  * One printed ArUco marker in one fixed placement relative to the subject: a rigid square.
- * Its size may be unknown; markers printed at the same size share it (see MarkerSize).
  * The same printed marker put somewhere else is another ArucoMarker with the same markerId.
  *
  * The corner WorldPoints hold the solved positions; the solver moves them together as a rigid body
  * unless they are locked, which makes the marker the world anchor.
+ *
+ * An anchor of unknown size still fixes the origin and the axes. Its locks then stand at a provisional edge,
+ * which the solver replaces when something else in the project sets the scale.
  */
 export class ArucoMarker implements ISerializable<ArucoMarkerDto>, ISelectable {
   name: string
   /** The number encoded in the printed pattern */
   readonly markerId: number
+  /** Edge length of the black square as measured on the print, in the project's world unit; null when unknown */
+  size: number | null
   readonly corners: MarkerCornerPoints
-  private sharedSize: MarkerSize
   private selected = false
 
-  private constructor(name: string, markerId: number, sharedSize: MarkerSize, corners: MarkerCornerPoints) {
-    assertValidSize(name, sharedSize.value)
+  private constructor(name: string, markerId: number, size: number | null, corners: MarkerCornerPoints) {
+    assertValidSize(name, size)
     if (new Set(corners).size !== 4) throw new Error(`Marker "${name}" needs four different corner points`)
 
     this.name = name
     this.markerId = markerId
+    this.size = size
     this.corners = corners
-    this.sharedSize = sharedSize
-    sharedSize.markers.add(this)
 
-    makeObservable<ArucoMarker, 'selected' | 'sharedSize'>(this, {
+    makeObservable<ArucoMarker, 'selected'>(this, {
       name: observable,
-      sharedSize: observable.ref,
+      size: observable,
       selected: observable,
       viewpoints: computed,
       isAnchored: computed,
       setName: action,
       setSize: action,
-      setSameSizeAs: action,
-      scaleLockedCorners: action,
+      setProvisionalEdge: action,
       setSelected: action,
     })
   }
 
   static create(name: string, markerId: number, size: number | null, corners: MarkerCornerPoints): ArucoMarker {
-    return new ArucoMarker(name, markerId, new MarkerSize(size), corners)
-  }
-
-  /** Edge length of the black square as measured on the print, in the project's world unit; null when unknown */
-  get size(): number | null {
-    return this.sharedSize.value
-  }
-
-  /** The other markers printed at the same size as this one */
-  get sameSizeMarkers(): ArucoMarker[] {
-    return Array.from(this.sharedSize.markers).filter(marker => marker !== this)
-  }
-
-  /**
-   * The edge length the solver must respect: the measured size, or else the edge of a world anchor printed at
-   * the same size. Null when the solver has to estimate it.
-   */
-  get fixedEdge(): number | null {
-    if (this.size !== null) return this.size
-    for (const marker of this.sharedSize.markers) {
-      if (marker.isAnchored) return marker.lockedEdge
-    }
-    return null
+    return new ArucoMarker(name, markerId, size, corners)
   }
 
   /** The viewpoints where all four corners are marked */
@@ -109,54 +90,32 @@ export class ArucoMarker implements ISerializable<ArucoMarkerDto>, ISelectable {
     this.name = name
   }
 
-  /**
-   * Sets the measured edge length, or null when it is unknown, for this marker and all printed at the same size.
-   * Locked corners say how large the square is too, so they follow a new size.
-   */
+  /** Corrects the measured edge length, or forgets it. Locked corners say how large the square is too, so they follow. */
   setSize(size: number | null): void {
     assertValidSize(this.name, size)
-    const wasKnown = this.size !== null
-    this.sharedSize.value = size
-    for (const marker of this.sharedSize.markers) marker.fitLockedCorners(wasKnown)
+    this.size = size
+    this.moveLocksToEdge(size ?? PROVISIONAL_EDGE)
   }
 
-  /** Shares the size of another marker from now on, or with null gets a size of its own, starting at the same value. */
-  setSameSizeAs(other: ArucoMarker | null): void {
-    if (other === this || (other && other.sharedSize === this.sharedSize)) return
-    const wasKnown = this.size !== null
-    this.sharedSize.markers.delete(this)
-    this.sharedSize = other ? other.sharedSize : new MarkerSize(this.size)
-    this.sharedSize.markers.add(this)
-    this.fitLockedCorners(wasKnown)
+  /** Stands the locked corners of a marker of unknown size at another edge length. */
+  setProvisionalEdge(edge: number): void {
+    assertValidSize(this.name, edge)
+    if (this.size !== null) throw new Error(`Marker "${this.name}" has a measured size`)
+    this.moveLocksToEdge(edge)
   }
 
-  /** Edge length given by the locked corner coordinates, or null while any is unlocked */
-  private get lockedEdge(): number | null {
-    const [, , reference, bottomLeft] = this.corners.map(corner => corner.getEffectiveXyz())
-    const edge = Math.hypot(...reference.map((value, axis) => (value ?? NaN) - (bottomLeft[axis] ?? NaN)))
-    return edge > 0 ? edge : null
-  }
-
-  /**
-   * Moves locked corners to the known size. A measured size that is corrected leaves the bottom right corner, the
-   * reference point, where it was; a size that was unknown had an arbitrary scale, so the distance to the origin
-   * is scaled along with it.
-   */
-  private fitLockedCorners(wasKnown: boolean): void {
-    const edge = this.lockedEdge
-    const [x, y, z] = this.corners[2].lockedXyz
-    if (this.size === null || edge === null || x === null || y === null || z === null) return
-    this.scaleLockedCorners(this.size / edge, wasKnown ? [x, y, z] : [0, 0, 0])
-  }
-
-  /** Scales the locked corner coordinates about a point. */
-  scaleLockedCorners(factor: number, about: readonly [number, number, number] = [0, 0, 0]): void {
-    if (this.corners.some(corner => corner.lockedXyz.includes(null))) return
-    for (const corner of this.corners) {
-      const [x, y, z] = corner.lockedXyz.map((value, axis) =>
-        round6(about[axis] + ((value ?? 0) - about[axis]) * factor))
+  /** Moves fully locked corners to an edge length, around the bottom right corner, the reference point. */
+  private moveLocksToEdge(edge: number): void {
+    const locks = this.corners.map(corner => corner.lockedXyz)
+    if (locks.some(lock => lock.some(value => value === null))) return
+    const [, , reference, bottomLeft] = locks as [number, number, number][]
+    const lockedEdge = Math.hypot(...reference.map((value, axis) => value - bottomLeft[axis]))
+    if (lockedEdge === 0) return
+    this.corners.forEach((corner, i) => {
+      const [x, y, z] = (locks[i] as [number, number, number]).map((value, axis) =>
+        round6(reference[axis] + (value - reference[axis]) * edge / lockedEdge))
       corner.lockedXyz = [x, y, z]
-    }
+    })
   }
 
   getType(): SelectableType {
@@ -195,13 +154,11 @@ export class ArucoMarker implements ISerializable<ArucoMarkerDto>, ISelectable {
       return result
     }
     const [tl, tr, br, bl] = this.corners
-    const serialized = this.sameSizeMarkers.find(marker => context.getEntityId(marker))
     return {
       id,
       name: this.name,
       markerId: this.markerId,
       size: this.size,
-      sameSizeAsId: (serialized && context.getEntityId(serialized)) ?? null,
       cornerIds: [cornerId(tl), cornerId(tr), cornerId(br), cornerId(bl)],
     }
   }
@@ -213,10 +170,8 @@ export class ArucoMarker implements ISerializable<ArucoMarkerDto>, ISelectable {
       return point
     }
     const [tl, tr, br, bl] = dto.cornerIds
-    const sameSizeAs = dto.sameSizeAsId === null ? null : context.getEntity<ArucoMarker>(dto.sameSizeAsId)
-    if (sameSizeAs === undefined) throw new Error(`ArucoMarker "${dto.name}": marker ${dto.sameSizeAsId} not found`)
     const marker = new ArucoMarker(
-      dto.name, dto.markerId, sameSizeAs?.sharedSize ?? new MarkerSize(dto.size), [corner(tl), corner(tr), corner(br), corner(bl)])
+      dto.name, dto.markerId, dto.size, [corner(tl), corner(tr), corner(br), corner(bl)])
     context.registerEntity(marker, dto.id)
     return marker
   }

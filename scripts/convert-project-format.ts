@@ -1,6 +1,6 @@
 /**
  * Rewrites .rotera files (or exported project .json files) of an older format in the current one, in place.
- * See format-2.ts to format-6.ts for what changes. Files already in the current format are skipped.
+ * See format-2.ts, format-3.ts, format-4.ts and format-5.ts for what changes. Files already in the current format are skipped.
  *
  * Usage: npx tsx scripts/convert-project-format.ts [--dry-run] <file or folder> ...
  */
@@ -10,8 +10,7 @@ import { CURRENT_FORMAT_VERSION, type ProjectDto } from '../src/entities/project
 import { convertToFormat2 } from './format-2'
 import { convertToFormat3, type Format3Dto } from './format-3'
 import { convertToFormat4, type Format4Dto } from './format-4'
-import { convertToFormat5, type Format5Dto } from './format-5'
-import { convertToFormat6 } from './format-6'
+import { convertToFormat5 } from './format-5'
 
 const args = process.argv.slice(2)
 const dryRun = args.includes('--dry-run')
@@ -39,21 +38,19 @@ for (const file of targets.flatMap(projectFiles)) {
     console.log(`${file}: skipped, already format ${CURRENT_FORMAT_VERSION}`)
     continue
   }
-  const { formatVersion = 0 } = source
-  const solution = formatVersion < 2 ? convertToFormat2(source) : null
-  const { project: format3, notes } = formatVersion >= 3
+  const version = source.formatVersion ?? 0
+  const solution = version < 2 ? convertToFormat2(source) : null
+  const { project: format3, notes } = version >= 3
     ? { project: source as Format3Dto, notes: [] }
     : convertToFormat3(solution?.project ?? source as ProjectDto)
-  const format4 = formatVersion >= 4 ? source as Format4Dto : convertToFormat4(format3)
-  const format5 = formatVersion >= 5 ? source as Format5Dto : convertToFormat5(format4)
-  const project = convertToFormat6(format5)
+  const project = convertToFormat5(version >= 4 ? source as Format4Dto : convertToFormat4(format3))
   const report = solution?.report
   if (!dryRun) {
     const eol = text.includes('\r\n') ? '\r\n' : '\n'
     fs.writeFileSync(file, JSON.stringify(project, null, 2).replace(/\n/g, eol) + (text.endsWith('\n') ? eol : ''))
   }
   const details = [
-    `format ${formatVersion} -> ${CURRENT_FORMAT_VERSION}`,
+    `format ${source.formatVersion ?? 0} -> ${CURRENT_FORMAT_VERSION}`,
     report?.kind,
     report?.mirroredAxis && `world ${report.mirroredAxis} mirrored`,
     report?.locksMirrored && 'locks mirrored too',

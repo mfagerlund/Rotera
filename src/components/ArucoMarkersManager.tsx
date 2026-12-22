@@ -11,6 +11,7 @@ import { MeasureInput } from './MeasureInput'
 import type { Project } from '../entities/project'
 import type { ArucoMarker } from '../entities/aruco-marker'
 import { redetectMarker } from '../calibration/redetect-marker'
+import { isScaleUnknown } from '../optimization/marker-scale'
 
 interface ArucoMarkersManagerProps {
   isOpen: boolean
@@ -21,31 +22,6 @@ interface ArucoMarkersManagerProps {
   onDeleteAllMarkers: () => void
   onSelectMarker: (marker: ArucoMarker) => void
 }
-
-/** Option value next to the indices of the markers */
-const OWN_SIZE = -1
-
-/** Which marker this one shares its size with, known or not */
-const SameSizeSelect: React.FC<{ marker: ArucoMarker; project: Project }> = observer(({ marker, project }) => {
-  const markers = Array.from(project.arucoMarkers)
-  const [shared] = marker.sameSizeMarkers
-  return (
-    <select
-      aria-label={`Same size as ${marker.name}`}
-      title="Markers printed at the same size share one size, also while it is unknown. Optimize again after a change."
-      value={shared ? markers.indexOf(shared) : OWN_SIZE}
-      onClick={(e) => e.stopPropagation()}
-      onChange={(e) => {
-        const index = Number(e.target.value)
-        marker.setSameSizeAs(index === OWN_SIZE ? null : markers[index])
-        project.propagateInferences()
-      }}
-    >
-      <option value={OWN_SIZE}>–</option>
-      {markers.map((other, index) => other !== marker && <option key={index} value={index}>{other.name}</option>)}
-    </select>
-  )
-})
 
 export const ArucoMarkersManager: React.FC<ArucoMarkersManagerProps> = observer(({
   isOpen,
@@ -87,6 +63,11 @@ export const ArucoMarkersManager: React.FC<ArucoMarkersManagerProps> = observer(
     }
   }
 
+  const positionOf = (marker: ArucoMarker): string => {
+    if (!marker.isAnchored) return 'Solved'
+    return marker.size === null && isScaleUnknown(project) ? 'Anchor, scale unknown' : 'Anchor'
+  }
+
   // EntityTable is no observer, so a cell that shows something that changes observes it itself
   const columns: EntityTableColumn<ArucoMarker>[] = [
     {
@@ -113,17 +94,16 @@ export const ArucoMarkersManager: React.FC<ArucoMarkersManagerProps> = observer(
               project={project}
               value={marker.size}
               label={`Size of ${marker.label}`}
-              title="Edge of the black square, measured on the print. Leave it empty if you do not know it. Optimize again after a change."
+              title="The black square's edge, measured on the print. Leave empty if you can't measure it: the marker still fixes shape and orientation, but not scale. Optimize again after a change."
               placeholder="unknown"
-              optional
               onCommit={(size) => marker.setSize(size)}
+              optional
             />
           )}
         </Observer>
       ), className: 'length-cell' },
-    { header: 'Same size as', render: (marker) => <SameSizeSelect marker={marker} project={project} /> },
     { header: 'Images', render: (marker) => <Observer>{() => <>{marker.viewpoints.length}</>}</Observer>, className: 'dir-cell' },
-    { header: 'Position', render: (marker) => <Observer>{() => <>{marker.isAnchored ? 'Anchor' : 'Solved'}</>}</Observer> },
+    { header: 'Position', render: (marker) => <Observer>{() => <>{positionOf(marker)}</>}</Observer> },
     {
       header: '',
       render: (marker) => (
@@ -150,7 +130,7 @@ export const ArucoMarkersManager: React.FC<ArucoMarkersManagerProps> = observer(
         title={`Markers (${markers.length})`}
         isOpen={isOpen}
         onClose={onClose}
-        width={620}
+        width={500}
         maxHeight={400}
         storageKey="aruco-markers-popup"
         showOkCancel={false}

@@ -978,10 +978,6 @@ body {
   font-size: 11px;
 }
 
-.status-bar__unscaled {
-  color: #f39c12;
-}
-
 .status-bar__toggle {
   display: inline-flex;
   align-items: center;

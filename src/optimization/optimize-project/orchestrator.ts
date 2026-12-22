@@ -33,7 +33,7 @@ import {
   applyScaleFromLockedPointPairs,
 } from '../initialization-phases';
 import { applyScaleFromMarkers, seedMarkerPoses } from '../marker-pose';
-import { fitAnchorToStatedLengths } from '../project-scale';
+import { setAnchorScale } from '../marker-scale';
 import { canCirclesPlace, placeCamerasByCircles } from '../circle-camera';
 import { applyScaleFromCircles, seedCircles } from '../circle-seed';
 import type { OptimizeProjectOptions, OptimizeProjectResult } from './types';
@@ -83,16 +83,17 @@ export async function optimizeProject(
   // Recursive calls (probes, re-runs) skip this because they manage their own state.
   const isTopLevel = !options._skipCandidateTesting && !options._skipBranching && options._attempt === undefined;
 
+  // Before the logs are cleared, because this may solve a copy of the project first
+  const anchorScale = isTopLevel ? await setAnchorScale(project, options, optimizeProject) : null;
+
   if (isTopLevel) {
-    // Solves a copy, whose log is cleared here
-    const anchorScale = await fitAnchorToStatedLengths(project, copy => optimizeProject(copy, options));
     clearOptimizationLogs();
     setVerbosity(options.verbose ? 'verbose' : 'normal');
     log(`[Optimize] v${OPTIMIZER_VERSION}`);
     log(`[Optimize] WP:${project.worldPoints.size} L:${project.lines.size} VP:${project.viewpoints.size} IP:${project.imagePoints.size} C:${project.constraints.size}`);
     // Log options for debugging test/UI discrepancies
     log(`[Optimize] Options: maxIter=${options.maxIterations ?? 500} maxAttempts=${options.maxAttempts ?? 3} autoInitCam=${options.autoInitializeCameras ?? true} autoInitWP=${options.autoInitializeWorldPoints ?? true}`);
-    if (anchorScale !== null) log(`[Scale] Anchor marker of unknown size: scale=${anchorScale.toFixed(4)}`);
+    if (anchorScale) log(anchorScale.message);
   }
 
   // UNIFIED CANDIDATE TESTING: Replaces multi-attempt, branch-testing, and alignment-retry
@@ -100,6 +101,7 @@ export async function optimizeProject(
   const candidateResult = await testAllCandidates(project, options, optimizeProject);
   if (candidateResult) {
     if (isTopLevel) assertSolutionInvariants(project, candidateResult);
+    candidateResult.scaleUnknown = anchorScale?.scaleUnknown;
     return candidateResult;
   }
 
@@ -586,6 +588,7 @@ export async function optimizeProject(
     medianReprojectionError,
     solveTimeMs,
     quality,
+    scaleUnknown: anchorScale?.scaleUnknown,
   };
   if (isTopLevel) assertSolutionInvariants(project, finalResult);
   return finalResult;

@@ -3,17 +3,19 @@
 ## Unreleased
 
 ### Fixed
+- The 20 cm calibration sheet no longer runs 5 mm off the right edge of the A4 page, which cut the square.
 - Marker detection failed on rotera.xyz ("AR is undefined"): the production build lost js-aruco2's exports,
   which the library publishes through top-level `this`. `vite.config.ts` rewrites them to `exports`.
+- A camera placed from a flat marker could start tilted the wrong way and stay there. The initial pose now tries both
+  tilts and keeps the one with the lower error.
 - A solve with locked points could end turned about the line through two of them. The alignment now uses all locked points.
 - Placing a late camera moved the points it was placed by, which could ruin a good solve. The points are now held.
 
 ### Added
-- The size of an ArUco marker is optional. Left empty, the marker is still solved as a square and its edge is estimated.
-  Markers of unknown size share one edge unless you say otherwise (a checkbox in the detection dialog, "Same size as" in
-  the Markers list). Without any known length the scale is arbitrary (first marker: edge 1) and the status bar says
-  "unscaled"; a line length, a distance, the size of any marker or the diameter of a circle sets it, also after a solve.
-  Project format 6; `scripts/convert-project-format.ts` converts older files.
+- The size of an ArUco marker is optional. A marker without one is still a rigid square, and the solver finds its edge.
+  The scale then comes from a known length, a locked point, a circle of known diameter or a marker with a size; without
+  any, the first marker's edge counts as 1 unit and the Markers list, the solve checks and the solve result say so.
+- Calibration sheets print the edge length of the black square and "Print at 100 % (not fit to page)".
 - Circles: the tool behind key C and the Circle button marks a round outline with clicks along it. A circle has a
   center point, an axis (solved, a coordinate axis or a line) and a diameter that can be measured, solved or shared with
   another circle; two circles on the ends of one line are a cylinder. The solver places cameras from circles, takes the
@@ -62,10 +64,10 @@
   and coordinates. Changing it relabels the numbers and does not rescale them. It replaces the unused
   `measurementUnits` and the unit of each marker. Project format 4; `scripts/convert-project-format.ts` takes the unit
   from the markers, else m.
-- The size of an ArUco marker is the measured edge of its black square: suggested from the number, editable in the
-  detection dialog and later in the Markers list. Any ArUco number is accepted, not only the four sheets Rotera prints.
-- The solver moves an ArUco marker as one rigid square of its known size (position and rotation) instead of four
-  free corners. A marker alone is enough to set the scale of a project.
+- The size of an ArUco marker is the measured edge of its black square, typed in the detection dialog or later in the
+  Markers list. One click fills in the size of a Rotera sheet printed at 100 %; nothing is filled in by itself. Any ArUco number is accepted, not only the four sheets Rotera prints.
+- The solver moves an ArUco marker as one rigid square (position and rotation) instead of four
+  free corners. A marker of known size is enough to set the scale of a project.
 - Detected marker corners are sub-pixel (lines fitted to the marker sides), and detecting again in an
   image moves the marker's image points instead of adding new ones.
 - The chain rule through the camera pose, the equal-angles and equal-distances gradients and the Jacobian of the

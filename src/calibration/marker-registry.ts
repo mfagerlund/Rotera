@@ -40,6 +40,7 @@ export function getMarkerGapMeters(def: MarkerDefinition): number {
   return Math.ceil(def.edgeSizeMeters / 7 * 100) / 100
 }
 
+
 /** The edge length, in `unit`, that the printed number suggests; null for a marker that is not from a Rotera sheet. */
 export function getSuggestedMarkerSize(id: number, unit: WorldUnit): number | null {
   const definition = getMarkerDefinition(id)
@@ -50,12 +51,6 @@ export function getSuggestedMarkerSize(id: number, unit: WorldUnit): number | nu
 export function getMarkerGap(id: number, unit: WorldUnit): number {
   const definition = getMarkerDefinition(id)
   return definition ? round6(getMarkerGapMeters(definition) * UNIT_SCALE[unit]) : 0
-}
-
-/** The same gap when the edge of the printed square is the unit of length, for a print of unknown size. */
-export function getRelativeMarkerGap(id: number): number {
-  const definition = getMarkerDefinition(id)
-  return definition ? round6(getMarkerGapMeters(definition) / definition.edgeSizeMeters) : 0
 }
 
 /**

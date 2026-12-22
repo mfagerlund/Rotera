@@ -16,8 +16,7 @@ The entity layer has been completely refactored and stabilized. Any changes to e
 - `ImagePoint.ts` - Stable ✓
 - `Project.ts` - Stable ✓ (includes automatic inference propagation)
 - `Serialization.ts` - Stable ✓
-- `ArucoMarker.ts` - printed number, size (maybe unknown) and four corner points
-- `MarkerSize.ts` - the size, one object shared by the markers printed at the same size
+- `ArucoMarker.ts` - printed number, measured size and four corner points
 - `Circle.ts`, `CurveClick.ts` - center point, axis and size, with the clicks along its outline
 
 ## Recent Addition: Coordinate Inference System
@@ -74,18 +73,11 @@ the `Marker_<id>_TL` naming convention.
   `markerId` as a key.
 - `viewpoints` is computed: the images in which all four corners are marked. Nothing is stored twice.
 - `isAnchored`: the corners are locked and the marker sets the world frame. Otherwise the solver gives the marker
-  one pose, and the corners follow from the pose and `size`.
-- `size` is the measured edge of the black square, in `project.worldUnit`, or null when it is not known. It lives in a
-  `MarkerSize` that markers printed at the same size share (`setSameSizeAs`, `sameSizeMarkers`), so `setSize` on one
-  sets them all.
-- An unknown size is one free edge per `MarkerSize` in the solver; the corners stay an exact square. If the anchor has
-  that size, its corners are locked at an edge of 1 instead (`fixedEdge`), because something must fix the scale of the solve.
-- `setSize` moves the locked corners of the anchor: around BR, the corner nearest the origin, when one known size replaces
-  another; around the origin when the size was unknown, since the whole scene then had an arbitrary scale.
-- `hasAbsoluteScale` (`optimization/project-scale.ts`) says whether any length is known. If one is and the anchor has no
-  size, `fitAnchorToStatedLengths` scales its locked corners about the origin to fit those lengths before the solve.
-  A fine-tune scales the solved scene with them.
-- Any printed number is accepted; `calibration/marker-registry.ts` only suggests a size for the sheets Rotera prints.
+  one pose, and the corners follow from the pose and the edge.
+- `size` is the measured edge of the black square, in `project.worldUnit`, or null when nobody measured it: the solver then
+  finds the edge. `setSize` changes it later: locked corners move with it around BR, the corner nearest the origin. An
+  anchored marker without a size has its corners locked at a provisional edge (1 unit, or what the last solve found).
+- Any printed number is accepted; `calibration/marker-registry.ts` only knows the size of the sheets Rotera prints.
 - Deleting a corner point removes the marker from the project. `deleteArucoMarker` in `useDomainOperations`
   deletes the marker with its corners.
 

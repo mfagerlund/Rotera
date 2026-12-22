@@ -1,4 +1,4 @@
-/** An ArUco marker is solved as a rigid square: a pose and an edge, known or not, with the corners derived from them. */
+/** An ArUco marker is solved as a rigid square: a pose and a known size, with the corners derived from them. */
 import { ArucoMarker } from '../../entities/aruco-marker'
 import { Circle } from '../../entities/circle'
 import { AngleConstraint } from '../../entities/constraints/angle-constraint'
@@ -13,11 +13,9 @@ import { createMarker } from '../../calibration/apply-marker'
 import { distance } from '../../utils/vec3'
 import { projectPointToPixel } from '../analytical/project-point-plain'
 import { ConstraintSystem } from '../constraint-system'
-import { fineTuneProject } from '../fine-tune'
 import { fitMarkerPose, markerCornerPositions, seedMarkerPoses } from '../marker-pose'
 import type { MarkerPose } from '../marker-pose'
 import { optimizeProject, OPTIMIZE_PROJECT_DEFAULTS } from '../optimize-project'
-import { hasAbsoluteScale } from '../project-scale'
 import { clickOutline, expectNumericGradients, lookAt, noiseOf, type Vec3, type Vec4 } from './synthetic-photos'
 
 const FOCAL = 1000
@@ -55,8 +53,8 @@ function centimetreProject(): Project {
   return project
 }
 
-/** `edge` is that of the real print, for a marker whose size the project does not know. */
-function markerTruth(marker: ArucoMarker, pose: MarkerPose, edge = marker.size ?? NaN): Array<[WorldPoint, Vec3]> {
+function markerTruth(marker: ArucoMarker, pose: MarkerPose, edge = marker.size): Array<[WorldPoint, Vec3]> {
+  if (edge === null) throw new Error('No size')
   const positions = markerCornerPositions(pose, edge)
   return marker.corners.map((corner, i): [WorldPoint, Vec3] => [corner, positions[i]])
 }
@@ -74,13 +72,15 @@ function solved(point: WorldPoint): Vec3 {
   return point.optimizedXyz
 }
 
-function expectRigidSquare(marker: ArucoMarker): void {
+/** All sides equal, right angles, and the edge `marker.size` when it is known; returns the edge. */
+function expectRigidSquare(marker: ArucoMarker): number {
   const [tl, tr, br, bl] = marker.corners.map(solved)
   const edge = marker.size ?? distance(tl, tr)
   for (const side of [distance(tl, tr), distance(tr, br), distance(br, bl), distance(bl, tl)]) {
     expect(side).toBeCloseTo(edge, 6)
   }
   expect(distance(tl, br)).toBeCloseTo(edge * Math.SQRT2, 6)
+  return edge
 }
 
 describe('fitMarkerPose', () => {
@@ -93,7 +93,7 @@ describe('fitMarkerPose', () => {
 })
 
 describe('marker corners in the constraint system', () => {
-  it.each([10, null])('has the numeric gradient for every residual on them, at size %p', size => {
+  it.each([10, null])('has the numeric gradient for every residual on them, with size %s', size => {
     const project = centimetreProject()
     createMarker(project, 1, 5, 'floor')
     const marker = createMarker(project, 2, size, 'floor')
@@ -233,120 +233,100 @@ describe('optimizeProject with ArUco markers', () => {
 })
 
 describe('optimizeProject with ArUco markers of unknown size', () => {
-  /** The real print has 5 cm markers; the project locks its anchor at an edge of 1. */
-  function unsizedProject(): { project: Project; markers: ArucoMarker[]; lid: WorldPoint; truth: Map<WorldPoint, Vec3> } {
+  const EDGE = 4.8
+  const SHEET: MarkerPose = { position: [-EDGE / 2, 0, -EDGE / 2], rotation: fitMarkerPose([
+    [-EDGE, 0, -EDGE], [0, 0, -EDGE], [0, 0, 0], [-EDGE, 0, 0],
+  ]).rotation }
+
+  /** A first marker without a size, standing at 1 cm until told better, and two points beside it. */
+  function unsizedAnchorProject(noise = 0) {
     const project = centimetreProject()
-    const markers = [1, 2, 3].map(id => createMarker(project, id, null, 'floor'))
-    markers[1].setSameSizeAs(markers[0])
-    markers[2].setSameSizeAs(markers[0])
-    const lid = WorldPoint.create('Lid', { lockedXyz: [null, null, null] })
-    project.addWorldPoint(lid)
-    const anchor = anchorTruth(markers[0]).map(([corner, [x, y, z]]): [WorldPoint, Vec3] => [corner, [5 * x, 5 * y, 5 * z]])
-    const third: MarkerPose = { position: [-5, 1, -3], rotation: unit([0.9, 0.2, 0.1, -0.3]) }
-    const truth = new Map([...anchor, ...markerTruth(markers[1], POSE, 5), ...markerTruth(markers[2], third, 5)])
-    truth.set(lid, [0, 4, -2])
+    const anchor = createMarker(project, 9, null, 'floor')
+    const [a, b] = ['A', 'B'].map(name => WorldPoint.create(name, { lockedXyz: [null, null, null] }))
+    project.addWorldPoint(a)
+    project.addWorldPoint(b)
+    const truth = new Map([...markerTruth(anchor, SHEET, EDGE), [a, [0, 4, -2]] as [WorldPoint, Vec3], [b, [6, 1, -7]] as [WorldPoint, Vec3]])
+    const photograph = () => {
+      const noiseSource = noiseOf(noise)
+      return EYES.map((eye, i) => addPhoto(project, `V${i}`, eye, truth, noiseSource))
+    }
+    return { project, anchor, a, b, truth, photograph }
+  }
+
+  function expectTruth(truth: Map<WorldPoint, Vec3>, tolerance: number): void {
+    for (const [point, position] of truth) expect(distance(solved(point), position)).toBeLessThan(tolerance)
+  }
+
+  it('solves the shape alone, with an edge of 1 unit, and says that the scale is unknown', async () => {
+    const { project, anchor, truth, photograph } = unsizedAnchorProject()
+    photograph()
+    const result = await optimizeProject(project, OPTIMIZE_PROJECT_DEFAULTS)
+    expect(result.scaleUnknown).toBe(true)
+    expect(result.rmsReprojectionError).toBeLessThan(0.01)
+    expect(expectRigidSquare(anchor)).toBeCloseTo(1, 6)
+    for (const [point, position] of truth) {
+      solved(point).forEach((value, axis) => expect(value * EDGE).toBeCloseTo(position[axis], 2))
+    }
+  })
+
+  it('recovers the scale from one known distance, and again when it changes', async () => {
+    const { project, anchor, a, b, truth, photograph } = unsizedAnchorProject(0.3)
+    photograph()
+    const known = distance(truth.get(a) as Vec3, truth.get(b) as Vec3)
+    const line = Line.create('AB', a, b, { targetLength: known })
+    project.addLine(line)
+    const result = await optimizeProject(project, OPTIMIZE_PROJECT_DEFAULTS)
+    expect(result.scaleUnknown).toBe(false)
+    expect(result.rmsReprojectionError).toBeLessThan(0.5)
+    expect(Math.abs(expectRigidSquare(anchor) - EDGE)).toBeLessThan(0.05)
+    expect(anchor.size).toBeNull()
+    expectTruth(truth, 0.1)
+
+    line.targetLength = 2 * known
+    await optimizeProject(project, OPTIMIZE_PROJECT_DEFAULTS)
+    expect(Math.abs(expectRigidSquare(anchor) - 2 * EDGE)).toBeLessThan(0.1)
+  })
+
+  it.each<[string, (setup: ReturnType<typeof unsizedAnchorProject>) => void | ((views: Viewpoint[]) => void)]>([
+    ['a distance constraint', ({ project, a, b, truth }) => {
+      project.addConstraint(DistanceConstraint.create('AB', a, b, distance(truth.get(a) as Vec3, truth.get(b) as Vec3)))
+    }],
+    ['a locked point', ({ b }) => { b.lockedXyz = [6, 1, -7] }],
+    ['a second marker of known size', ({ project, truth }) => {
+      markerTruth(createMarker(project, 2, 10, 'floor'), POSE).forEach(([corner, position]) => truth.set(corner, position))
+    }],
+    ['a circle of known radius', ({ project, b, truth }) => {
+      const circle = Circle.create('Lid', b)
+      circle.setKnownRadius(2)
+      project.addCircle(circle)
+      return views => views.forEach((view, i) => clickOutline(
+        circle, { center: truth.get(b) as Vec3, normal: [0, 1, 0], radius: 2 }, view, 8, () => 0,
+        { position: EYES[i], rotation: lookAt(EYES[i], [1, 1, -1]), intrinsics: INTRINSICS }
+      ))
+    }],
+  ])('recovers the scale from %s', async (_, addSource) => {
+    const setup = unsizedAnchorProject()
+    const mark = addSource(setup)
+    const views = setup.photograph()
+    mark?.(views)
+    const result = await optimizeProject(setup.project, OPTIMIZE_PROJECT_DEFAULTS)
+    expect(result.scaleUnknown).toBe(false)
+    expect(result.rmsReprojectionError).toBeLessThan(0.05)
+    expect(expectRigidSquare(setup.anchor)).toBeCloseTo(EDGE, 2)
+    expectTruth(setup.truth, 0.02)
+  })
+
+  it('finds the edge of a later marker without a size', async () => {
+    const project = centimetreProject()
+    const anchor = createMarker(project, 1, 5, 'floor')
+    const second = createMarker(project, 9, null, 'floor')
+    const truth = new Map([...anchorTruth(anchor), ...markerTruth(second, POSE, 7.3)])
     const noise = noiseOf(0.3)
     EYES.forEach((eye, i) => addPhoto(project, `V${i}`, eye, truth, noise))
-    return { project, markers, lid, truth }
-  }
-
-  /** Every solved position is the true one times `scale`, within 1 mm on the real scene. */
-  function expectShape(truth: Map<WorldPoint, Vec3>, scale: number): void {
-    for (const [point, position] of truth) {
-      const [x, y, z] = position
-      expect(distance(solved(point), [scale * x, scale * y, scale * z]) / scale).toBeLessThan(0.1)
-    }
-  }
-
-  it('solves the shape, at an arbitrary scale', async () => {
-    const { project, markers, truth } = unsizedProject()
-    expect(hasAbsoluteScale(project)).toBe(false)
     const result = await optimizeProject(project, OPTIMIZE_PROJECT_DEFAULTS)
+    expect(result.scaleUnknown).toBeUndefined()
     expect(result.rmsReprojectionError).toBeLessThan(0.5)
-    markers.forEach(expectRigidSquare)
-    markers.forEach(marker => expect(distance(solved(marker.corners[0]), solved(marker.corners[1]))).toBeCloseTo(1, 6))
-    expectShape(truth, 1 / 5)
-  })
-
-  it('solves its own edge for a marker that shares no size', async () => {
-    const { project, markers, truth } = unsizedProject()
-    markers[1].setSameSizeAs(null)
-    const result = await optimizeProject(project, OPTIMIZE_PROJECT_DEFAULTS)
-    expect(result.rmsReprojectionError).toBeLessThan(0.5)
-    expectRigidSquare(markers[1])
-    expect(distance(solved(markers[1].corners[0]), solved(markers[1].corners[1]))).toBeCloseTo(1, 1)
-    expectShape(truth, 1 / 5)
-  })
-
-  const LID_RADIUS = 3
-
-  /** The outline of the lid, clicked in every photo; its size is not known yet. */
-  function addLidOutline({ project, lid, truth }: ReturnType<typeof unsizedProject>): Circle {
-    const circle = Circle.create('Lid outline', lid)
-    project.addCircle(circle)
-    const noise = noiseOf(0.3)
-    Array.from(project.viewpoints).forEach((view, i) => {
-      const pose = { position: EYES[i], rotation: lookAt(EYES[i], [1, 1, -1]), intrinsics: INTRINSICS }
-      clickOutline(circle, { center: truth.get(lid) as Vec3, normal: [0, 1, 0], radius: LID_RADIUS }, view, 9, noise, pose)
-    })
-    return circle
-  }
-
-  const lengths: Array<[string, (scene: ReturnType<typeof unsizedProject>) => void]> = [
-    ['a distance', ({ project, markers, lid, truth }) => {
-      const corner = markers[1].corners[2]
-      project.addConstraint(DistanceConstraint.create('D', corner, lid, distance(truth.get(corner) as Vec3, truth.get(lid) as Vec3)))
-    }],
-    ['a line length', ({ project, markers, lid, truth }) => {
-      const corner = markers[0].corners[2]
-      project.addLine(Line.create('L', corner, lid, { targetLength: distance(truth.get(corner) as Vec3, truth.get(lid) as Vec3) }))
-    }],
-    ['the size of the anchor', ({ markers }) => markers[0].setSize(5)],
-    ['the size of another marker, which shares none', ({ markers }) => {
-      markers[1].setSameSizeAs(null)
-      markers[1].setSize(5)
-    }],
-    ['the radius of a circle', scene => addLidOutline(scene).setKnownRadius(LID_RADIUS)],
-  ]
-
-  it.each(lengths)('gets its absolute scale from %s', async (_name, state) => {
-    const scene = unsizedProject()
-    state(scene)
-    expect(hasAbsoluteScale(scene.project)).toBe(true)
-    const result = await optimizeProject(scene.project, OPTIMIZE_PROJECT_DEFAULTS)
-    expect(result.rmsReprojectionError).toBeLessThan(0.5)
-    scene.markers.forEach(expectRigidSquare)
-    expectShape(scene.truth, 1)
-  })
-
-  it.each(lengths)('gets its absolute scale from %s after it was solved without', async (_name, state) => {
-    const scene = unsizedProject()
-    await optimizeProject(scene.project, OPTIMIZE_PROJECT_DEFAULTS)
-    state(scene)
-    const result = await optimizeProject(scene.project, OPTIMIZE_PROJECT_DEFAULTS)
-    expect(result.rmsReprojectionError).toBeLessThan(0.5)
-    expectShape(scene.truth, 1)
-  })
-
-  it('gets its absolute scale in a fine-tune too', async () => {
-    const scene = unsizedProject()
-    await optimizeProject(scene.project, OPTIMIZE_PROJECT_DEFAULTS)
-    lengths[0][1](scene)
-    fineTuneProject(scene.project)
-    expectShape(scene.truth, 1)
-  })
-
-  it('gets it in a fine-tune from a circle solved without its radius, and keeps it', async () => {
-    const scene = unsizedProject()
-    const circle = addLidOutline(scene)
-    expect(hasAbsoluteScale(scene.project)).toBe(false)
-    await optimizeProject(scene.project, OPTIMIZE_PROJECT_DEFAULTS)
-    expect(circle.optimizedRadius).toBeCloseTo(LID_RADIUS / 5, 1)
-    circle.setKnownRadius(LID_RADIUS)
-    expect(hasAbsoluteScale(scene.project)).toBe(true)
-    for (let run = 0; run < 2; run++) {
-      fineTuneProject(scene.project)
-      expectShape(scene.truth, 1)
-    }
+    expect(Math.abs(expectRigidSquare(second) - 7.3)).toBeLessThan(0.05)
+    expectTruth(truth, 0.1)
   })
 })

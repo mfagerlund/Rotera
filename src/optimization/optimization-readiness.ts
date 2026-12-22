@@ -6,11 +6,10 @@
  * Used by both OptimizationPanel and the main toolbar status display.
  */
 
+import { isScaleUnknown } from './marker-scale'
 import { Project } from '../entities/project'
 import { WorldPoint } from '../entities/world-point'
 import { Viewpoint } from '../entities/viewpoint'
-import type { ArucoMarker } from '../entities/aruco-marker'
-import { hasAbsoluteScale } from './project-scale'
 import { canInitializeWithVanishingPoints } from './vanishing-points'
 import { canCirclesPlace } from './circle-camera'
 import { MIN_CLICKS_TO_PLACE } from './circle-view'
@@ -56,18 +55,16 @@ export function checkOptimizationReadiness(project: Project): OptimizationReadin
   const viewpointArray = Array.from(project.viewpoints.values()).filter(vp => vp.enabledInSolve)
 
   const unlockedPoints = pointArray.filter(p => !p.isLocked())
-  // A marker that is not the world anchor moves as one rigid body: 6 degrees of freedom for its 4 corners
+  // A marker that is not the world anchor moves as one rigid body: 6 degrees of freedom for its 4 corners,
+  // and one more for its edge when that is not known
   const freeMarkers = Array.from(project.arucoMarkers).filter(marker => !marker.isAnchored)
   const freeMarkerCorners = new Set(freeMarkers.flatMap(marker => marker.corners))
   const freePoints = unlockedPoints.filter(p => !freeMarkerCorners.has(p))
   const circles = Array.from(project.circles)
   const circleDOF = circles.reduce((sum, circle) =>
     sum + (circle.normalAlong === null ? 2 : 0) + (circle.radiusOwner === circle && circle.knownRadius === null ? 1 : 0), 0)
-  // Markers of unknown size add one edge length for all that are printed at the same size
-  const freeEdges = freeMarkers.filter((marker, i) => marker.fixedEdge === null &&
-    !marker.sameSizeMarkers.some(other => freeMarkers.slice(0, i).includes(other)))
-  const totalDOF = (freePoints.length * 3) + (freeMarkers.length * 6) + freeEdges.length + circleDOF +
-    (viewpointArray.length * 6)
+  const totalDOF = (freePoints.length * 3) + (freeMarkers.length * 6)
+    + freeMarkers.filter(marker => marker.size === null).length + circleDOF + (viewpointArray.length * 6)
 
   // Count intrinsic line constraints (direction and length)
   let lineConstraintCount = 0
@@ -215,11 +212,21 @@ export function checkOptimizationReadiness(project: Project): OptimizationReadin
   // Check for scale constraint (at least one constrained point or length constraint)
   // Use isFullyConstrained() to match what optimization actually uses
   const hasConstrainedPoint = pointArray.some(p => p.isFullyConstrained())
-  if (!hasAbsoluteScale(project) && (project.arucoMarkers.size > 0 || !hasConstrainedPoint) && viewpointArray.length > 0) {
+  const hasLengthConstraint = lineArray.some(l => l.hasFixedLength())
+  const hasKnownSize = Array.from(project.arucoMarkers).some(marker => marker.size !== null)
+    || circles.some(circle => circle.radiusIsKnown && circle.clicks.size > 0)
+  if (isScaleUnknown(project)) {
     issues.push({
       type: 'warning',
       code: 'NO_SCALE',
-      message: 'No known length, such as a line length, a distance, or the size of an ArUco marker or circle. Solution scale will be arbitrary.',
+      message: 'The size of the anchor marker is not known, and nothing else gives a length. Shape and orientation will be right, but the scale is unknown.',
+      shortMessage: 'Scale unknown'
+    })
+  } else if (!hasConstrainedPoint && !hasLengthConstraint && !hasKnownSize && viewpointArray.length > 0) {
+    issues.push({
+      type: 'warning',
+      code: 'NO_SCALE',
+      message: 'No fixed point, length constraint, ArUco marker of known size or circle of known radius. Solution scale will be arbitrary.',
       shortMessage: 'No scale reference'
     })
   }
@@ -428,11 +435,9 @@ function findUnderconstrainedPoints(project: Project, enabledViewpoints: Viewpoi
       sharedPoints.add(circle.center)
     }
   }
-  // One photo with all four corners places a marker when its size is known, or found from a marker in two photos
-  const photosOf = (marker: ArucoMarker) => marker.viewpoints.filter(vp => enabledViewpoints.includes(vp)).length
+  // One photo with all four corners places a marker, because its size is known
   for (const marker of project.arucoMarkers) {
-    const hasEdge = marker.fixedEdge !== null || [marker, ...marker.sameSizeMarkers].some(other => photosOf(other) >= 2)
-    if (hasEdge && photosOf(marker) > 0) {
+    if (marker.viewpoints.some(vp => enabledViewpoints.includes(vp))) {
       marker.corners.forEach(corner => sharedPoints.add(corner))
     }
   }

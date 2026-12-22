@@ -15,14 +15,13 @@ type Xyz = { x: number; y: number; z: number };
 type Indices3 = readonly [number, number, number];
 type Getter<T> = (variables: Float64Array) => T;
 
-/** A corner of a marker: position + edge * rotate(rotation / |rotation|, offset), the offset being for an edge of 1. */
+/** A corner of a marker: position + edge * rotate(rotation / |rotation|, offset), the offset being on a square with edge 1. */
 export function markerCornerPoint(
   indices: Indices3,
   offset: Xyz,
-  /** Its variable holds the log of the edge; -1 when the edge is known */
-  edge: { index: number; get: Getter<number> },
   position: { indices: Indices3; get: Getter<Xyz> },
-  rotation: { indices: readonly [number, number, number, number]; get: Getter<Xyz & { w: number }> }
+  rotation: { indices: readonly [number, number, number, number]; get: Getter<Xyz & { w: number }> },
+  edge: { index: number; get: Getter<number> }
 ): DerivedPoint {
   return {
     indices,
@@ -31,16 +30,13 @@ export function markerCornerPoint(
       const centre = position.get(variables);
       const q = rotation.get(variables);
       const arm = quatRotate(q, offset);
-      // quatRotate scales by |q|^2; a marker keeps its size at any quaternion length
-      const scale = edge.get(variables) / (q.w ** 2 + q.x ** 2 + q.y ** 2 + q.z ** 2);
-      return { x: centre.x + arm.x * scale, y: centre.y + arm.y * scale, z: centre.z + arm.z * scale };
+      // quatRotate scales by |q|^2; a marker keeps its edge at any quaternion length
+      const reach = edge.get(variables) / (q.w ** 2 + q.x ** 2 + q.y ** 2 + q.z ** 2);
+      return { x: centre.x + arm.x * reach, y: centre.y + arm.y * reach, z: centre.z + arm.z * reach };
     },
     pullBack(variables, g) {
-      const length = edge.get(variables);
-      const arm = { x: offset.x * length, y: offset.y * length, z: offset.z * length };
-      // The arm is its own derivative by the log of the edge
-      const { value, dq } = marker_arm_dot_grad(arm, rotation.get(variables), g);
-      return [g.x, g.y, g.z, dq.w, dq.x, dq.y, dq.z, value];
+      const { dedge, dq } = marker_arm_dot_grad(offset, edge.get(variables), rotation.get(variables), g);
+      return [g.x, g.y, g.z, dq.w, dq.x, dq.y, dq.z, dedge];
     },
   };
 }
