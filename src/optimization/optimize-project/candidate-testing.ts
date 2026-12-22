@@ -15,7 +15,7 @@ import { generateAllInferenceBranches, InferenceBranch } from '../inference-bran
 import { canInitializeWithVanishingPoints } from '../vanishing-points';
 import { QUALITY_THRESHOLDS } from '../quality-thresholds';
 import { log, logDebug, setCandidateProgress } from '../optimization-logger';
-import { OPTIMIZE_PROJECT_DEFAULTS, type OptimizeProjectOptions } from './types';
+import { OPTIMIZE_PROJECT_DEFAULTS, type OptimizeProjectOptions, type OptimizeProjectResult } from './types';
 import { getViableStrategies, STRATEGIES, type InitStrategyId } from '../camera-initialization/init-strategy';
 
 /**
@@ -365,6 +365,11 @@ function buildProbeOptions(
   };
 }
 
+/** A probe whose full solve diverged counts with that solve, not with the partial Stage1 state it fell back to. */
+function rankingResidual(result: OptimizeProjectResult): number {
+  return result.divergedResidual ?? result.residual ?? Infinity;
+}
+
 /**
  * Test all candidates and return the best one.
  *
@@ -380,8 +385,8 @@ function buildProbeOptions(
 export async function testAllCandidates(
   project: Project,
   options: OptimizeProjectOptions,
-  optimizeProject: (project: Project, options: OptimizeProjectOptions) => Promise<any>
-): Promise<any | null> {
+  optimizeProject: (project: Project, options: OptimizeProjectOptions) => Promise<OptimizeProjectResult>
+): Promise<OptimizeProjectResult | null> {
   // Generate all candidates
   const candidates = generateAllCandidates(project, options);
 
@@ -427,7 +432,7 @@ export async function testAllCandidates(
 
       try {
         const probeResult = await optimizeProject(project, buildProbeOptions(candidate, options, TIER1_ITERATIONS));
-        const residual = probeResult.residual ?? Infinity;
+        const residual = rankingResidual(probeResult);
         tier1Results.push({ candidate, residual });
         goodEnough ||= isGoodEnough(residual, probeResult.rmsReprojectionError ?? Infinity);
       } catch {
@@ -471,7 +476,7 @@ export async function testAllCandidates(
     try {
       const probeResult = await optimizeProject(project, buildProbeOptions(candidate, options, PROBE_ITERATIONS));
 
-      const residual = probeResult.residual ?? Infinity;
+      const residual = rankingResidual(probeResult);
       logDebug(`[Candidate] #${i + 1}/${candidatesToTest.length}: ${candidate.description} -> residual=${residual.toFixed(1)}`);
 
       groupResidual = Math.min(groupResidual, residual);

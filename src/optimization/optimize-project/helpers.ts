@@ -30,6 +30,10 @@ export interface SolverStateSnapshot {
     position: [number, number, number];
     rotation: [number, number, number, number];
     focalLength: number;
+    principalPointX: number;
+    principalPointY: number;
+    aspectRatio: number;
+    skewCoefficient: number;
   }>;
   circles: Map<Circle, { normal: [number, number, number] | null; radius: number | null }>;
   residual: number;
@@ -60,6 +64,10 @@ export function snapshotSolverState(
       position: [...vp.position] as [number, number, number],
       rotation: [...vp.rotation] as [number, number, number, number],
       focalLength: vp.focalLength,
+      principalPointX: vp.principalPointX,
+      principalPointY: vp.principalPointY,
+      aspectRatio: vp.aspectRatio,
+      skewCoefficient: vp.skewCoefficient,
     });
   }
 
@@ -82,6 +90,10 @@ export function restoreSolverState(snapshot: SolverStateSnapshot): void {
     vp.position = [...state.position] as [number, number, number];
     vp.rotation = [...state.rotation] as [number, number, number, number];
     vp.focalLength = state.focalLength;
+    vp.principalPointX = state.principalPointX;
+    vp.principalPointY = state.principalPointY;
+    vp.aspectRatio = state.aspectRatio;
+    vp.skewCoefficient = state.skewCoefficient;
   }
 
   for (const [circle, { normal, radius }] of snapshot.circles) circle.setOptimized(normal, radius);

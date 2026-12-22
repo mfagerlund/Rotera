@@ -6,7 +6,7 @@ import { Viewpoint } from '../../entities/viewpoint'
 import { WorldPoint } from '../../entities/world-point'
 import { createMarker } from '../../calibration/apply-marker'
 import { cameraPoseOf } from '../camera-pose'
-import { nearestAngle, projectCircle } from '../circle-geometry'
+import { nearestAngleFinder, projectCircle } from '../circle-geometry'
 import type { CircleShape } from '../circle-geometry'
 import { ConstraintSystem } from '../constraint-system'
 import { markerCornerPositions } from '../marker-pose'
@@ -38,13 +38,13 @@ function systemWith(center: WorldPoint, normalAlong: CircleNormal, normal: Vec3,
   return { system, circle, view }
 }
 
-describe('nearestAngle', () => {
+describe('nearestAngleFinder', () => {
   it('finds the point of the circle under the pixel', () => {
     const shape: CircleShape = { center: [1, 0, 1], normal: [0.2, 0.9, -0.1], radius: 1.5 }
     const pose = cameraPoseOf(camera([3, 9, 12]))
     projectCircle(shape, pose, 11).slice(0, 11).forEach((pixel, i) => {
       if (!pixel) throw new Error('Behind the camera')
-      const found = nearestAngle(shape, pose, pixel)
+      const found = nearestAngleFinder(shape, pose)(pixel)
       expect(found?.squaredDistance).toBeLessThan(1e-3)
       expect(Math.cos((found?.angle ?? NaN) - (2 * Math.PI * i) / 11)).toBeCloseTo(1, 6)
     })

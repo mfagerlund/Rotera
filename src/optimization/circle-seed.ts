@@ -18,7 +18,7 @@ import { add, angleBetween, distance, dot, normalize, scale, sqrMagnitude, subtr
 import type { Vec3Array } from '../utils/vec3';
 import { projectPointToPixel } from './analytical/project-point-plain';
 import { cameraPoseOf } from './camera-pose';
-import { nearestAngle, solvedCircleShape } from './circle-geometry';
+import { nearestAngleFinder, solvedCircleShape } from './circle-geometry';
 import type { CircleShape } from './circle-geometry';
 import { circleViews, MIN_CLICKS_TO_PLACE } from './circle-view';
 import { scaleScene } from './initialization-phases';
@@ -229,6 +229,11 @@ function seedGroup(
   const found = best as { cost: number; shapes: CircleShape[] } | null;
   if (!found) return ordered.reduce((sum, circle) => sum + circle.clicks.size * INVISIBLE, 0);
   found.shapes.forEach((shape, i) => assign(ordered[i], shape));
+  ordered.forEach(circle => {
+    const { center: { optimizedXyz: at }, radius } = circle;
+    log(`[Circle] ${circle.name}: seeded at [${at?.map(v => v.toFixed(1)).join(',')}], radius ${radius?.toFixed(2)}, ` +
+      `squared error ${squaredClickError([circle], placed).toFixed(1)}`);
+  });
   return found.cost;
 }
 
@@ -276,9 +281,9 @@ export function squaredShapeError(circle: Circle, shape: CircleShape, viewpoints
   let total = 0;
   for (const viewpoint of circle.viewpoints) {
     if (!viewpoints.has(viewpoint)) continue;
-    const camera = cameraPoseOf(viewpoint);
+    const nearestAngle = nearestAngleFinder(shape, cameraPoseOf(viewpoint));
     for (const click of circle.clicksIn(viewpoint)) {
-      total += nearestAngle(shape, camera, [click.u, click.v])?.squaredDistance ?? INVISIBLE;
+      total += nearestAngle([click.u, click.v])?.squaredDistance ?? INVISIBLE;
     }
   }
   return total;
@@ -357,7 +362,15 @@ function placeLineEnd(
     const [{ u, v, viewpoint }] = seen;
     reach = alongFirst(center, normal, viewpoint.position, pixelToWorldRay(u, v, viewpoint)) ?? reach;
   }
-  end.optimizedXyz = add(center, scale(normal, reach));
+  // A coordinate the end has, like the height of the table, says where the line meets it
+  const coordinates = end.getEffectiveXyz();
+  const crossed = [0, 1, 2].filter(axis => coordinates[axis] !== null && Math.abs(normal[axis]) > 0.2);
+  if (crossed.length > 0) {
+    const steepest = crossed.reduce((a, b) => (Math.abs(normal[b]) > Math.abs(normal[a]) ? b : a));
+    reach = ((coordinates[steepest] as number) - center[steepest]) / normal[steepest];
+  }
+  const at = add(center, scale(normal, reach));
+  end.optimizedXyz = [coordinates[0] ?? at[0], coordinates[1] ?? at[1], coordinates[2] ?? at[2]];
 }
 
 /** How far along the first ray it is closest to the second; both directions are unit vectors. Null for parallel ones. */

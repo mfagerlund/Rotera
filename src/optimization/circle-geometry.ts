@@ -51,35 +51,36 @@ export function projectCircle(shape: CircleShape, camera: CameraPose, count: num
   return Array.from({ length: count + 1 }, (_, i) => pixelAt((2 * Math.PI * (i % count)) / count));
 }
 
-/** Angle of the point of the circle that appears closest to a pixel, and its squared pixel distance; null when none is visible. */
-export function nearestAngle(
+/**
+ * Finds, for a pixel, the angle of the point of the circle that appears closest to it and its squared pixel distance;
+ * null when the circle is not visible. Make it once per circle and camera: all clicks there share the coarse outline.
+ */
+export function nearestAngleFinder(
   shape: CircleShape,
-  camera: CameraPose,
-  pixel: readonly [number, number]
-): { angle: number; squaredDistance: number } | null {
-  const pixelAt = pixelsAlong(shape, camera);
-  const distanceAt = (angle: number): number => {
-    const at = pixelAt(angle);
-    return at ? (at[0] - pixel[0]) ** 2 + (at[1] - pixel[1]) ** 2 : Infinity;
-  };
-
+  camera: CameraPose
+): (pixel: readonly [number, number]) => { angle: number; squaredDistance: number } | null {
   const SAMPLES = 72;
-  let step = (2 * Math.PI) / SAMPLES;
-  let best = { angle: 0, squaredDistance: Infinity };
-  const consider = (angle: number): void => {
-    const squaredDistance = distanceAt(angle);
-    if (squaredDistance < best.squaredDistance) best = { angle, squaredDistance };
+  const pixelAt = pixelsAlong(shape, camera);
+  const outline = Array.from({ length: SAMPLES }, (_, i) => pixelAt((2 * Math.PI * i) / SAMPLES));
+
+  return pixel => {
+    let best = { angle: 0, squaredDistance: Infinity };
+    const consider = (angle: number, at: [number, number] | null): void => {
+      const squaredDistance = at ? (at[0] - pixel[0]) ** 2 + (at[1] - pixel[1]) ** 2 : Infinity;
+      if (squaredDistance < best.squaredDistance) best = { angle, squaredDistance };
+    };
+    let step = (2 * Math.PI) / SAMPLES;
+    outline.forEach((at, i) => consider(i * step, at));
+    if (best.squaredDistance === Infinity) return null;
+    // Halve the step: 12 rounds bring 5 degrees down to well under a thousandth of one
+    for (let round = 0; round < 12; round++) {
+      step /= 2;
+      const { angle } = best;
+      consider(angle - step, pixelAt(angle - step));
+      consider(angle + step, pixelAt(angle + step));
+    }
+    return best;
   };
-  for (let i = 0; i < SAMPLES; i++) consider(i * step);
-  if (best.squaredDistance === Infinity) return null;
-  // Halve the step: 12 rounds bring 5 degrees down to well under a thousandth of one
-  for (let round = 0; round < 12; round++) {
-    step /= 2;
-    const { angle } = best;
-    consider(angle - step);
-    consider(angle + step);
-  }
-  return best;
 }
 
 function pixelsAlong(shape: CircleShape, camera: CameraPose): (angle: number) => [number, number] | null {

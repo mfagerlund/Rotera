@@ -5,6 +5,12 @@
 ### Fixed
 - Markers that are out of focus are found: detection also reads the image at half and quarter size and refines the
   corners back up to the full image. On three phone photos with background blur it went from 0 to 28 markers.
+- A marker seen in one photo could be solved with the wrong one of its two possible tilts, centimeters out of the
+  table. After the full solve each free marker is tried in its other tilt, which is kept when it meets the photos better.
+- Solves with circles or with an anchored marker seen in a single photo: the scene is turned as well as moved and
+  scaled onto the locked points, a line whose open end has some locked coordinates keeps them, and a start whose
+  full solve diverged no longer wins over one that converged.
+- Solves with circles take about half the time.
 - Marker detection failed on rotera.xyz ("AR is undefined"): the production build lost js-aruco2's exports,
   which the library publishes through top-level `this`. `vite.config.ts` rewrites them to `exports`.
 

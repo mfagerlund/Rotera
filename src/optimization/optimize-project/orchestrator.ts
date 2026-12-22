@@ -32,7 +32,7 @@ import {
   offsetCamerasFromOrigin,
   applyScaleFromLockedPointPairs,
 } from '../initialization-phases';
-import { applyScaleFromMarkers, seedMarkerPoses } from '../marker-pose';
+import { applyScaleFromMarkers, correctMarkerTilts, seedMarkerPoses } from '../marker-pose';
 import { canCirclesPlace, placeCamerasByCircles } from '../circle-camera';
 import { applyScaleFromCircles, seedCircles } from '../circle-seed';
 import type { OptimizeProjectOptions, OptimizeProjectResult } from './types';
@@ -55,6 +55,8 @@ import {
 
 // Version for tracking code updates
 const OPTIMIZER_VERSION = '2.6.0-branch-first';
+/** Turning markers over changes the cameras a little, which can show another one; more rounds than this find nothing new. */
+const MAX_TILT_ROUNDS = 3;
 
 /**
  * Main optimization entry point for the project.
@@ -212,9 +214,19 @@ export async function optimizeProject(
   };
 
   // What has its own size or pose gets its start from the photos that are placed so far
+  const freeMarkers = Array.from(project.arucoMarkers).filter(marker => !marker.isAnchored);
   const seedMarkersAndCircles = (placed: ReadonlySet<Viewpoint>): void => {
-    seedMarkerPoses(project.arucoMarkers, placed);
+    seedMarkerPoses(freeMarkers, placed);
     seedCircles(project.circles, placed);
+  };
+  // An anchored marker in only one photo is not triangulated, yet it ties the scene to the world: it is placed
+  // from the camera that sees it first.
+  const alignToLockedPoints = (lockedPoints: WorldPoint[], placed: ReadonlySet<Viewpoint>): void => {
+    const { multiCameraPoints } = splitByCameraCount(worldPointArray, placed);
+    const singlePhotoAnchors = Array.from(project.arucoMarkers)
+      .filter(marker => marker.isAnchored && !marker.corners.some(corner => multiCameraPoints.has(corner)));
+    seedMarkerPoses(singlePhotoAnchors, placed);
+    alignSceneToLockedPoints(viewpointArray, worldPointArray, lockedPoints);
   };
   const applyScaleFromKnownSizes = (placed: ReadonlySet<Viewpoint>): number => {
     const factor = applyScaleFromMarkers(project.arucoMarkers, worldPointArray, viewpointArray, placed);
@@ -226,7 +238,11 @@ export async function optimizeProject(
   if (autoInitializeWorldPoints) {
     const initializedViewpointSet = buildInitializedViewpointSet();
 
-    const axisConstrainedLines = lineArray.filter(l => l.direction && ['x', 'y', 'z'].includes(l.direction));
+    // A line to a point that no photo shows, like the center of a circle, has no direction of its own to compare
+    // with yet: it can neither turn the scene nor give it a scale.
+    const isLocated = (point: WorldPoint): boolean => point.imagePoints.size > 0 || point.isFullyConstrained();
+    const locatedLines = lineArray.filter(l => isLocated(l.pointA) && isLocated(l.pointB));
+    const axisConstrainedLines = locatedLines.filter(l => l.direction && ['x', 'y', 'z'].includes(l.direction));
     const uniqueAxisDirections = new Set(axisConstrainedLines.map(l => l.direction));
     const hasSingleAxisOnly = uniqueAxisDirections.size === 1;
 
@@ -283,14 +299,14 @@ export async function optimizeProject(
       } else {
         // Use forced alignment sign if provided (from candidate testing)
         const forceSign = options._alignmentSign;
-        alignmentResult = alignSceneToLineDirections(viewpointArray, worldPointArray, lineArray, usedEssentialMatrix, qualityCallback, forceSign);
+        alignmentResult = alignSceneToLineDirections(viewpointArray, worldPointArray, locatedLines, usedEssentialMatrix, qualityCallback, forceSign);
       }
 
       // Apply scale from axis lines (both Essential Matrix and VP paths can have targetLength lines)
       const linesWithTargetLength = axisConstrainedLines.filter(l => l.targetLength !== undefined);
       log(`[Scale] axisConstrainedLines=${axisConstrainedLines.length}, linesWithTargetLength=${linesWithTargetLength.length}, usedEssentialMatrix=${usedEssentialMatrix}`);
       if (linesWithTargetLength.length > 0) {
-        appliedScaleFactor = applyScaleFromAxisLines(lineArray, worldPointArray, viewpointArray);
+        appliedScaleFactor = applyScaleFromAxisLines(locatedLines, worldPointArray, viewpointArray);
       } else if (usedEssentialMatrix || lockedPointsForCheck.length < 2) {
         appliedScaleFactor = applyScaleFromKnownSizes(initializedViewpointSet);
       }
@@ -323,7 +339,7 @@ export async function optimizeProject(
 
     // Apply similarity transform for free-solve path or scale for PnP path
     if (useFreeSolve && lockedPointsForCheck.length >= 1) {
-      alignSceneToLockedPoints(viewpointArray, worldPointArray, lockedPointsForCheck);
+      alignToLockedPoints(lockedPointsForCheck, initializedViewpointSet);
     } else if (!usedEssentialMatrix && lockedPointsForCheck.length >= 2) {
       applyScaleFromLockedPointPairs(lockedPointsForCheck, worldPointArray, viewpointArray);
     }
@@ -361,12 +377,16 @@ export async function optimizeProject(
 
   // A circle seeded from cameras that are still off pulls them into a wrong solution, so where
   // the points found the cameras, the points settle them (focal lengths included) first.
-  if (usedEssentialMatrix && project.circles.size > 0) {
+  if (project.circles.size > 0) {
     const placed = buildInitializedViewpointSet();
     const { multiCameraPoints: shared } = splitByCameraCount(worldPointArray, placed);
     if (shared.size >= 4) {
       settlePoints(project, shared, placed, shouldOptimizeIntrinsics, tolerance, maxIterations, damping);
       const lockedPoints = worldPointArray.filter(wp => wp.isFullyConstrained());
+      if (lockedPoints.length >= 3 && lockedPoints.filter(wp => shared.has(wp)).length < 3) {
+        // The locked points took no part, so nothing held the scene to the world while it settled
+        alignToLockedPoints(lockedPoints, placed);
+      }
       const hasKnownLength = constraintArray.length > 0 || lineArray.some(line => line.targetLength !== undefined);
       if (lockedPoints.length < 2 && !hasKnownLength) {
         applyScaleFromKnownSizes(placed);
@@ -465,6 +485,7 @@ export async function optimizeProject(
   }
 
   let result: SolverResult = system.solve();
+  let divergedResidual: number | undefined;
 
   // The solve above holds the intrinsics of cameras whose start is too rough to free them (vanishing
   // lines, single axis). From its solution they are safe to free, and so is the regularization to drop.
@@ -472,6 +493,19 @@ export async function optimizeProject(
     system = buildSystem(() => true, 0);
     result = system.solve();
     log(`[Solve] Intrinsics freed: residual=${result.residual.toFixed(3)} iter=${result.iterations}`);
+  }
+
+  // With the cameras solved, a marker started on the wrong one of its two tilts shows
+  for (let round = 0; round < MAX_TILT_ROUNDS; round++) {
+    const before = snapshotSolverState(worldPointArray, viewpointArray, project.circles, result.residual);
+    if (!correctMarkerTilts(freeMarkers, initializedViewpointSet)) break;
+    const corrected = system.solve();
+    log(`[Solve] Marker tilts corrected: residual=${corrected.residual.toFixed(3)} iter=${corrected.iterations}`);
+    if (corrected.residual >= result.residual) {
+      restoreSolverState(before);
+      break;
+    }
+    result = corrected;
   }
 
   // PHASE 7: Outlier Detection
@@ -504,6 +538,7 @@ export async function optimizeProject(
   if (stage1Snapshot && result.residual > stage1Snapshot.residual * 10) {
     log(`[Restore] Full solve diverged (${result.residual.toFixed(1)} vs Stage1: ${stage1Snapshot.residual.toFixed(1)}) - restoring Stage1 state`);
     restoreSolverState(stage1Snapshot);
+    divergedResidual = result.residual;
     result = {
       converged: true,
       iterations: result.iterations,
@@ -539,6 +574,7 @@ export async function optimizeProject(
 
     if (rerunResult) {
       result = rerunResult.result;
+      divergedResidual = undefined;
       outliers = rerunResult.outliers;
       rmsReprojectionError = rerunResult.rmsError;
       medianReprojectionError = rerunResult.medianError;
@@ -581,6 +617,7 @@ export async function optimizeProject(
     rmsReprojectionError,
     medianReprojectionError,
     solveTimeMs,
+    divergedResidual,
     quality,
   };
   if (isTopLevel) assertSolutionInvariants(project, finalResult);
