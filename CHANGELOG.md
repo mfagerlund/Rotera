@@ -6,6 +6,7 @@
 - When the final RMS is 0.5 px or more, the solver names the clicks that do not fit the rest of the project
   (`optimize-project/suspect-clicks.ts`). They appear under Outliers and get the red mark; the solution
   still uses every click.
+- `docs/artifacts/perf-quality-report.md`: solver RMS and time per project before and after this work.
 - `docs/artifacts/bisect-report.md`: the 41 imported projects before and after the right-handed camera.
   Three have the up axis locked with the wrong sign and need a data correction; the solver is unchanged.
 - docstore client as a git submodule at `src/docstore` (type-only TS imported with `.ts`
