@@ -7,14 +7,13 @@ import type { VanishingLineDto } from '../vanishing-line/VanishingLineDto'
 import type { MeasurementUnits, Theme, WorkspaceType, VisualFeedbackLevel, ImageSortOrder } from './Project'
 import type { ViewSettings } from '../../types/visibility'
 
-// Current format version: 1
-// Version history:
-// - 0 (implicit): Original format with 'horizontal', 'vertical', 'x-aligned', 'z-aligned' directions
-// - 1: New axis-based directions: 'x', 'y', 'z', 'xy', 'xz', 'yz'
-export const CURRENT_FORMAT_VERSION = 1
+// Format 2: line directions are 'free', 'x', 'y', 'z', 'xy', 'xz', 'yz'; the stored solution belongs to
+// the right-handed camera. The app opens this format only: scripts/convert-to-format-2.ts rewrites
+// files of formats 0 and 1.
+export const CURRENT_FORMAT_VERSION = 2
 
 export interface ProjectDto {
-  formatVersion?: number  // undefined = version 0
+  formatVersion: number
   name: string
   worldPoints: WorldPointDto[]
   lines: LineDto[]

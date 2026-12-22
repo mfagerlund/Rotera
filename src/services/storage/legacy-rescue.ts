@@ -1,12 +1,13 @@
 // TODO: delete after 2027-03-01
 //
 // One-time rescue of projects saved by the old IndexedDB storage ("Rotera-db") in this browser.
-// Each project is rebuilt as .rotera text and goes through the normal import path. Nothing else
+// Each project is rebuilt as .rotera text, converted to format 2 and goes through the normal import path. Nothing else
 // depends on this module: delete it and its button in ProjectBrowser.tsx.
 import type { DocstoreWorkspace } from '../../docstore/browser/workspace.ts'
 import { createProject } from './project-storage'
 import { blobToDataUrl } from './images'
 import { importRoteraText } from './rotera-file'
+import { convertToFormat2 } from '../../../scripts/format-2'
 
 const DB_NAME = 'Rotera-db'
 
@@ -72,7 +73,7 @@ export async function importLegacyProjects(ws: DocstoreWorkspace): Promise<numbe
           const viewpoint = dto.viewpoints?.find(v => v.filename === image.metadata.originalFilename)
           if (viewpoint) viewpoint.url = await blobToDataUrl(image.blob)
         }
-        const { result } = await createProject(ws, folderPath(stored.folderId), await importRoteraText(JSON.stringify(dto)))
+        const { result } = await createProject(ws, folderPath(stored.folderId), await importRoteraText(JSON.stringify(convertToFormat2(dto).project)))
         if (result.ok) imported++
       } catch (error) {
         console.error(`Failed to rescue project "${stored.name}":`, error)

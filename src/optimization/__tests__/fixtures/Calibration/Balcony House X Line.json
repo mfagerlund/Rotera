@@ -1,5 +1,5 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Balcony House X Line",
   "worldPoints": [
     {
@@ -44,7 +44,7 @@
       "optimizedXyz": [
         -14.536119,
         11.804831,
-        -19.132256
+        19.132256
       ],
       "color": "#4ECDC4",
       "lastResiduals": [
@@ -70,7 +70,7 @@
       "optimizedXyz": [
         3.6566309,
         11.060657,
-        -17.530809
+        17.530809
       ],
       "color": "#45B7D1",
       "lastResiduals": [
@@ -122,7 +122,7 @@
       "optimizedXyz": [
         4.4252216,
         18.986203,
-        -10.947306
+        10.947306
       ],
       "color": "#98D8C8",
       "lastResiduals": [
@@ -148,7 +148,7 @@
       "optimizedXyz": [
         0.70590857,
         8.3316591,
-        7.1419318
+        -7.1419318
       ],
       "color": "#F7DC6F",
       "lastResiduals": [
@@ -174,7 +174,7 @@
       "optimizedXyz": [
         -13.800912,
         20.291362,
-        -11.938682
+        11.938682
       ],
       "color": "#BB8FCE",
       "lastResiduals": [
@@ -200,7 +200,7 @@
       "optimizedXyz": [
         -19.390496,
         9.0670885,
-        7.8789397
+        -7.8789397
       ],
       "color": "#85C1E2",
       "lastResiduals": [
@@ -238,13 +238,13 @@
       "position": [
         27.091122,
         61.077923,
-        -16.450575
+        16.450575
       ],
       "rotation": [
-        0.25830903,
         0.13778015,
-        0.63621794,
-        -0.71380656
+        0.25830903,
+        0.71380656,
+        -0.63621794
       ],
       "calibrationAccuracy": 0,
       "isProcessed": false,
@@ -283,13 +283,13 @@
       "position": [
         46.346929,
         -30.78001,
-        -37.354792
+        37.354792
       ],
       "rotation": [
-        0.82844469,
         0.40804961,
-        0.35813973,
-        -0.13751668
+        0.82844469,
+        0.13751668,
+        -0.35813973
       ],
       "calibrationAccuracy": 0,
       "isProcessed": false,

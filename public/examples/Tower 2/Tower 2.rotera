@@ -1,5 +1,5 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Tower 2",
   "worldPoints": [
     {
@@ -377,17 +377,16 @@
         48.83700149630026
       ],
       "rotation": [
+        0.5058027032103434,
+        0.08621861335034212,
         -0.8451089938313641,
-        0.1500691996457301,
-        -0.5058027032103434,
-        0.08621861335034212
+        -0.1500691996457301
       ],
       "calibrationAccuracy": 0,
       "isProcessed": false,
       "opacity": 1,
       "color": "#ffff00",
       "isPoseLocked": false,
-      "isZReflected": true,
       "lastResiduals": [
         -8.293365993949919e-14,
         0,
@@ -423,17 +422,16 @@
         -67.2293265926328
       ],
       "rotation": [
+        0.8662115079855709,
+        0.17397145266349887,
         -0.4583979864158625,
-        0.09634751237540519,
-        -0.8662115079855709,
-        0.17397145266349887
+        -0.09634751237540519
       ],
       "calibrationAccuracy": 0,
       "isProcessed": false,
       "opacity": 1,
       "color": "#ffff00",
       "isPoseLocked": false,
-      "isZReflected": true,
       "lastResiduals": [
         -4.691802502065912e-13,
         0,
@@ -469,17 +467,16 @@
         -19.911045591195276
       ],
       "rotation": [
+        0.6737900856264665,
+        0.5022475680030368,
         -0.4296929437721489,
-        0.3303305541715214,
-        -0.6737900856264665,
-        0.5022475680030368
+        -0.3303305541715214
       ],
       "calibrationAccuracy": 0,
       "isProcessed": false,
       "opacity": 1,
       "color": "#ffff00",
       "isPoseLocked": false,
-      "isZReflected": true,
       "lastResiduals": [
         3.255173908200959e-13,
         0,
@@ -515,17 +512,16 @@
         -69.1051670639361
       ],
       "rotation": [
+        0.8665204555034869,
+        -0.1956453888167087,
         0.4490142515812328,
-        0.09618411462382732,
-        -0.8665204555034869,
-        -0.1956453888167087
+        -0.09618411462382732
       ],
       "calibrationAccuracy": 0,
       "isProcessed": false,
       "opacity": 1,
       "color": "#ffff00",
       "isPoseLocked": false,
-      "isZReflected": true,
       "lastResiduals": [
         2.3581137043038325e-13,
         0,

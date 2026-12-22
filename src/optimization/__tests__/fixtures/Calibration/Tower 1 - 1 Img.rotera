@@ -1,5 +1,5 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Tower 1, 1 Img",
   "worldPoints": [
     {
@@ -313,17 +313,16 @@
         24.12402
       ],
       "rotation": [
+        0.30922002,
+        0.16362265,
         -0.92520641,
-        0.14698198,
-        -0.30922002,
-        0.16362265
+        -0.14698198
       ],
       "calibrationAccuracy": 0,
       "isProcessed": false,
       "opacity": 1,
       "color": "#ffff00",
-      "isPoseLocked": false,
-      "isZReflected": true
+      "isPoseLocked": false
     }
   ],
   "lines": [

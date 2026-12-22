@@ -10,7 +10,6 @@ import { CURRENT_FORMAT_VERSION } from './project/ProjectDto'
 import type { VanishingLineDto } from './vanishing-line/VanishingLineDto'
 import { VanishingLine } from './vanishing-line/VanishingLine'
 import { DEFAULT_VIEW_SETTINGS } from '../types/visibility'
-import { migrateProject } from './migrations/migrate'
 
 const MAX_SIGNIFICANT_DIGITS = 8
 
@@ -19,6 +18,14 @@ function roundingReplacer(_key: string, value: unknown): unknown {
     return parseFloat(value.toPrecision(MAX_SIGNIFICANT_DIGITS))
   }
   return value
+}
+
+/** Throws, with what to do about it, when a project is not in the format this version of the app reads. */
+export function requireCurrentFormat({ formatVersion = 0 }: { formatVersion?: number }): void {
+  if (formatVersion === CURRENT_FORMAT_VERSION) return
+  throw new Error(formatVersion > CURRENT_FORMAT_VERSION
+    ? `This project has format ${formatVersion}, newer than this version of Rotera reads (${CURRENT_FORMAT_VERSION}). Reload the page to get the latest version.`
+    : `This project has the old format ${formatVersion}; Rotera reads format ${CURRENT_FORMAT_VERSION}. Convert the file with: npx tsx scripts/convert-to-format-2.ts <file>`)
 }
 
 export class Serialization {
@@ -70,10 +77,8 @@ export class Serialization {
   }
 
   static deserialize(json: string): Project {
-    let dto = JSON.parse(json) as ProjectDto
-
-    // Migrate from older format versions if needed
-    dto = migrateProject(dto)
+    const dto = JSON.parse(json) as ProjectDto
+    requireCurrentFormat(dto)
 
     const context = new SerializationContext()
 

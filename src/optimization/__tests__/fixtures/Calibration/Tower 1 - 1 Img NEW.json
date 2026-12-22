@@ -1,5 +1,5 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Tower 1, 1 Img",
   "worldPoints": [
     {
@@ -379,7 +379,6 @@
       "opacity": 1,
       "color": "#ffff00",
       "isPoseLocked": false,
-      "isZReflected": true,
       "lastResiduals": [
         -0.44944209,
         0,

@@ -1,5 +1,5 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Fansworth House",
   "worldPoints": [
     {
@@ -623,7 +623,6 @@
       "opacity": 1,
       "color": "#ffff00",
       "isPoseLocked": false,
-      "isZReflected": true,
       "lastResiduals": [
         1.343243517484682,
         0,
@@ -669,7 +668,6 @@
       "opacity": 1,
       "color": "#ffff00",
       "isPoseLocked": false,
-      "isZReflected": true,
       "lastResiduals": [
         0.30612948928760364,
         0,

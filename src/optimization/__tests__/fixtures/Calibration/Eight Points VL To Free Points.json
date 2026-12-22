@@ -1,5 +1,5 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Eight Points, VL To Free Points",
   "worldPoints": [
     {
@@ -241,17 +241,16 @@
         56.469714
       ],
       "rotation": [
+        0.11044995,
+        0.92703354,
         0.093378173,
-        0.34596263,
-        -0.11044995,
-        0.92703354
+        -0.34596263
       ],
       "calibrationAccuracy": 0,
       "isProcessed": false,
       "opacity": 1,
       "color": "#ffff00",
       "isPoseLocked": false,
-      "isZReflected": true,
       "vanishingLineIds": [
         "VanishingLine_8",
         "VanishingLine_9",
@@ -298,17 +297,16 @@
         -13.496993
       ],
       "rotation": [
+        0.15712671,
+        0.69547742,
         0.014059,
-        0.70101691,
-        -0.15712671,
-        0.69547742
+        -0.70101691
       ],
       "calibrationAccuracy": 0,
       "isProcessed": false,
       "opacity": 1,
       "color": "#ffff00",
       "isPoseLocked": false,
-      "isZReflected": true,
       "lastResiduals": [
         0,
         0,

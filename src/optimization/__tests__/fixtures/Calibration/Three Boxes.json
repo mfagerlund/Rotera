@@ -1,5 +1,5 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Three Boxes",
   "worldPoints": [
     {
@@ -201,17 +201,16 @@
         -20.791273320396943
       ],
       "rotation": [
+        -0.05776976422211764,
+        -0.3774406631114876,
         -0.13282137049976364,
-        0.9146842629265637,
-        0.05776976422211764,
-        -0.3774406631114876
+        -0.9146842629265637
       ],
       "calibrationAccuracy": 0,
       "isProcessed": false,
       "opacity": 1,
       "color": "#ffff00",
       "isPoseLocked": false,
-      "isZReflected": true,
       "vanishingLineIds": [
         "VanishingLine_7",
         "VanishingLine_8",

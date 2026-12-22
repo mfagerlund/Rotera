@@ -8,7 +8,7 @@
  * or a zip goes out through `exportRoteraText`.
  */
 import { Project } from '../../entities/project'
-import { Serialization } from '../../entities/Serialization'
+import { Serialization, requireCurrentFormat } from '../../entities/Serialization'
 import type { ProjectDto } from '../../entities/project/ProjectDto'
 import type { ViewpointDto } from '../../entities/viewpoint/ViewpointDto'
 import { blobToDataUrl, dataUrlToBlob, imageBlob, storeImage } from './images'
@@ -24,6 +24,7 @@ type FileProjectDto = Omit<ProjectDto, 'viewpoints'> & { viewpoints: FileViewpoi
  */
 export async function importRoteraText(text: string): Promise<Project> {
   const dto = JSON.parse(text) as FileProjectDto
+  requireCurrentFormat(dto) // before any image is uploaded
   for (const viewpoint of dto.viewpoints) {
     const url = viewpoint.url ?? ''
     delete viewpoint.url

@@ -1,5 +1,5 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Fixture With 2-1 Image 2",
   "worldPoints": [
     {
@@ -27,17 +27,17 @@
       "name": "OU",
       "lockedXyz": [
         0,
-        -10,
+        10,
         0
       ],
       "inferredXyz": [
         0,
-        -10,
+        10,
         0
       ],
       "optimizedXyz": [
         0,
-        -10,
+        10,
         0
       ],
       "color": "#4ECDC4"
@@ -92,12 +92,12 @@
       ],
       "inferredXyz": [
         10,
-        -10,
+        10,
         0
       ],
       "optimizedXyz": [
         10,
-        -10,
+        10,
         0
       ],
       "color": "#98D8C8"
@@ -112,12 +112,12 @@
       ],
       "inferredXyz": [
         10,
-        -10,
+        10,
         10
       ],
       "optimizedXyz": [
         10,
-        -10,
+        10,
         10
       ],
       "color": "#F7DC6F"
@@ -132,12 +132,12 @@
       ],
       "inferredXyz": [
         0,
-        -10,
+        10,
         10
       ],
       "optimizedXyz": [
         0,
-        -10,
+        10,
         10
       ],
       "color": "#BB8FCE"
@@ -189,14 +189,14 @@
       ],
       "position": [
         -53.605261093744105,
-        -42.46784387700336,
+        42.46784387700336,
         -61.62131704192935
       ],
       "rotation": [
         0.06201747813998652,
-        0.3556669721050626,
+        -0.3556669721050626,
         0.16243833228840368,
-        0.9182965890205821
+        -0.9182965890205821
       ],
       "calibrationAccuracy": 0,
       "isProcessed": false,
