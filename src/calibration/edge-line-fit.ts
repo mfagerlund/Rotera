@@ -35,8 +35,12 @@ const MAX_STATIONS = 400
 const REFINE_RADIUS = 2
 /** Standard deviation of the smoothing along the profile, in pixels. */
 const SMOOTHING_SIGMA = 0.7
-/** Step in linear light (0-1) per pixel below which there is no edge to speak of. */
-const MIN_GRADIENT = 0.008
+/** Mean gradient along an edge, in linear light (0-1) per pixel. Low, as black plastic on black is ~0.003. */
+const MIN_GRADIENT = 0.001
+/** Mean gradient along an edge over its standard error; noise alone reaches about 4 in the best of all lines. */
+const MIN_SIGNIFICANCE = 6
+/** A station counts when its own gradient is at least this share of the mean along the edge. */
+const MIN_STATION_SHARE = 0.3
 const MIN_EDGE_SAMPLES = 6
 /** Share of the stations that must agree on the line. */
 const MIN_INLIER_SHARE = 0.4
@@ -142,7 +146,7 @@ export function fitEdgeToStroke(
   const points: ImagePosition[] = []
   gradients.forEach((row, i) => {
     const t = i / (stations - 1)
-    const offset = findPeak(row, half, coarse.start + t * (coarse.end - coarse.start), coarse.sign)
+    const offset = findPeak(row, half, coarse.start + t * (coarse.end - coarse.start), coarse.gradient)
     if (offset === null) return
     const s = t * length
     points.push({
@@ -193,7 +197,8 @@ interface CoarseLine {
   /** Offset from the stroke at its start and end, in pixels. */
   start: number
   end: number
-  sign: 1 | -1
+  /** Mean gradient along the line, signed. */
+  gradient: number
 }
 
 /**
@@ -211,23 +216,26 @@ function findCoarseLine(gradients: Float64Array[], half: number, searchRadius: n
       const start = a * step
       const end = b * step
       let sum = 0
+      let sumSquares = 0
       let valid = 0
       gradients.forEach((row, i) => {
         const offset = start + (i / (gradients.length - 1)) * (end - start)
         const g = row[Math.round(offset / PROFILE_STEP) + half]
         if (Number.isNaN(g)) return
         sum += g
+        sumSquares += g * g
         valid++
       })
       if (valid < gradients.length / 2) continue
       const mean = sum / valid
-      if (Math.abs(mean) < MIN_GRADIENT) continue
+      const standardError = Math.sqrt(Math.max(0, sumSquares / valid - mean * mean) / valid)
+      if (Math.abs(mean) < Math.max(MIN_GRADIENT, MIN_SIGNIFICANCE * standardError)) continue
       // The edge nearest the stroke wins over a somewhat stronger one farther off.
       const distance = (Math.abs(start) + Math.abs(end)) / 2
       const score = Math.abs(mean) * (1 - 0.5 * (distance / searchRadius))
       if (score > bestScore) {
         bestScore = score
-        best = { start, end, sign: mean > 0 ? 1 : -1 }
+        best = { start, end, gradient: mean }
       }
     }
   }
@@ -235,7 +243,8 @@ function findCoarseLine(gradients: Float64Array[], half: number, searchRadius: n
 }
 
 /** Offset of the gradient peak near `expected`, refined with a parabola through the three top samples. */
-function findPeak(row: Float64Array, half: number, expected: number, sign: 1 | -1): number | null {
+function findPeak(row: Float64Array, half: number, expected: number, edgeGradient: number): number | null {
+  const sign = Math.sign(edgeGradient)
   const center = Math.round(expected / PROFILE_STEP) + half
   const radius = Math.round(REFINE_RADIUS / PROFILE_STEP)
   let peak = -1
@@ -245,7 +254,7 @@ function findPeak(row: Float64Array, half: number, expected: number, sign: 1 | -
       peak = i
     }
   }
-  if (peak < 0 || sign * row[peak] < MIN_GRADIENT) return null
+  if (peak < 0 || sign * row[peak] < MIN_STATION_SHARE * Math.abs(edgeGradient)) return null
 
   const before = row[peak - 1]
   const after = row[peak + 1]

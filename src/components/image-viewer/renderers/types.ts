@@ -36,6 +36,7 @@ export interface RenderParams {
   isPointCreationActive: boolean
   isLoopTraceActive: boolean
   isVanishingLineActive: boolean
+  isEdgeCornerActive: boolean
   isDraggingVanishingLine: boolean
   draggedVanishingLine: VanishingLine | null
   visibility: {

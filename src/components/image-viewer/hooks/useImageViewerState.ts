@@ -61,6 +61,8 @@ export interface PrecisionDragState {
 export interface VanishingLineDragState {
   vanishingLineStart: ImageCoords | null
   setVanishingLineStart: (start: ImageCoords | null) => void
+  edgeStrokeStart: ImageCoords | null
+  setEdgeStrokeStart: (start: ImageCoords | null) => void
   isDraggingVanishingLine: boolean
   setIsDraggingVanishingLine: (dragging: boolean) => void
   draggedVanishingLine: VanishingLine | null
@@ -109,6 +111,7 @@ export function useImageViewerState(): UseImageViewerStateReturn {
   const [isDragDropActive, setIsDragDropActive] = useState(false)
 
   const [vanishingLineStart, setVanishingLineStart] = useState<ImageCoords | null>(null)
+  const [edgeStrokeStart, setEdgeStrokeStart] = useState<ImageCoords | null>(null)
   const [isDraggingVanishingLine, setIsDraggingVanishingLine] = useState(false)
   const [draggedVanishingLine, setDraggedVanishingLine] = useState<VanishingLine | null>(null)
   const [vanishingLineDragMode, setVanishingLineDragMode] = useState<'whole' | 'p1' | 'p2' | null>(null)
@@ -170,6 +173,8 @@ export function useImageViewerState(): UseImageViewerStateReturn {
     vanishingLineDragState: {
       vanishingLineStart,
       setVanishingLineStart,
+      edgeStrokeStart,
+      setEdgeStrokeStart,
       isDraggingVanishingLine,
       setIsDraggingVanishingLine,
       draggedVanishingLine,

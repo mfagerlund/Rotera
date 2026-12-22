@@ -1,3 +1,4 @@
+import type { CornerEdges } from '../CornerEdges'
 import { ImagePoint } from '../ImagePoint'
 import { WorldPoint } from '../../world-point/WorldPoint'
 import { Viewpoint } from '../../viewpoint/Viewpoint'
@@ -62,5 +63,22 @@ describe('ImagePoint Serialization', () => {
 
     expect(worldPoint.imagePoints.has(deserialized)).toBe(true)
     expect(viewpoint.imagePoints.has(deserialized)).toBe(true)
+  })
+
+  test('the edges a corner was inferred from survive a round trip and a manual move drops them', () => {
+    const edges: CornerEdges = [
+      { from: { u: 10, v: 20.25 }, to: { u: 60, v: 21.5 } },
+      { from: { u: 5, v: 30 }, to: { u: 6.125, v: 90 } }
+    ]
+    const original = ImagePoint.create(worldPoint, viewpoint, 100, 200)
+    expect(original.serialize(context).cornerEdges).toBeUndefined()
+
+    original.setPosition(4.5, 19.75, edges)
+    const deserialized = ImagePoint.deserialize(JSON.parse(JSON.stringify(original.serialize(context))), context)
+    expect(deserialized.cornerEdges).toEqual(edges)
+    expect([deserialized.u, deserialized.v]).toEqual([4.5, 19.75])
+
+    deserialized.setPosition(7, 8)
+    expect(deserialized.cornerEdges).toBeUndefined()
   })
 })

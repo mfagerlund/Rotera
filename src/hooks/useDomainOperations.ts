@@ -2,7 +2,7 @@ import { Project } from '../entities/project'
 import { WorldPoint } from '../entities/world-point'
 import { Line, LineDirection } from '../entities/line'
 import { Viewpoint } from '../entities/viewpoint'
-import { ImagePoint } from '../entities/imagePoint'
+import { ImagePoint, type CornerEdges } from '../entities/imagePoint'
 import { Constraint } from '../entities/constraints'
 import { isCoplanarPointsConstraint, isProjectionConstraint } from '../entities/constraints/type-guards'
 import { VanishingLine } from '../entities/vanishing-line'
@@ -62,8 +62,8 @@ export interface DomainOperations {
   getImagePointCount: (viewpoint: Viewpoint) => number
 
   // Image Points
-  addImagePointToWorldPoint: (worldPoint: WorldPoint, viewpoint: Viewpoint, u: number, v: number) => void
-  moveImagePoint: (imagePoint: ImagePoint, u: number, v: number) => void
+  addImagePointToWorldPoint: (worldPoint: WorldPoint, viewpoint: Viewpoint, u: number, v: number, cornerEdges?: CornerEdges) => void
+  moveImagePoint: (imagePoint: ImagePoint, u: number, v: number, cornerEdges?: CornerEdges) => void
   deleteImagePointFromViewpoint: (worldPoint: WorldPoint, viewpoint: Viewpoint) => boolean
   getSelectedPointsInImage: (viewpoint: Viewpoint) => WorldPoint[]
   copyPointsFromImageToImage: (fromViewpoint: Viewpoint, toViewpoint: Viewpoint) => void
@@ -254,7 +254,7 @@ export function useDomainOperations(
     return viewpoint.imagePoints.size
   }
 
-  const addImagePointToWorldPoint = (worldPoint: WorldPoint, viewpoint: Viewpoint, u: number, v: number) => {
+  const addImagePointToWorldPoint = (worldPoint: WorldPoint, viewpoint: Viewpoint, u: number, v: number, cornerEdges?: CornerEdges) => {
     if (!project) return
 
     if (!project.viewpoints.has(viewpoint)) {
@@ -271,7 +271,7 @@ export function useDomainOperations(
       console.warn(`WorldPoint "${worldPoint.name}" already has an image point on viewpoint "${viewpoint.name}". Moving existing point instead.`)
       // Move the existing point to the new location
       const existingImagePoint = existingImagePoints[0] as ImagePoint
-      moveImagePoint(existingImagePoint, u, v)
+      moveImagePoint(existingImagePoint, u, v, cornerEdges)
       return
     }
 
@@ -284,6 +284,7 @@ export function useDomainOperations(
         confidence: 1.0
       }
     )
+    if (cornerEdges) imagePoint.setPosition(u, v, cornerEdges)
 
     viewpoint.addImagePoint(imagePoint)
     worldPoint.addImagePoint(imagePoint)
@@ -293,9 +294,9 @@ export function useDomainOperations(
     tryTriangulateWorldPoint(worldPoint)
   }
 
-  const moveImagePoint = (imagePoint: ImagePoint, u: number, v: number) => {
+  const moveImagePoint = (imagePoint: ImagePoint, u: number, v: number, cornerEdges?: CornerEdges) => {
     if (!project) return
-    imagePoint.setPosition(u, v)
+    imagePoint.setPosition(u, v, cornerEdges)
 
     // Re-triangulate this world point with updated image position
     tryTriangulateWorldPoint(imagePoint.worldPoint as WorldPoint)

@@ -32,7 +32,7 @@ export async function detectMarkersInViewpoint(viewpoint: Viewpoint): Promise<De
     }))
 }
 
-async function getImageDataFromViewpoint(viewpoint: Viewpoint): Promise<ImageData | null> {
+export async function getImageDataFromViewpoint(viewpoint: Viewpoint): Promise<ImageData | null> {
   const url = await loadImageUrl(viewpoint.imageHash)
   if (!url) return null
 

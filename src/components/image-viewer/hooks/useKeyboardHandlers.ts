@@ -44,6 +44,8 @@ export function useKeyboardHandlers({
         event.preventDefault()
       }
 
+      vanishingLineDragState.setEdgeStrokeStart(null)
+
       if (!pointDragState.draggedPoint && !pointDragState.isDraggingPoint) return
 
       if (pointDragState.draggedPoint && pointDragState.dragStartImageCoordsRef.current && onMovePoint) {
