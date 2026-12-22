@@ -72,11 +72,20 @@ type DcamArgs = [
   observed: number
 ];
 
+interface DcamGradient {
+  value: number;
+  dcamX: number;
+  dcamY: number;
+  dcamZ: number;
+  dfocal: number;
+  dcenter: number;
+}
+
 /** The generated projection functions of one image axis */
 interface ImageAxis {
   readonly isU: boolean;
   readonly residual: (...args: DcamArgs) => number;
-  readonly gradient: (...args: DcamArgs) => { value: number; dcamX: number; dcamY: number; dcamZ: number };
+  readonly gradient: (...args: DcamArgs) => DcamGradient;
 }
 
 const U_AXIS: ImageAxis = { isU: true, residual: reprojection_u_dcam, gradient: reprojection_u_dcam_grad };
@@ -153,16 +162,16 @@ function createReprojectionComponentProvider(
       let gy = 0;
       let gz = -PENALTY_SCALE;
       if (cam.z >= NEAR_PLANE) {
-        const focal = focalOf(variables);
-        const center = centerOf(variables);
-        const d = axis.gradient(cam.x, cam.y, cam.z, focal, center, k1, k2, k3, p1, p2, observed);
+        const d = axis.gradient(
+          cam.x, cam.y, cam.z, focalOf(variables), centerOf(variables), k1, k2, k3, p1, p2, observed
+        );
         gx = d.dcamX;
         gy = d.dcamY;
         gz = d.dcamZ;
 
-        // residual = focal * distorted + center - observed, and focal = variable * focalScale
-        if (focalSlot >= 0) grad[focalSlot] = ((d.value + observed - center) / focal) * focalScale;
-        if (centerSlot >= 0) grad[centerSlot] = 1;
+        // The variable is the horizontal focal length, focal = variable * focalScale
+        if (focalSlot >= 0) grad[focalSlot] = d.dfocal * focalScale;
+        if (centerSlot >= 0) grad[centerSlot] = d.dcenter;
       }
 
       // cam = 2(v.t)v + (w^2 - |v|^2)t + 2w(v x t), with v the vector part of q

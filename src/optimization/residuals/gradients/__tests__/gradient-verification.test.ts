@@ -63,11 +63,11 @@ const cases: Case[] = [
   { name: 'coincident_point_z', fn: g.coincident_point_z_grad, args: [['pA', a], ['pB', b], ['pP', c], ['scale', 1.5]] },
   {
     name: 'reprojection_u_dcam', fn: reprojection_u_dcam_grad,
-    args: [['camX', 0.4], ['camY', -0.3], ['camZ', 2.5], ['fx', 800], ['cx', 320], ['k1', 0.1], ['k2', -0.05], ['k3', 0.01], ['p1', 0.002], ['p2', -0.001], ['observedU', 400]],
+    args: [['camX', 0.4], ['camY', -0.3], ['camZ', 2.5], ['focal', 800], ['center', 320], ['k1', 0.1], ['k2', -0.05], ['k3', 0.01], ['p1', 0.002], ['p2', -0.001], ['observedU', 400]],
   },
   {
     name: 'reprojection_v_dcam', fn: reprojection_v_dcam_grad,
-    args: [['camX', 0.4], ['camY', -0.3], ['camZ', 2.5], ['fy', 800], ['cy', 240], ['k1', 0.1], ['k2', -0.05], ['k3', 0.01], ['p1', 0.002], ['p2', -0.001], ['observedV', 200]],
+    args: [['camX', 0.4], ['camY', -0.3], ['camZ', 2.5], ['focal', 800], ['center', 240], ['k1', 0.1], ['k2', -0.05], ['k3', 0.01], ['p1', 0.002], ['p2', -0.001], ['observedV', 200]],
   },
   { name: 'vanishing_line', fn: vanishing_line_residual_grad, args: [['q', q], ['axis', P(1, 0, 0)], ['obsU', 0.3], ['obsV', -0.2], ['weight', 2]] },
 ];

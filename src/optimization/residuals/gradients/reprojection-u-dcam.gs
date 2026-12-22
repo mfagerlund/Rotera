@@ -1,14 +1,14 @@
-// Reprojection U residual: gradient w.r.t. camera-space coordinates only
-// This is the "narrow waist" - all parameter gradients flow through camX, camY, camZ
+// Reprojection U residual: gradient w.r.t. camera-space coordinates and the intrinsics of this axis
+// This is the "narrow waist" - all pose and point gradients flow through camX, camY, camZ
 // See: C:\Dev\gradient-script\docs\LLM-OPTIMIZATION-GUIDE.md
 //
 // Usage:
-//   const result = reprojection_u_dcam_grad(camX, camY, camZ, fx, cx, k1, k2, k3, p1, p2, observedU);
+//   const result = reprojection_u_dcam_grad(camX, camY, camZ, focal, center, k1, k2, k3, p1, p2, observedU);
 //   // Chain rule: dworldPoint = R(q)^T * [result.dcamX, result.dcamY, result.dcamZ]
 //   //             dcameraPos = -dworldPoint
 //   //             dq = Jacobian_rotation * [result.dcamX, result.dcamY, result.dcamZ]
 
-function reprojection_u_dcam(camX∇, camY∇, camZ∇, fx, cx, k1, k2, k3, p1, p2, observedU) {
+function reprojection_u_dcam(camX∇, camY∇, camZ∇, focal∇, center∇, k1, k2, k3, p1, p2, observedU) {
   // Perspective division
   normX = camX / camZ
   normY = camY / camZ
@@ -26,7 +26,7 @@ function reprojection_u_dcam(camX∇, camY∇, camZ∇, fx, cx, k1, k2, k3, p1, 
   distortedX = normX * radial + tangX
 
   // Pixel coordinate
-  u = fx * distortedX + cx
+  u = focal * distortedX + center
 
   // Residual
   return u - observedU

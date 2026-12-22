@@ -40,5 +40,4 @@ Add pattern recognition for common geometric primitives:
 These patterns appear constantly in graphics/optimization code. Dedicated CSE rules would dramatically improve output quality.
 
 **Files Affected:**
-- `src/optimization/residuals/gradients/vanishing-line.gs` - Source file (kept for reference)
-- `src/optimization/residuals/gradients/vanishing-line-gradient.ts` - Hand-coded version used in production
+- `src/optimization/residuals/gradients/vanishing-line-gradient.ts` - Hand-coded version used in production (no `.gs` source is kept)
