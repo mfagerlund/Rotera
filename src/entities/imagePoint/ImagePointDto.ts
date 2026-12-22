@@ -1,4 +1,5 @@
 import type { BaseDto } from '../serialization/ISerializable'
+import type { CornerEdges } from './CornerEdges'
 
 export interface ImagePointDto extends BaseDto {
   id: string
@@ -8,4 +9,5 @@ export interface ImagePointDto extends BaseDto {
   v: number
   confidence: number
   lastResiduals?: number[]
+  cornerEdges?: CornerEdges
 }

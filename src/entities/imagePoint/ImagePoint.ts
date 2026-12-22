@@ -5,6 +5,7 @@ import type { Viewpoint } from '../viewpoint'
 import type { ISerializable } from '../serialization/ISerializable'
 import type { SerializationContext } from '../serialization/SerializationContext'
 import type { ImagePointDto } from './ImagePointDto'
+import { copyCornerEdges, type CornerEdges } from './CornerEdges'
 import { projectPointToPixel } from '../../optimization/analytical/project-point-plain'
 import { viewpointIntrinsics } from '../../utils/projection'
 import {makeAutoObservable} from 'mobx'
@@ -15,6 +16,8 @@ export class ImagePoint implements ISelectable, IImagePoint, ISerializable<Image
     isOutlier = false
     reprojectedU?: number
     reprojectedV?: number
+    /** Set when the position was inferred as the intersection of two fitted edges. */
+    cornerEdges?: CornerEdges = undefined
 
     worldPoint: WorldPoint
     viewpoint: Viewpoint
@@ -86,9 +89,11 @@ export class ImagePoint implements ISelectable, IImagePoint, ISerializable<Image
         return null
     }
     
-    setPosition(u: number, v: number): void {
+    /** A position given without edges was placed by hand, so any earlier edges no longer describe it. */
+    setPosition(u: number, v: number, cornerEdges?: CornerEdges): void {
         this.u = u
         this.v = v
+        this.cornerEdges = cornerEdges && copyCornerEdges(cornerEdges)
     }
 
     setConfidence(confidence: number): void {
@@ -148,7 +153,8 @@ export class ImagePoint implements ISelectable, IImagePoint, ISerializable<Image
             u: this.u,
             v: this.v,
             confidence: this.confidence,
-            lastResiduals: this.lastResiduals.length > 0 ? [...this.lastResiduals] : undefined
+            lastResiduals: this.lastResiduals.length > 0 ? [...this.lastResiduals] : undefined,
+            cornerEdges: this.cornerEdges && copyCornerEdges(this.cornerEdges)
         }
     }
 
@@ -169,6 +175,9 @@ export class ImagePoint implements ISelectable, IImagePoint, ISerializable<Image
 
         if (dto.lastResiduals) {
             imagePoint.lastResiduals = [...dto.lastResiduals]
+        }
+        if (dto.cornerEdges) {
+            imagePoint.cornerEdges = copyCornerEdges(dto.cornerEdges)
         }
 
         context.registerEntity(imagePoint, dto.id)
