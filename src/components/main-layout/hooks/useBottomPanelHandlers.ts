@@ -101,6 +101,11 @@ export const useBottomPanelHandlers = ({
     handleEntityClick(circle, false, false)
   }, [handleEntityClick])
 
+  const handleMarkEdge = useCallback((line: Line) => {
+    handleEntityClick(line, false, false)
+    setActiveTool('edge')
+  }, [handleEntityClick, setActiveTool])
+
   const handleEditCircle = useCallback((circle: Circle) => {
     handleEntityClick(circle, false, false)
     setActiveTool('circle')
@@ -156,6 +161,7 @@ export const useBottomPanelHandlers = ({
     handleDeleteAllCircles,
     handleSelectCircle,
     handleEditCircle,
+    handleMarkEdge,
     handleOptimizationStart,
     handleOptimizationComplete,
     handleSelectWorldPoint,

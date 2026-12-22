@@ -14,7 +14,7 @@ import type { Viewpoint } from '../entities/viewpoint';
 import type { WorldPoint } from '../entities/world-point';
 import { quaternionInverse, quaternionRotateVector } from '../utils/quaternion';
 import { pixelToWorldRay } from '../utils/projection';
-import { add, angleBetween, distance, dot, normalize, scale, sqrMagnitude, subtract } from '../utils/vec3';
+import { add, alongFirst, angleBetween, distance, dot, normalize, scale, sqrMagnitude, subtract } from '../utils/vec3';
 import type { Vec3Array } from '../utils/vec3';
 import { projectPointToPixel } from './analytical/project-point-plain';
 import { cameraPoseOf } from './camera-pose';
@@ -47,7 +47,7 @@ const TIE_SQUARED_PIXELS = 0.01;
 
 /** Whether one of the viewpoints alone shows enough of the circle to place it */
 export function isPlaceable(circle: Circle, viewpoints: ReadonlySet<Viewpoint>): boolean {
-  return circle.viewpoints.some(vp => viewpoints.has(vp) && circle.clicksIn(vp).length >= MIN_CLICKS_TO_PLACE);
+  return circle.clicks.viewpoints.some(vp => viewpoints.has(vp) && circle.clicks.in(vp).length >= MIN_CLICKS_TO_PLACE);
 }
 
 /** The line a circle's normal runs along, if it does. */
@@ -154,9 +154,9 @@ export function applyScaleFromCircles(
   const ratios: number[] = [];
   for (const circle of circles) {
     if (!circle.radiusIsKnown || !circle.radius) continue;
-    const views = circle.viewpoints.filter(vp => placed.has(vp)).flatMap(viewpoint => {
+    const views = circle.clicks.viewpoints.filter(vp => placed.has(vp)).flatMap(viewpoint => {
       // The mirror candidates have nearly the same center, so either will do for its distance
-      const [view] = circleViews(circle.clicksIn(viewpoint), viewpoint);
+      const [view] = circleViews(circle.clicks.in(viewpoint), viewpoint);
       if (!view) return [];
       const direction = quaternionRotateVector(quaternionInverse(viewpoint.rotation), normalize(view.center));
       return [{ position: viewpoint.position, direction, distanceInRadii: Math.hypot(...view.center) }];
@@ -206,7 +206,7 @@ function seedGroup(
     (circle === anchor?.circle ? 1000 : 0) +
     (circle.radiusIsKnown ? 100 : 0) +
     (circle.center.isFullyConstrained() ? 50 : 0) +
-    circle.viewpoints.filter(vp => placed.has(vp)).length;
+    circle.clicks.viewpoints.filter(vp => placed.has(vp)).length;
   // Of equally certain ones the best-clicked: a short arc tells its size and tilt poorly
   const clicks = (circle: Circle): number => [...circle.clicks].filter(click => placed.has(click.viewpoint)).length;
   const ordered = [...group].sort((a, b) => certainty(b) - certainty(a) || clicks(b) - clicks(a));
@@ -287,7 +287,7 @@ function shapeOnAxis(
 ): CircleShape | null {
   const crossing = reachToKnown(circle.center, center, normal);
   let best: { shape: CircleShape; error: number } | null = null;
-  for (const viewpoint of circle.viewpoints) {
+  for (const viewpoint of circle.clicks.viewpoints) {
     if (!placed.has(viewpoint)) continue;
     for (const { from, toCenter } of worldCandidates(circle, viewpoint, normal)) {
       const reach = crossing ?? alongFirst(center, normal, from, normalize(toCenter));
@@ -318,9 +318,9 @@ function candidateShapes(
   shapeError: ShapeError
 ): CircleShape[] {
   const normal = fixedNormal(circle);
-  const views = circle.viewpoints
+  const views = circle.clicks.viewpoints
     .filter(vp => placed.has(vp))
-    .sort((a, b) => circle.clicksIn(b).length - circle.clicksIn(a).length)
+    .sort((a, b) => circle.clicks.in(b).length - circle.clicks.in(a).length)
     .slice(0, MAX_CANDIDATE_VIEWS)
     .map(viewpoint => ({ viewpoint, candidates: worldCandidates(circle, viewpoint, normal) }));
 
@@ -357,10 +357,10 @@ function candidateShapes(
 
 export function squaredShapeError(circle: Circle, shape: CircleShape, viewpoints: ReadonlySet<Viewpoint>): number {
   let total = 0;
-  for (const viewpoint of circle.viewpoints) {
+  for (const viewpoint of circle.clicks.viewpoints) {
     if (!viewpoints.has(viewpoint)) continue;
     const nearestAngle = nearestAngleFinder(shape, cameraPoseOf(viewpoint));
-    for (const click of circle.clicksIn(viewpoint)) {
+    for (const click of circle.clicks.in(viewpoint)) {
       total += nearestAngle([click.u, click.v])?.squaredDistance ?? INVISIBLE;
     }
   }
@@ -370,7 +370,7 @@ export function squaredShapeError(circle: Circle, shape: CircleShape, viewpoints
 /** The candidates of one view; only one when the normal is known */
 function worldCandidates(circle: Circle, viewpoint: Viewpoint, normal: Vec3Array | null): WorldCandidate[] {
   const toWorld = quaternionInverse(viewpoint.rotation);
-  const clicks = circle.clicksIn(viewpoint);
+  const clicks = circle.clicks.in(viewpoint);
   const facing = normal && circleViewFacing(clicks, viewpoint, quaternionRotateVector(viewpoint.rotation, normal));
   return (facing ? [facing] : circleViews(clicks, viewpoint)).map(view => ({
     from: viewpoint.position,
@@ -447,15 +447,6 @@ function placeLineEnd(
   const coordinates = end.getEffectiveXyz();
   const at = add(center, scale(normal, reach));
   end.optimizedXyz = [coordinates[0] ?? at[0], coordinates[1] ?? at[1], coordinates[2] ?? at[2]];
-}
-
-/** How far along the first ray it is closest to the second; both directions are unit vectors. Null for parallel ones. */
-export function alongFirst(from1: Vec3Array, dir1: Vec3Array, from2: Vec3Array, dir2: Vec3Array): number | null {
-  const cosine = dot(dir1, dir2);
-  const denominator = 1 - cosine * cosine;
-  if (denominator < 1e-9) return null;
-  const between = subtract(from2, from1);
-  return (dot(between, dir1) - cosine * dot(between, dir2)) / denominator;
 }
 
 export function degreesBetweenAxes(a: Vec3Array, b: Vec3Array): number {

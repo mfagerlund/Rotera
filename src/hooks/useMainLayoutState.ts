@@ -6,7 +6,7 @@ import { Viewpoint } from '../entities/viewpoint'
 import { CoplanarPointsConstraint } from '../entities/constraints/coplanar-points-constraint'
 import type { Project } from '../entities/project'
 
-export type ActiveTool = 'select' | 'point' | 'edgeCorner' | 'line' | 'plane' | 'circle' | 'loop' | 'vanishing' | 'orientationPaint'
+export type ActiveTool = 'select' | 'point' | 'edgeCorner' | 'line' | 'plane' | 'circle' | 'edge' | 'loop' | 'vanishing' | 'orientationPaint'
 
 export interface MainLayoutState {
   // Tool state

@@ -5,6 +5,7 @@ import type { IConstraint, ILine, IWorldPoint } from '../interfaces'
 import type { ISerializable } from '../serialization/ISerializable'
 import type { SerializationContext } from '../serialization/SerializationContext'
 import type { LineDto } from './LineDto'
+import { CurveClicks } from '../curve-click'
 import {makeAutoObservable} from 'mobx'
 
 // Direction constraint for lines
@@ -24,6 +25,8 @@ export class Line implements ISelectable, ILine, ISerializable<LineDto> {
   selected = false
   referencingConstraints: Set<IConstraint> = new Set()
   coincidentPoints: Set<WorldPoint> = new Set()
+  /** Clicks along the visible edge, for a line whose ends are hidden or outside the image */
+  readonly clicks = new CurveClicks(this)
 
   name: string
   pointA: WorldPoint
@@ -493,7 +496,8 @@ export class Line implements ISelectable, ILine, ISerializable<LineDto> {
       targetLength: this.targetLength,
       tolerance: this.tolerance,
       lastResiduals: this.lastResiduals.length > 0 ? [...this.lastResiduals] : undefined,
-      coincidentPointIds
+      coincidentPointIds,
+      clicks: this.clicks.size > 0 ? this.clicks.serialize(context) : undefined
     }
   }
 
@@ -527,6 +531,8 @@ export class Line implements ISelectable, ILine, ISerializable<LineDto> {
         }
       }
     }
+
+    if (dto.clicks) line.clicks.deserialize(dto.clicks, context)
 
     context.registerEntity(line, dto.id)
     return line

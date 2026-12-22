@@ -29,7 +29,7 @@ function openTool() {
     tool: () => hook.result.current,
     select: (entity: Circle | WorldPoint | null) => step(() => { selected = entity }),
     click: (u: number, v: number) => step(() => {
-      hook.result.current.clickHandlers.press({ u, v }, 10)
+      hook.result.current.clickHandlers.press({ u, v }, 1)
       hook.result.current.clickHandlers.release()
     }),
     run: step
@@ -72,7 +72,7 @@ describe('circle tool', () => {
     click(100, 100)
     run(() => {
       const { press, drag, release } = tool().clickHandlers
-      press({ u: 106, v: 100 }, 10)
+      press({ u: 106, v: 100 }, 1)
       drag({ u: 150, v: 120 })
       release()
       drag({ u: 900, v: 900 })
@@ -84,9 +84,9 @@ describe('circle tool', () => {
     const { project, click, run, tool } = openTool()
     click(100, 100)
     click(300, 100)
-    run(() => tool().clickHandlers.removeAt({ u: 200, v: 100 }, 10))
+    run(() => tool().clickHandlers.removeAt({ u: 200, v: 100 }, 1))
     expect([...project.circles][0].clicks.size).toBe(2)
-    run(() => tool().clickHandlers.removeAt({ u: 303, v: 100 }, 10))
+    run(() => tool().clickHandlers.removeAt({ u: 303, v: 100 }, 1))
     expect(positions([...project.circles][0])).toEqual([[100, 100]])
   })
 

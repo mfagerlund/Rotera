@@ -9,6 +9,7 @@ import {
 import { renderWorldPoints } from './renderers/worldPointsRenderer'
 import { renderMarkers } from './renderers/markerRenderer'
 import { renderCircles } from './renderers/circleRenderer'
+import { renderEdges } from './renderers/edgeRenderer'
 import { renderLines } from './renderers/imagePointsRenderer'
 import { renderVanishingLines } from './renderers/vanishingGeometryRenderer'
 import { renderCameraVanishingGeometry } from './renderers/cameraGeometryRenderer'
@@ -153,6 +154,7 @@ export const useImageViewerRenderer = ({
       renderCameraVanishingGeometry(params)
       renderWorldAxes(params)
       renderMarkers(params)
+      renderEdges(params)
       renderCircles(params)
       renderWorldPoints(params)
       renderReprojectionErrors(params)

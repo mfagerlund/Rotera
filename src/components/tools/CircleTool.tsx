@@ -8,34 +8,10 @@ import { hasFreeEnd, type CircleTool as CircleToolState } from '../../hooks/useC
 import { MIN_CLICKS_TO_PLACE } from '../../optimization/circle-view'
 import { getEntityKey } from '../../utils/entityKeys'
 import { CircleDiameterInput } from '../CircleDiameterInput'
+import { EntitySelect } from './EntitySelect'
+import { lineLabel } from './line-options'
 
 const AXES: AxisName[] = ['x', 'y', 'z']
-
-interface EntitySelectProps<T extends object> {
-  label: string
-  title: string
-  noneLabel: string
-  options: Array<{ value: T; name: string }>
-  value: T | null
-  onChange: (value: T | null) => void
-}
-
-/** A dropdown of objects, the first choice being none of them. */
-function EntitySelect<T extends object>({ label, title, noneLabel, options, value, onChange }: EntitySelectProps<T>) {
-  return (
-    <label title={title}>
-      <span>{label}</span>
-      <select
-        aria-label={label}
-        value={options.findIndex(option => option.value === value)}
-        onChange={(e) => onChange(options[Number(e.target.value)]?.value ?? null)}
-      >
-        <option value={-1}>{noneLabel}</option>
-        {options.map((option, index) => <option key={index} value={index}>{option.name}</option>)}
-      </select>
-    </label>
-  )
-}
 
 const NormalSelect: React.FC<{ circle: Circle; project: Project }> = observer(({ circle, project }) => {
   const lines = Array.from(project.lines)
@@ -52,7 +28,7 @@ const NormalSelect: React.FC<{ circle: Circle; project: Project }> = observer(({
       >
         <option value="">Solved</option>
         {AXES.map(axis => <option key={axis} value={axis}>{axis.toUpperCase()} axis</option>)}
-        {lines.map((line, index) => <option key={getEntityKey(line)} value={index}>{line.getName()}</option>)}
+        {lines.map((line, index) => <option key={getEntityKey(line)} value={index}>{lineLabel(line)}</option>)}
       </select>
     </label>
   )
@@ -62,9 +38,9 @@ const CircleProperties: React.FC<{ circle: Circle; project: Project }> = observe
   const others = Array.from(project.circles).filter(other => other.radiusOwner !== circle)
   return (
     <>
-      <div className="circle-tool-row"><span>Center</span> {circle.center.getName()}</div>
+      <div className="curve-tool-row"><span>Center</span> {circle.center.getName()}</div>
       <NormalSelect circle={circle} project={project} />
-      <div className="circle-tool-row"><span>Diameter</span> <CircleDiameterInput circle={circle} project={project} /></div>
+      <div className="curve-tool-row"><span>Diameter</span> <CircleDiameterInput circle={circle} project={project} /></div>
       {(others.length > 0) && (
         <EntitySelect
           label="Same size as"
@@ -83,10 +59,10 @@ export const CircleTool: React.FC<{ tool: CircleToolState }> = observer(({ tool 
   const { project, viewpoint, circle, center, onSelect, addOtherEnd } = tool
   if (!project) return null
 
-  const clickCount = circle && viewpoint ? circle.clicksIn(viewpoint).length : 0
+  const clickCount = circle && viewpoint ? circle.clicks.in(viewpoint).length : 0
 
   return (
-    <div className="circle-tool">
+    <div className="curve-tool">
       <EntitySelect
         label="Circle"
         title="The circle that takes the clicks"
@@ -105,7 +81,7 @@ export const CircleTool: React.FC<{ tool: CircleToolState }> = observer(({ tool 
           onChange={onSelect}
         />
       )}
-      <p className={circle && clickCount < MIN_CLICKS_TO_PLACE ? 'circle-tool-wanting' : undefined}>
+      <p className={circle && clickCount < MIN_CLICKS_TO_PLACE ? 'curve-tool-wanting' : undefined}>
         {circle ? `${clickCount} ${clickCount === 1 ? 'click' : 'clicks'} in this image. ` : ''}
         {clickCount < MIN_CLICKS_TO_PLACE
           ? `Click at least ${MIN_CLICKS_TO_PLACE} points on the outline, spread as far around it as you can see.`

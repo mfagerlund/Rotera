@@ -105,6 +105,17 @@ Cans, lids and holes have no corners to click. With the **Circle** tool (**C**) 
 
 The example **Spray Can With Markers** has three circles on one axis.
 
+### Edges
+
+Sometimes you see an edge but not its corners: a floor line behind a sofa, a roof line that leaves the picture. With the **Edge** tool (**G**) you mark the part that is visible:
+
+- Select the line or its two end points first, or just start and get a new line
+- **Drag along the edge**; the stroke snaps to it. Two or more single clicks do the same
+- Do it in **at least two images**. In one image the line also needs an axis direction and one known point
+- Let edges that meet share an end point. The corner is found where they cross, even if no photo shows it
+
+![A line marked by a stroke along its edge](docs/screenshots/edge.webp)
+
 ### Viewpoint List
 
 The left panel shows all your loaded images (viewpoints). You can:
@@ -243,6 +254,7 @@ Export your project as a `.rotera` file and import it into Blender using the add
 | **W** | World point tool |
 | **L** | Line tool |
 | **C** | Circle tool |
+| **G** | Edge tool |
 | **O** | Loop tool |
 | **E** | Corner tool |
 | **V** | Vanishing line tool |

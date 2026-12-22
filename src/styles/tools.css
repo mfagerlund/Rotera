@@ -960,7 +960,7 @@
   border-color: var(--border-hover);
 }
 
-.circle-tool {
+.curve-tool {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -968,27 +968,27 @@
   font-size: 13px;
 }
 
-.circle-tool label,
-.circle-tool-row {
+.curve-tool label,
+.curve-tool-row {
   display: grid;
   grid-template-columns: 90px auto 1fr;
   align-items: center;
   gap: 4px;
 }
 
-.circle-tool select {
+.curve-tool select {
   grid-column: 2 / -1;
 }
 
-.circle-tool .measure-input {
+.curve-tool .measure-input {
   width: 90px;
 }
 
-.circle-tool p {
+.curve-tool p {
   margin: 0;
   font-size: 12px;
 }
 
-.circle-tool-wanting {
+.curve-tool-wanting {
   color: var(--accent-yellow, #FFC107);
 }

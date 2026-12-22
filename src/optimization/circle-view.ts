@@ -4,7 +4,7 @@
  * together. So a view gives two candidates, each for a circle of radius one, or a single one when the normal is known.
  */
 
-import type { CurveClick } from '../entities/circle';
+import type { CurveClick } from '../entities/curve-click';
 import type { Viewpoint } from '../entities/viewpoint';
 import { viewpointIntrinsics } from '../utils/projection';
 import { add, cross, dot, normalize, scale, sqrMagnitude, subtract } from '../utils/vec3';

@@ -1,18 +1,10 @@
-import { useCallback, useMemo, useRef } from 'react'
-import type { Circle, CurveClick } from '../entities/circle'
+import { useCallback } from 'react'
+import type { Circle } from '../entities/circle'
 import { Line } from '../entities/line'
 import type { Project } from '../entities/project'
 import type { Viewpoint } from '../entities/viewpoint'
 import type { WorldPoint } from '../entities/world-point'
-import type { ImageCoords } from '../components/image-viewer/types'
-
-/** What the image viewer reports while clicks go to a curve. Radii are in image pixels. */
-export interface CurveClickHandlers {
-  press: (at: ImageCoords, grabRadius: number) => void
-  drag: (to: ImageCoords) => void
-  release: () => void
-  removeAt: (at: ImageCoords, grabRadius: number) => void
-}
+import { useCurveClicks, type CurveClickHandlers } from './useCurveClicks'
 
 interface UseCircleToolParams {
   project: Project | null
@@ -32,39 +24,17 @@ export interface CircleTool extends Omit<UseCircleToolParams, 'createCircle' | '
   addOtherEnd: () => void
 }
 
-function clickNear(circle: Circle, viewpoint: Viewpoint, { u, v }: ImageCoords, radius: number): CurveClick | null {
-  const distance = (click: CurveClick) => Math.hypot(click.u - u, click.v - v)
-  const nearest = circle.clicksIn(viewpoint).sort((a, b) => distance(a) - distance(b))[0]
-  return nearest && distance(nearest) <= radius ? nearest : null
-}
-
-/** Marks the outline of a circle: a press adds a click or grabs one that is there, a right-click removes one. */
+/** Marks the outline of a circle, and gives a cylinder its other end. */
 export function useCircleTool({
   project, viewpoint, circle, center, onSelect, createCircle, addOtherEnd
 }: UseCircleToolParams): CircleTool {
-  const grabbed = useRef<CurveClick | null>(null)
+  const createCurve = useCallback(() => {
+    const created = createCircle(center)
+    onSelect(created)
+    return created
+  }, [createCircle, center, onSelect])
 
-  const press = useCallback((at: ImageCoords, grabRadius: number) => {
-    if (!viewpoint) return
-    const target = circle ?? createCircle(center)
-    if (!circle) onSelect(target)
-    grabbed.current = clickNear(target, viewpoint, at, grabRadius) ?? target.addClick(viewpoint, at.u, at.v)
-  }, [viewpoint, circle, center, onSelect, createCircle])
-
-  const drag = useCallback(({ u, v }: ImageCoords) => {
-    grabbed.current?.setPosition(u, v)
-  }, [])
-
-  const release = useCallback(() => {
-    grabbed.current = null
-  }, [])
-
-  const removeAt = useCallback((at: ImageCoords, grabRadius: number) => {
-    const click = circle && viewpoint && clickNear(circle, viewpoint, at, grabRadius)
-    if (click) circle.removeClick(click)
-  }, [circle, viewpoint])
-
-  const clickHandlers = useMemo(() => ({ press, drag, release, removeAt }), [press, drag, release, removeAt])
+  const clickHandlers = useCurveClicks({ viewpoint, curve: circle, createCurve })
 
   const addOther = useCallback(() => {
     if (circle) onSelect(addOtherEnd(circle))

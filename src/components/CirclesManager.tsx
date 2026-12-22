@@ -73,7 +73,7 @@ export const CirclesManager: React.FC<CirclesManagerProps> = observer(({
     { header: 'Axis', render: (circle) => <Observer>{() => <>{axisLabel(circle)}</>}</Observer> },
     {
       header: 'Clicks',
-      render: (circle) => <Observer>{() => <>{circle.clicks.size} in {circle.viewpoints.length}</>}</Observer>,
+      render: (circle) => <Observer>{() => <>{circle.clicks.size} in {circle.clicks.viewpoints.length}</>}</Observer>,
       className: 'dir-cell'
     },
     { header: 'Position', render: (circle) => <Observer>{() => <>{solvedCircleShape(circle) ? 'Known' : 'Unsolved'}</>}</Observer> }

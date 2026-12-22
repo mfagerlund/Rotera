@@ -36,6 +36,7 @@ import { applyScaleFromMarkers, correctMarkerTilts, seedMarkerPoses } from '../m
 import { setAnchorScale } from '../marker-scale';
 import { canCirclesPlace, placeCamerasByCircles } from '../circle-camera';
 import { applyScaleFromCircles, seedCircles } from '../circle-seed';
+import { seedEdgeEnds } from '../edge-seed';
 import type { OptimizeProjectOptions, OptimizeProjectResult } from './types';
 import { getSolveQuality } from './types';
 import { applyCameraPerturbation, setAttemptSeed } from './multi-attempt';
@@ -230,9 +231,16 @@ export async function optimizeProject(
 
   // What has its own size or pose gets its start from the photos that are placed so far
   const freeMarkers = Array.from(project.arucoMarkers).filter(marker => !marker.isAnchored);
-  const seedMarkersAndCircles = (placed: ReadonlySet<Viewpoint>): void => {
+  const placedByShape = new Set([
+    ...Array.from(project.arucoMarkers).flatMap(marker => marker.corners),
+    ...Array.from(project.circles, circle => circle.center),
+  ]);
+  const seedEdges = (placed: ReadonlySet<Viewpoint>, inWorldFrame: boolean): Set<WorldPoint> =>
+    seedEdgeEnds(lineArray, placedByShape, placed, inWorldFrame);
+  const seedShapes = (placed: ReadonlySet<Viewpoint>): void => {
     seedMarkerPoses(freeMarkers, placed);
     seedCircles(project.circles, placed);
+    seedEdges(placed, true);
   };
   // An anchored marker in only one photo is not triangulated, yet it ties the scene to the world: it is placed
   // from the camera that sees it first.
@@ -256,7 +264,10 @@ export async function optimizeProject(
 
     // A line to a point that no photo shows, like the center of a circle, has no direction of its own to compare
     // with yet: it can neither turn the scene nor give it a scale.
-    const isLocated = (point: WorldPoint): boolean => point.imagePoints.size > 0 || point.isFullyConstrained();
+    // An end that follows from clicks along the edges that meet there is as good as a clicked one.
+    const edgeEnds = seedEdges(initializedViewpointSet, vpEmHybridApplied || !usedEssentialMatrix);
+    const isLocated = (point: WorldPoint): boolean => 
+      point.imagePoints.size > 0 || point.isFullyConstrained() || edgeEnds.has(point);
     const locatedLines = lineArray.filter(l => isLocated(l.pointA) && isLocated(l.pointB));
     const axisConstrainedLines = locatedLines.filter(l => l.direction && ['x', 'y', 'z'].includes(l.direction));
     const uniqueAxisDirections = new Set(axisConstrainedLines.map(l => l.direction));
@@ -352,7 +363,7 @@ export async function optimizeProject(
     const hasFreeMarker = Array.from(project.arucoMarkers).some(marker => !marker.isAnchored);
     if (useFreeSolve && (constraintArray.length > 0 || hasFreeMarker)) {
       applyScaleFromKnownSizes(initializedViewpointSet);
-      seedMarkersAndCircles(initializedViewpointSet);
+      seedShapes(initializedViewpointSet);
       runFreeSolve(project, worldPointArray, lineArray, constraintArray, lockedPointsForCheck, tolerance, damping);
     }
 
@@ -362,7 +373,7 @@ export async function optimizeProject(
     } else if (!usedEssentialMatrix && lockedPointsForCheck.length >= 2) {
       applyScaleFromLockedPointPairs(lockedPointsForCheck, worldPointArray, viewpointArray);
     }
-    seedMarkersAndCircles(initializedViewpointSet);
+    seedShapes(initializedViewpointSet);
   }
 
   // PHASE 3: Late PnP Initialization
@@ -418,7 +429,7 @@ export async function optimizeProject(
       }
     }
   }
-  seedMarkersAndCircles(buildInitializedViewpointSet());
+  seedShapes(buildInitializedViewpointSet());
 
   // Cameras that see too few points for any of the above may still show a circle
   if (autoInitializeCameras && project.circles.size > 0) {
@@ -460,6 +471,8 @@ export async function optimizeProject(
       damping,
       verbose
     );
+    // The cameras moved, and the hidden ends of edges did not take part
+    seedEdges(initializedViewpointSet, true);
     // Snapshot state after Stage1 in case full solve diverges; one with points behind a camera is no solution
     if (!findClickBehindCamera(project, {})) {
       stage1Snapshot = snapshotSolverState(worldPointArray, viewpointArray, project.circles, stage1Residual);
@@ -557,7 +570,7 @@ export async function optimizeProject(
   let rmsReprojectionError: number | undefined;
   let medianReprojectionError: number | undefined;
 
-  const hasClicks = project.imagePoints.size > 0 || Array.from(project.circles).some(circle => circle.clicks.size > 0);
+  const hasClicks = project.imagePoints.size > 0 || [...project.circles, ...project.lines].some(curve => curve.clicks.size > 0);
   if (shouldDetectOutliers && hasClicks) {
     // Reset outlier flags only for enabled viewpoints
     for (const vp of viewpointArray) {

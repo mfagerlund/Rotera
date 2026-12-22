@@ -170,3 +170,12 @@ export function distanceToLine(
 
   return magnitude(perp)
 }
+
+/** How far along the first ray it is closest to the second; both directions are unit vectors. Null for parallel ones. */
+export function alongFirst(from1: Vec3Array, dir1: Vec3Array, from2: Vec3Array, dir2: Vec3Array): number | null {
+  const cosine = dot(dir1, dir2);
+  const denominator = 1 - cosine * cosine;
+  if (denominator < 1e-9) return null;
+  const between = subtract(from2, from1);
+  return (dot(between, dir1) - cosine * dot(between, dir2)) / denominator;
+}

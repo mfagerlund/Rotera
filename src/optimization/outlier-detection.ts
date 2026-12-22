@@ -43,9 +43,9 @@ export function detectOutliers(
     }
   }
 
-  // Clicks on circles count in the errors, but there is no point to report as an outlier
-  for (const circle of project.circles) {
-    for (const click of circle.clicks) {
+  // Clicks on circles and edges count in the errors, but there is no point to report as an outlier
+  for (const { clicks } of [...project.circles, ...project.lines]) {
+    for (const click of clicks) {
       if (click.lastResiduals.length === 2 && vpsToAnalyze.includes(click.viewpoint)) {
         errors.push(Math.hypot(click.lastResiduals[0], click.lastResiduals[1]));
       }

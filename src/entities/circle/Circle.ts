@@ -1,12 +1,11 @@
 import { action, computed, makeObservable, observable } from 'mobx'
 import type { WorldPoint } from '../world-point'
 import type { Line } from '../line'
-import type { Viewpoint } from '../viewpoint'
 import type { ISerializable } from '../serialization/ISerializable'
 import type { SerializationContext } from '../serialization/SerializationContext'
 import type { ISelectable, SelectableType } from '../../types/selectable'
 import type { CircleDto } from './CircleDto'
-import { CurveClick } from './CurveClick'
+import { CurveClicks } from '../curve-click'
 
 export type AxisName = 'x' | 'y' | 'z'
 
@@ -34,14 +33,13 @@ export class Circle implements ISerializable<CircleDto>, ISelectable {
   optimizedNormal: Vec3 | null = null
   /** Solved radius, null before the first solve */
   optimizedRadius: number | null = null
-  readonly clicks: Set<CurveClick>
+  readonly clicks = new CurveClicks(this)
   private selected = false
 
   private constructor(name: string, center: WorldPoint, normalAlong: CircleNormal) {
     this.name = name
     this.center = center
     this.normalAlong = normalAlong
-    this.clicks = observable.set<CurveClick>([], { deep: false })
 
     makeObservable<Circle, 'selected'>(this, {
       name: observable,
@@ -53,14 +51,11 @@ export class Circle implements ISerializable<CircleDto>, ISelectable {
       selected: observable,
       radius: computed,
       normal: computed,
-      viewpoints: computed,
       setName: action,
       setNormalAlong: action,
       setKnownRadius: action,
       setSameRadiusAs: action,
       setOptimized: action,
-      addClick: action,
-      removeClick: action,
       setSelected: action,
     })
   }
@@ -93,33 +88,6 @@ export class Circle implements ISerializable<CircleDto>, ISelectable {
     const d = [0, 1, 2].map(i => (b[i] ?? NaN) - (a[i] ?? NaN))
     const length = Math.hypot(...d)
     return length > 0 ? [d[0] / length, d[1] / length, d[2] / length] : this.optimizedNormal
-  }
-
-  /** The viewpoints the outline is clicked in */
-  get viewpoints(): Viewpoint[] {
-    return Array.from(new Set(Array.from(this.clicks, click => click.viewpoint)))
-  }
-
-  /** Distance in pixels between the clicks and the solved outline; null before a solve. */
-  get rmsPixels(): number | null {
-    const solved = Array.from(this.clicks).filter(click => click.lastResiduals.length > 0)
-    if (solved.length === 0) return null
-    const sum = solved.reduce((total, { lastResiduals: [du, dv] }) => total + du * du + dv * dv, 0)
-    return Math.sqrt(sum / solved.length)
-  }
-
-  clicksIn(viewpoint: Viewpoint): CurveClick[] {
-    return Array.from(this.clicks).filter(click => click.viewpoint === viewpoint)
-  }
-
-  addClick(viewpoint: Viewpoint, u: number, v: number): CurveClick {
-    const click = new CurveClick(this, viewpoint, u, v)
-    this.clicks.add(click)
-    return click
-  }
-
-  removeClick(click: CurveClick): void {
-    this.clicks.delete(click)
   }
 
   setName(name: string): void {
@@ -180,7 +148,7 @@ export class Circle implements ISerializable<CircleDto>, ISelectable {
 
   serialize(context: SerializationContext): CircleDto {
     const id = context.getEntityId(this) || context.registerEntity(this)
-    const idOf = (entity: WorldPoint | Line | Viewpoint | Circle): string => {
+    const idOf = (entity: WorldPoint | Line | Circle): string => {
       const result = context.getEntityId(entity)
       if (!result) throw new Error(`Circle "${this.name}": "${entity.name}" must be serialized before the circle`)
       return result
@@ -196,8 +164,7 @@ export class Circle implements ISerializable<CircleDto>, ISelectable {
       sameRadiusAsId: this.sameRadiusAs && idOf(this.sameRadiusAs),
       optimizedNormal: this.optimizedNormal,
       optimizedRadius: this.optimizedRadius,
-      clicks: Array.from(this.clicks, ({ viewpoint, u, v, optimizedXyz }) =>
-        ({ viewpointId: idOf(viewpoint), u, v, optimizedXyz })),
+      clicks: this.clicks.serialize(context),
     }
   }
 
@@ -214,9 +181,7 @@ export class Circle implements ISerializable<CircleDto>, ISelectable {
     if (dto.sameRadiusAsId) circle.setSameRadiusAs(find<Circle>(dto.sameRadiusAsId, 'circle'))
     else circle.setKnownRadius(dto.knownRadius)
     circle.setOptimized(dto.optimizedNormal, dto.optimizedRadius)
-    for (const { viewpointId, u, v, optimizedXyz } of dto.clicks) {
-      circle.addClick(find<Viewpoint>(viewpointId, 'viewpoint'), u, v).optimizedXyz = optimizedXyz
-    }
+    circle.clicks.deserialize(dto.clicks, context)
     context.registerEntity(circle, dto.id)
     return circle
   }
