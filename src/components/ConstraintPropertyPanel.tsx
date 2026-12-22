@@ -136,43 +136,30 @@ const ConstraintParameterForm: React.FC<ConstraintParameterFormProps> = ({
         </div>
       )
 
-    case 'points_equal_distance': {
-      // Determine if this is angle or circle constraint based on selection
-      const isAngleConstraint = selectedPoints.length === 3 || selectedLines.length >= 2
-
+    case 'points_equal_distance':
       return (
         <div className="parameter-form">
           <div className="selected-points-preview">
-            {isAngleConstraint ? (
-              selectedPoints.length >= 3 ? (
-                <span>Angle: {getPointNames(selectedPoints.slice(0, 3)).join(' - ')}</span>
-              ) : (
-                <span>Lines: {selectedLines.map(line =>
-                  `${getPointName(line.pointA)}-${getPointName(line.pointB)}`
-                ).join(' and ')}</span>
-              )
+            {selectedPoints.length >= 3 ? (
+              <span>Angle: {getPointNames(selectedPoints.slice(0, 3)).join(' - ')}</span>
             ) : (
-              <span>Points: {getPointNames(selectedPoints).join(', ')}</span>
+              <span>Lines: {selectedLines.map(line =>
+                `${getPointName(line.pointA)}-${getPointName(line.pointB)}`
+              ).join(' and ')}</span>
             )}
           </div>
 
-          {isAngleConstraint ? (
-            <div className="form-field">
-              <label>Angle (degrees)</label>
-              <input
-                type="number"
-                step="0.1"
-                value={parameters.angle || ''}
-                onChange={(e) => onParameterChange('points_equal_distance', parseFloat(e.target.value))}
-                placeholder="Enter angle..."
-                autoFocus
-              />
-            </div>
-          ) : (
-            <div className="constraint-description">
-              Make the selected points lie on the same circle
-            </div>
-          )}
+          <div className="form-field">
+            <label>Angle (degrees)</label>
+            <input
+              type="number"
+              step="0.1"
+              value={parameters.angle || ''}
+              onChange={(e) => onParameterChange('points_equal_distance', parseFloat(e.target.value))}
+              placeholder="Enter angle..."
+              autoFocus
+            />
+          </div>
 
           <div className="form-actions">
             <button
@@ -180,12 +167,11 @@ const ConstraintParameterForm: React.FC<ConstraintParameterFormProps> = ({
               onClick={onApply}
               disabled={!isComplete}
             >
-              {isAngleConstraint ? 'Apply Angle' : 'Apply Circle'}
+              Apply Angle
             </button>
           </div>
         </div>
       )
-    }
 
     case 'lines_parallel':
     case 'lines_perpendicular':

@@ -37,7 +37,6 @@ export const CONSTRAINT_GLYPHS = {
   equal: '≡',
   distance: '↔',
   angle: '∠',
-  circle: '○',
   rectangle: '□',
   triangle: '△'
 } as const

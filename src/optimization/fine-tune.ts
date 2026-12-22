@@ -270,6 +270,7 @@ export function fineTuneProject(project: Project, options: FineTuneOptions = {})
     // Only add enabled viewpoints and their image points.
     project.worldPoints.forEach(p => system.addPoint(p as WorldPoint))
     project.arucoMarkers.forEach(marker => system.addMarker(marker))
+    project.circles.forEach(circle => system.addCircle(circle))
     project.lines.forEach(l => system.addLine(l as Line))
     viewpointArray.forEach(v => system.addCamera(v))
     project.imagePoints.forEach(ip => {

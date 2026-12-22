@@ -7,6 +7,7 @@ import { Project } from '../../entities/project';
 import { ConstraintSystem, SolverResult } from '../constraint-system';
 import { Viewpoint } from '../../entities/viewpoint';
 import { WorldPoint } from '../../entities/world-point';
+import type { Circle } from '../../entities/circle';
 import { ImagePoint } from '../../entities/imagePoint';
 import { Line } from '../../entities/line';
 import { Constraint } from '../../entities/constraints';
@@ -30,20 +31,23 @@ export interface SolverStateSnapshot {
     rotation: [number, number, number, number];
     focalLength: number;
   }>;
+  circles: Map<Circle, { normal: [number, number, number] | null; radius: number | null }>;
   residual: number;
 }
 
 /**
- * Take a snapshot of current solver state (world point positions and camera poses).
+ * Take a snapshot of current solver state (world point positions, camera poses and circles).
  */
 export function snapshotSolverState(
   worldPoints: WorldPoint[],
   viewpoints: Viewpoint[],
+  circles: Iterable<Circle>,
   residual: number
 ): SolverStateSnapshot {
   const snapshot: SolverStateSnapshot = {
     worldPoints: new Map(),
     cameras: new Map(),
+    circles: new Map(),
     residual,
   };
 
@@ -57,6 +61,10 @@ export function snapshotSolverState(
       rotation: [...vp.rotation] as [number, number, number, number],
       focalLength: vp.focalLength,
     });
+  }
+
+  for (const circle of circles) {
+    snapshot.circles.set(circle, { normal: circle.optimizedNormal, radius: circle.optimizedRadius });
   }
 
   return snapshot;
@@ -75,6 +83,8 @@ export function restoreSolverState(snapshot: SolverStateSnapshot): void {
     vp.rotation = [...state.rotation] as [number, number, number, number];
     vp.focalLength = state.focalLength;
   }
+
+  for (const [circle, { normal, radius }] of snapshot.circles) circle.setOptimized(normal, radius);
 }
 
 /**
@@ -203,6 +213,7 @@ export function runLatePnPInitialization(
     });
 
     project.arucoMarkers.forEach(marker => prelimSystem.addMarker(marker));
+    project.circles.forEach(circle => prelimSystem.addCircle(circle));
 
     const worldPointArray = Array.from(project.worldPoints) as WorldPoint[];
     const initializedCameraSet = new Set(camerasInitialized);
@@ -261,21 +272,6 @@ export function runLatePnPInitialization(
   // Build set of initialized camera names for triangulation check
   const initializedCameraSet = new Set(camerasInitialized);
 
-  // Save world point positions before the late PnP loop when multiple cameras need PnP.
-  // The ConstraintSystem solve inside PnP writes back to all entities (including world points),
-  // which would corrupt positions for subsequent late PnP calls.
-  const needSaveRestore = stillUninitializedCameras.length > 1;
-  let savedPositions: Map<WorldPoint, [number, number, number]> | null = null;
-  if (needSaveRestore) {
-    savedPositions = new Map();
-    for (const wp of worldPointSet) {
-      const wpConcrete = wp as WorldPoint;
-      if (wpConcrete.optimizedXyz) {
-        savedPositions.set(wpConcrete, [...wpConcrete.optimizedXyz] as [number, number, number]);
-      }
-    }
-  }
-
   for (const vp of stillUninitializedCameras) {
     const vpConcrete = vp as Viewpoint;
     const hasImagePoints = vpConcrete.imagePoints.size > 0;
@@ -291,14 +287,6 @@ export function runLatePnPInitialization(
         initializedCameraNames: initializedCameraSet,
       });
 
-      // Restore world point positions after PnP (camera pose is kept).
-      // Only needed when multiple cameras need PnP to prevent corruption between calls.
-      if (savedPositions) {
-        for (const [wp, pos] of savedPositions) {
-          wp.optimizedXyz = pos;
-        }
-      }
-
       if (pnpResult.success && pnpResult.reliable) {
         camerasInitialized.push(vpConcrete.name);
         initializedCameraSet.add(vpConcrete.name);  // Update set for subsequent PnP calls
@@ -310,6 +298,78 @@ export function runLatePnPInitialization(
         vpConcrete.rotation = [1, 0, 0, 0];
       }
     }
+  }
+}
+
+/** The points clicked in two or more of these cameras, and those clicked in just one. */
+export function splitByCameraCount(points: WorldPoint[], cameras: ReadonlySet<Viewpoint>) {
+  const multiCameraPoints = new Set<WorldPoint>();
+  const singleCameraPoints = new Set<WorldPoint>();
+  for (const wp of points) {
+    const count = Array.from(wp.imagePoints)
+      .filter(ip => cameras.has((ip as ImagePoint).viewpoint as Viewpoint))
+      .length;
+    if (count >= 2) multiCameraPoints.add(wp);
+    else if (count === 1) singleCameraPoints.add(wp);
+  }
+  return { multiCameraPoints, singleCameraPoints };
+}
+
+/** Everything known about these points, as these cameras see them: lines, clicks, markers and constraints. */
+function addPointsAndCameras(
+  system: ConstraintSystem,
+  project: Project,
+  points: ReadonlySet<WorldPoint>,
+  cameras: ReadonlySet<Viewpoint>
+): { lines: number; imagePoints: number } {
+  points.forEach(p => system.addPoint(p));
+  project.arucoMarkers.forEach(marker => system.addMarker(marker));
+  let lines = 0;
+  project.lines.forEach(l => {
+    if (points.has(l.pointA as WorldPoint) && points.has(l.pointB as WorldPoint)) {
+      system.addLine(l);
+      lines++;
+    }
+  });
+  for (const vp of project.viewpoints) {
+    const vpConcrete = vp as Viewpoint;
+    if (vpConcrete.enabledInSolve && cameras.has(vpConcrete)) {
+      system.addCamera(vpConcrete);
+    }
+  }
+  let imagePoints = 0;
+  project.imagePoints.forEach(ip => {
+    const ipConcrete = ip as ImagePoint;
+    if (ipConcrete.viewpoint.enabledInSolve &&
+        points.has(ipConcrete.worldPoint as WorldPoint) &&
+        cameras.has(ipConcrete.viewpoint as Viewpoint)) {
+      system.addImagePoint(ipConcrete);
+      imagePoints++;
+    }
+  });
+  project.constraints.forEach(c => {
+    if (getConstraintPoints(c).every(p => points.has(p))) {
+      system.addConstraint(c);
+    }
+  });
+  return { lines, imagePoints };
+}
+
+/** Solves the points and cameras without the circles, first with the focal lengths held, then with them free. */
+export function settlePoints(
+  project: Project,
+  points: ReadonlySet<WorldPoint>,
+  cameras: ReadonlySet<Viewpoint>,
+  findsFocalLength: (vp: IOptimizableCamera) => boolean,
+  tolerance: number,
+  maxIterations: number,
+  damping: number
+): void {
+  for (const optimizeCameraIntrinsics of [false, findsFocalLength]) {
+    const system = new ConstraintSystem({ tolerance, maxIterations, damping, verbose: false, optimizeCameraIntrinsics });
+    addPointsAndCameras(system, project, points, cameras);
+    const result = system.solve();
+    log(`[Settle] Points before circles: res=${result.residual.toFixed(3)} iter=${result.iterations}`);
   }
 }
 
@@ -334,39 +394,9 @@ export function runStage1Optimization(
     regularizationWeight: 0.5,
   });
 
-  multiCameraPoints.forEach(p => stage1System.addPoint(p));
-  project.arucoMarkers.forEach(marker => stage1System.addMarker(marker));
-  let stage1Lines = 0;
-  project.lines.forEach(l => {
-    if (multiCameraPoints.has(l.pointA as WorldPoint) && multiCameraPoints.has(l.pointB as WorldPoint)) {
-      stage1System.addLine(l);
-      stage1Lines++;
-    }
-  });
-
-  for (const vp of project.viewpoints) {
-    const vpConcrete = vp as Viewpoint;
-    if (vpConcrete.enabledInSolve && initializedViewpointSet.has(vpConcrete)) {
-      stage1System.addCamera(vpConcrete);
-    }
-  }
-
-  let stage1ImagePoints = 0;
-  project.imagePoints.forEach(ip => {
-    const ipConcrete = ip as ImagePoint;
-    if (ipConcrete.viewpoint.enabledInSolve &&
-        multiCameraPoints.has(ipConcrete.worldPoint as WorldPoint) &&
-        initializedViewpointSet.has(ipConcrete.viewpoint as Viewpoint)) {
-      stage1System.addImagePoint(ipConcrete);
-      stage1ImagePoints++;
-    }
-  });
-
-  project.constraints.forEach(c => {
-    if (getConstraintPoints(c).every(p => multiCameraPoints.has(p))) {
-      stage1System.addConstraint(c);
-    }
-  });
+  const { lines: stage1Lines, imagePoints: stage1ImagePoints } =
+    addPointsAndCameras(stage1System, project, multiCameraPoints, initializedViewpointSet);
+  project.circles.forEach(circle => stage1System.addCircle(circle));
 
   if (verbose) {
     log(`[Stage1] WP positions BEFORE:`);

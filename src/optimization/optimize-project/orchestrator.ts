@@ -34,6 +34,8 @@ import {
 } from '../initialization-phases';
 import { applyScaleFromMarkers, seedMarkerPoses } from '../marker-pose';
 import { fitAnchorToStatedLengths } from '../project-scale';
+import { canCirclesPlace, placeCamerasByCircles } from '../circle-camera';
+import { applyScaleFromCircles, seedCircles } from '../circle-seed';
 import type { OptimizeProjectOptions, OptimizeProjectResult } from './types';
 import { getSolveQuality } from './types';
 import { applyCameraPerturbation, setAttemptSeed } from './multi-attempt';
@@ -42,6 +44,8 @@ import { assertSolutionInvariants } from './invariants';
 import {
   applyScaleAndTranslateForTest,
   runFreeSolve,
+  settlePoints,
+  splitByCameraCount,
   runLatePnPInitialization,
   runStage1Optimization,
   handleOutliersAndRerun,
@@ -182,6 +186,7 @@ export async function optimizeProject(
         canAnyUseVPStrict: canAnyUninitCameraUseVPStrict,
         canAnyUseVPRelaxed: canAnyUninitCameraUseVPRelaxed,
         strategy: options._initStrategy,
+        circlesCanPlaceCameras: uninitializedCameras.some(vp => canCirclesPlace(vp, project.circles)),
       });
 
       camerasInitialized.push(...initResult.camerasInitialized);
@@ -208,6 +213,16 @@ export async function optimizeProject(
       if (vp) set.add(vp);
     }
     return set;
+  };
+
+  // What has its own size or pose gets its start from the photos that are placed so far
+  const seedMarkersAndCircles = (placed: ReadonlySet<Viewpoint>): void => {
+    seedMarkerPoses(project.arucoMarkers, placed);
+    seedCircles(project.circles, placed);
+  };
+  const applyScaleFromKnownSizes = (placed: ReadonlySet<Viewpoint>): number => {
+    const factor = applyScaleFromMarkers(project.arucoMarkers, worldPointArray, viewpointArray, placed);
+    return factor !== 1 ? factor : applyScaleFromCircles(project.circles, worldPointArray, viewpointArray, placed);
   };
 
   // PHASE 2: World Point Initialization
@@ -281,7 +296,7 @@ export async function optimizeProject(
       if (linesWithTargetLength.length > 0) {
         appliedScaleFactor = applyScaleFromAxisLines(lineArray, worldPointArray, viewpointArray);
       } else if (usedEssentialMatrix || lockedPointsForCheck.length < 2) {
-        appliedScaleFactor = applyScaleFromMarkers(project.arucoMarkers, worldPointArray, viewpointArray, initializedViewpointSet);
+        appliedScaleFactor = applyScaleFromKnownSizes(initializedViewpointSet);
       }
 
       // Translate to anchor point
@@ -305,8 +320,8 @@ export async function optimizeProject(
     // Free solve path
     const hasFreeMarker = Array.from(project.arucoMarkers).some(marker => !marker.isAnchored);
     if (useFreeSolve && (constraintArray.length > 0 || hasFreeMarker)) {
-      applyScaleFromMarkers(project.arucoMarkers, worldPointArray, viewpointArray, initializedViewpointSet);
-      seedMarkerPoses(project.arucoMarkers, initializedViewpointSet);
+      applyScaleFromKnownSizes(initializedViewpointSet);
+      seedMarkersAndCircles(initializedViewpointSet);
       runFreeSolve(project, worldPointArray, lineArray, constraintArray, lockedPointsForCheck, tolerance, damping);
     }
 
@@ -316,7 +331,7 @@ export async function optimizeProject(
     } else if (!usedEssentialMatrix && lockedPointsForCheck.length >= 2) {
       applyScaleFromLockedPointPairs(lockedPointsForCheck, worldPointArray, viewpointArray);
     }
-    seedMarkerPoses(project.arucoMarkers, initializedViewpointSet);
+    seedMarkersAndCircles(initializedViewpointSet);
   }
 
   // PHASE 3: Late PnP Initialization
@@ -348,26 +363,41 @@ export async function optimizeProject(
     return true;
   };
 
-  // Build initialized viewpoint set (reuse helper from earlier)
+  // A circle seeded from cameras that are still off pulls them into a wrong solution, so where
+  // the points found the cameras, the points settle them (focal lengths included) first.
+  if (usedEssentialMatrix && project.circles.size > 0) {
+    const placed = buildInitializedViewpointSet();
+    const { multiCameraPoints: shared } = splitByCameraCount(worldPointArray, placed);
+    if (shared.size >= 4) {
+      settlePoints(project, shared, placed, shouldOptimizeIntrinsics, tolerance, maxIterations, damping);
+      const lockedPoints = worldPointArray.filter(wp => wp.isFullyConstrained());
+      const hasKnownLength = constraintArray.length > 0 || lineArray.some(line => line.targetLength !== undefined);
+      if (lockedPoints.length < 2 && !hasKnownLength) {
+        applyScaleFromKnownSizes(placed);
+        translateToAnchorPoint(lockedPoints, worldPointArray, viewpointArray);
+      }
+    }
+  }
+  seedMarkersAndCircles(buildInitializedViewpointSet());
+
+  // Cameras that see too few points for any of the above may still show a circle
+  if (autoInitializeCameras && project.circles.size > 0) {
+    const placed = buildInitializedViewpointSet();
+    const added = placeCamerasByCircles({
+      circles: Array.from(project.circles),
+      points: worldPointArray,
+      lines: lineArray,
+      constraints: constraintArray,
+      findsFocalLength: shouldOptimizeIntrinsics,
+    }, placed, viewpointArray.filter(vp => !placed.has(vp)));
+    camerasInitialized.push(...added.map(vp => vp.name));
+  }
+
   const initializedViewpointSet = buildInitializedViewpointSet();
-  seedMarkerPoses(project.arucoMarkers, initializedViewpointSet);
 
   // PHASE 4: Stage1 Multi-camera Optimization
   await startPhase('Phase 4: Stage1 Multi-camera Optimization');
-  const multiCameraPoints = new Set<WorldPoint>();
-  const singleCameraPoints = new Set<WorldPoint>();
-
-  for (const wp of worldPointArray) {
-    const visibleInCameras = Array.from(wp.imagePoints)
-      .filter(ip => initializedViewpointSet.has((ip as ImagePoint).viewpoint as Viewpoint))
-      .length;
-
-    if (visibleInCameras >= 2) {
-      multiCameraPoints.add(wp);
-    } else if (visibleInCameras === 1) {
-      singleCameraPoints.add(wp);
-    }
-  }
+  const { multiCameraPoints, singleCameraPoints } = splitByCameraCount(worldPointArray, initializedViewpointSet);
 
   const needsStage1 = (singleCameraPoints.size > 0 || usedEssentialMatrix) && multiCameraPoints.size >= 4;
   let stage1Snapshot: SolverStateSnapshot | undefined;
@@ -384,7 +414,7 @@ export async function optimizeProject(
       verbose
     );
     // Snapshot state after Stage1 in case full solve diverges
-    stage1Snapshot = snapshotSolverState(worldPointArray, viewpointArray, stage1Residual);
+    stage1Snapshot = snapshotSolverState(worldPointArray, viewpointArray, project.circles, stage1Residual);
   }
 
   // PHASE 5: Full Optimization (LM Solver)
@@ -416,6 +446,7 @@ export async function optimizeProject(
     });
     project.worldPoints.forEach(p => system.addPoint(p as WorldPoint));
     project.arucoMarkers.forEach(marker => system.addMarker(marker));
+    project.circles.forEach(circle => system.addCircle(circle));
     project.lines.forEach(l => system.addLine(l));
     // Only enabled viewpoints and their image points take part
     viewpointArray.forEach(v => system.addCamera(v));
@@ -453,7 +484,8 @@ export async function optimizeProject(
   let rmsReprojectionError: number | undefined;
   let medianReprojectionError: number | undefined;
 
-  if (shouldDetectOutliers && project.imagePoints.size > 0) {
+  const hasClicks = project.imagePoints.size > 0 || Array.from(project.circles).some(circle => circle.clicks.size > 0);
+  if (shouldDetectOutliers && hasClicks) {
     // Reset outlier flags only for enabled viewpoints
     for (const vp of viewpointArray) {
       for (const ip of vp.imagePoints) {
@@ -483,7 +515,7 @@ export async function optimizeProject(
       error: 'Full solve diverged, restored Stage1 state (single-camera constraints may be violated)',
     };
     // Recalculate outliers with restored state
-    if (shouldDetectOutliers && project.imagePoints.size > 0) {
+    if (shouldDetectOutliers && hasClicks) {
       const detection = detectOutliers(project, outlierThreshold, viewpointArray);
       outliers = detection.outliers;
       rmsReprojectionError = detection.rmsError;

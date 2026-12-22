@@ -1,5 +1,6 @@
 /** An ArUco marker is solved as a rigid square: a pose and an edge, known or not, with the corners derived from them. */
 import { ArucoMarker } from '../../entities/aruco-marker'
+import { Circle } from '../../entities/circle'
 import { AngleConstraint } from '../../entities/constraints/angle-constraint'
 import { CoplanarPointsConstraint } from '../../entities/constraints/coplanar-points-constraint'
 import { DistanceConstraint } from '../../entities/constraints/distance-constraint'
@@ -9,18 +10,15 @@ import { Project } from '../../entities/project'
 import { Viewpoint } from '../../entities/viewpoint'
 import { WorldPoint } from '../../entities/world-point'
 import { createMarker } from '../../calibration/apply-marker'
-import { cross, distance, normalize, subtract } from '../../utils/vec3'
+import { distance } from '../../utils/vec3'
 import { projectPointToPixel } from '../analytical/project-point-plain'
 import { ConstraintSystem } from '../constraint-system'
 import { fineTuneProject } from '../fine-tune'
 import { fitMarkerPose, markerCornerPositions, seedMarkerPoses } from '../marker-pose'
 import type { MarkerPose } from '../marker-pose'
-import { matrixToQuaternion } from '../math-utils-common'
 import { optimizeProject, OPTIMIZE_PROJECT_DEFAULTS } from '../optimize-project'
 import { hasAbsoluteScale } from '../project-scale'
-
-type Vec3 = [number, number, number]
-type Vec4 = [number, number, number, number]
+import { clickOutline, expectNumericGradients, lookAt, noiseOf, type Vec3, type Vec4 } from './synthetic-photos'
 
 const FOCAL = 1000
 const INTRINSICS = { fx: FOCAL, fy: FOCAL, cx: 500, cy: 400, k1: 0, k2: 0, k3: 0, p1: 0, p2: 0 }
@@ -30,12 +28,6 @@ const POSE: MarkerPose = { position: [4, 2, 1], rotation: unit([0.8, -0.45, 0.3,
 function unit(q: Vec4): Vec4 {
   const length = Math.hypot(...q)
   return [q[0] / length, q[1] / length, q[2] / length, q[3] / length]
-}
-
-function lookAt(eye: Vec3, target: Vec3): Vec4 {
-  const forward = normalize(subtract(target, eye))
-  const right = normalize(cross(forward, [0, 1, 0]))
-  return matrixToQuaternion([right, cross(forward, right), forward])
 }
 
 /** A photo from `eye`; `known` puts the solved camera where the photo was really taken. */
@@ -55,15 +47,6 @@ function addPhoto(project: Project, name: string, eye: Vec3, truth: Map<WorldPoi
     project.addImagePoint(imagePoint)
   }
   return view
-}
-
-/** Repeatable noise, uniform within +-`amplitude` pixels. */
-function noiseOf(amplitude: number): () => number {
-  let state = 7
-  return () => {
-    state = (state * 48271) % 2147483647
-    return amplitude * (2 * state / 2147483647 - 1)
-  }
 }
 
 function centimetreProject(): Project {
@@ -132,21 +115,10 @@ describe('marker corners in the constraint system', () => {
     system.addConstraint(CoplanarPointsConstraint.create('C', [tl, tr, br, free]))
 
     const { providers, layout } = system.buildAnalyticalProviders()
-    const variables = Float64Array.from(layout.initialValues, (v, i) => v + 0.01 * Math.sin(i + 1))
     const pose = layout.markerPoses[0]
     const onMarker = providers.filter(p => p.variableIndices.some(i => pose.positionIndices.includes(i)))
     expect(onMarker.length).toBeGreaterThanOrEqual(8 + 3 + 1 + 1 + 1)
-    for (const provider of providers) {
-      expect(Math.max(...provider.variableIndices)).toBeLessThan(layout.numVariables)
-      const gradient = provider.computeGradient(variables)
-      provider.variableIndices.forEach((index, i) => {
-        if (index < 0) return
-        const step = 1e-5 * Math.max(1, Math.abs(variables[index]))
-        const at = (value: number) => provider.computeResidual(Object.assign(variables.slice(), { [index]: value }))
-        const numeric = (at(variables[index] + step) - at(variables[index] - step)) / (2 * step)
-        expect(Math.abs(gradient[i] - numeric)).toBeLessThan(1e-4 * Math.max(1, Math.abs(numeric)))
-      })
-    }
+    expectNumericGradients({ providers, layout })
   })
 
   it('keeps the marker size whatever the length of its quaternion', () => {
@@ -306,6 +278,20 @@ describe('optimizeProject with ArUco markers of unknown size', () => {
     expectShape(truth, 1 / 5)
   })
 
+  const LID_RADIUS = 3
+
+  /** The outline of the lid, clicked in every photo; its size is not known yet. */
+  function addLidOutline({ project, lid, truth }: ReturnType<typeof unsizedProject>): Circle {
+    const circle = Circle.create('Lid outline', lid)
+    project.addCircle(circle)
+    const noise = noiseOf(0.3)
+    Array.from(project.viewpoints).forEach((view, i) => {
+      const pose = { position: EYES[i], rotation: lookAt(EYES[i], [1, 1, -1]), intrinsics: INTRINSICS }
+      clickOutline(circle, { center: truth.get(lid) as Vec3, normal: [0, 1, 0], radius: LID_RADIUS }, view, 9, noise, pose)
+    })
+    return circle
+  }
+
   const lengths: Array<[string, (scene: ReturnType<typeof unsizedProject>) => void]> = [
     ['a distance', ({ project, markers, lid, truth }) => {
       const corner = markers[1].corners[2]
@@ -320,6 +306,7 @@ describe('optimizeProject with ArUco markers of unknown size', () => {
       markers[1].setSameSizeAs(null)
       markers[1].setSize(5)
     }],
+    ['the radius of a circle', scene => addLidOutline(scene).setKnownRadius(LID_RADIUS)],
   ]
 
   it.each(lengths)('gets its absolute scale from %s', async (_name, state) => {
@@ -347,5 +334,19 @@ describe('optimizeProject with ArUco markers of unknown size', () => {
     lengths[0][1](scene)
     fineTuneProject(scene.project)
     expectShape(scene.truth, 1)
+  })
+
+  it('gets it in a fine-tune from a circle solved without its radius, and keeps it', async () => {
+    const scene = unsizedProject()
+    const circle = addLidOutline(scene)
+    expect(hasAbsoluteScale(scene.project)).toBe(false)
+    await optimizeProject(scene.project, OPTIMIZE_PROJECT_DEFAULTS)
+    expect(circle.optimizedRadius).toBeCloseTo(LID_RADIUS / 5, 1)
+    circle.setKnownRadius(LID_RADIUS)
+    expect(hasAbsoluteScale(scene.project)).toBe(true)
+    for (let run = 0; run < 2; run++) {
+      fineTuneProject(scene.project)
+      expectShape(scene.truth, 1)
+    }
   })
 })

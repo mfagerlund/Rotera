@@ -60,10 +60,6 @@
   --entity-plane-highlighted: #FF9800;
   --entity-plane-construction: #9E9E9E;
 
-  --entity-circle-default: #FF5722;
-  --entity-circle-selected: #FFC107;
-  --entity-circle-highlighted: #FF9800;
-  --entity-circle-construction: #9E9E9E;
   --constraint-satisfied: #4CAF50;
   --constraint-warning: #FF9800;
   --constraint-violated: #F44336;
@@ -4350,17 +4346,17 @@ body {
   white-space: nowrap;
 }
 
-.entity-table .marker-size-input {
+.entity-table .measure-input {
   width: 70px;
   text-align: right;
 }
 
-.entity-table .marker-name-input {
+.entity-table .name-input {
   width: 100%;
 }
 
-.entity-table .marker-name-input,
-.entity-table .marker-size-input {
+.entity-table .name-input,
+.entity-table .measure-input {
   padding: 1px 4px;
   border: 1px solid transparent;
   border-radius: 3px;
@@ -4369,10 +4365,10 @@ body {
   font: inherit;
 }
 
-.entity-table .marker-name-input:hover,
-.entity-table .marker-name-input:focus,
-.entity-table .marker-size-input:hover,
-.entity-table .marker-size-input:focus {
+.entity-table .name-input:hover,
+.entity-table .name-input:focus,
+.entity-table .measure-input:hover,
+.entity-table .measure-input:focus {
   border-color: var(--border);
 }
 

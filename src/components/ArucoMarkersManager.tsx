@@ -7,8 +7,9 @@ import { faCrosshairs } from '@fortawesome/free-solid-svg-icons'
 import FloatingWindow from './FloatingWindow'
 import { EntityTable, EntityTableColumn } from './EntityTable'
 import { useConfirm } from './ConfirmDialog'
+import { MeasureInput } from './MeasureInput'
 import type { Project } from '../entities/project'
-import { isValidMarkerSize, type ArucoMarker } from '../entities/aruco-marker'
+import type { ArucoMarker } from '../entities/aruco-marker'
 import { redetectMarker } from '../calibration/redetect-marker'
 
 interface ArucoMarkersManagerProps {
@@ -23,41 +24,6 @@ interface ArucoMarkersManagerProps {
 
 /** Option value next to the indices of the markers */
 const OWN_SIZE = -1
-
-/** The measured edge length, empty when unknown; takes effect on Enter or when the field is left, so that half-typed sizes are never used. */
-const MarkerSizeInput: React.FC<{ marker: ArucoMarker; project: Project }> = observer(({ marker, project }) => {
-  const [draft, setDraft] = useState<string | null>(null)
-
-  const commit = (input: HTMLInputElement) => {
-    const size = draft ? Number(draft) : null
-    // A number field reports text that is not a number as empty, which is not the same as cleared
-    if (draft !== null && !input.validity.badInput && (size === null || isValidMarkerSize(size)) && size !== marker.size) {
-      marker.setSize(size)
-      project.propagateInferences()
-    }
-    setDraft(null)
-  }
-
-  return (
-    <>
-      <input
-        className="marker-size-input"
-        type="number"
-        min="0"
-        step="any"
-        aria-label={`Size of ${marker.label}`}
-        title="Edge of the black square, measured on the print. Leave it empty if you do not know it. Optimize again after a change."
-        placeholder="unknown"
-        value={draft ?? marker.size ?? ''}
-        onClick={(e) => e.stopPropagation()}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={(e) => commit(e.currentTarget)}
-        onKeyDown={(e) => { if (e.key === 'Enter') commit(e.currentTarget) }}
-      />
-      {' '}{project.worldUnit}
-    </>
-  )
-})
 
 /** Which marker this one shares its size with, known or not */
 const SameSizeSelect: React.FC<{ marker: ArucoMarker; project: Project }> = observer(({ marker, project }) => {
@@ -129,7 +95,7 @@ export const ArucoMarkersManager: React.FC<ArucoMarkersManagerProps> = observer(
         <Observer>
           {() => (
             <input
-              className="marker-name-input"
+              className="name-input"
               aria-label={`Name of ${marker.label}`}
               value={marker.name}
               onClick={(e) => e.stopPropagation()}
@@ -140,7 +106,21 @@ export const ArucoMarkersManager: React.FC<ArucoMarkersManagerProps> = observer(
       )
     },
     { header: 'ArUco', render: (marker) => marker.markerId, className: 'dir-cell' },
-    { header: 'Size', render: (marker) => <MarkerSizeInput marker={marker} project={project} />, className: 'length-cell' },
+    { header: 'Size', render: (marker) => (
+        <Observer>
+          {() => (
+            <MeasureInput
+              project={project}
+              value={marker.size}
+              label={`Size of ${marker.label}`}
+              title="Edge of the black square, measured on the print. Leave it empty if you do not know it. Optimize again after a change."
+              placeholder="unknown"
+              optional
+              onCommit={(size) => marker.setSize(size)}
+            />
+          )}
+        </Observer>
+      ), className: 'length-cell' },
     { header: 'Same size as', render: (marker) => <SameSizeSelect marker={marker} project={project} /> },
     { header: 'Images', render: (marker) => <Observer>{() => <>{marker.viewpoints.length}</>}</Observer>, className: 'dir-cell' },
     { header: 'Position', render: (marker) => <Observer>{() => <>{marker.isAnchored ? 'Anchor' : 'Solved'}</>}</Observer> },

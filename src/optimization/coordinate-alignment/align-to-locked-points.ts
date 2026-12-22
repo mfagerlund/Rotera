@@ -124,9 +124,8 @@ export function alignSceneToLockedPoints(
 
   const scale = srcScale > 1e-10 ? dstScale / srcScale : 1.0;
 
-  // For rotation, we need at least 2 points with non-zero distance from centroid
-  // Use the direction from first to second point to get one rotation constraint
-  let rotation = [1, 0, 0, 0]; // Identity quaternion
+  // The two points farthest apart give the direction, the others the turn about it
+  let rotation: number[] = [1, 0, 0, 0];
 
   // Find two points that are far from each other (for stable direction computation)
   let bestPairDist = 0;
@@ -170,7 +169,26 @@ export function alignSceneToLockedPoints(
       dst2[2]! - dst1[2]!
     ];
 
-    rotation = computeRotationBetweenVectors(srcDir, dstDir);
+    const tilt = computeRotationBetweenVectors(srcDir, dstDir);
+    const axis = dstDir.map(v => v / Math.hypot(...dstDir));
+
+    // Closest turn in the least-squares sense: only the parts across the axis count
+    let sine = 0;
+    let cosine = 0;
+    let spread = 0;
+    for (const wp of alignablePoints) {
+      const p = quaternionRotateVector(tilt, wp.optimizedXyz!.map((v, i) => (v - srcCentroid[i]) * scale));
+      const q = wp.getEffectiveXyz().map((v, i) => v! - dstCentroid[i]);
+      const alongP = p[0] * axis[0] + p[1] * axis[1] + p[2] * axis[2];
+      const alongQ = q[0] * axis[0] + q[1] * axis[1] + q[2] * axis[2];
+      sine += axis[0] * (p[1] * q[2] - p[2] * q[1]) + axis[1] * (p[2] * q[0] - p[0] * q[2]) + axis[2] * (p[0] * q[1] - p[1] * q[0]);
+      cosine += p[0] * q[0] + p[1] * q[1] + p[2] * q[2] - alongP * alongQ;
+      spread += q[0] * q[0] + q[1] * q[1] + q[2] * q[2];
+    }
+    // Points on one line leave the turn open
+    const half = Math.hypot(sine, cosine) > 1e-9 * spread ? Math.atan2(sine, cosine) / 2 : 0;
+    const turn = [Math.cos(half), ...axis.map(v => v * Math.sin(half))];
+    rotation = quaternionMultiply(turn, tilt);
   }
 
   // Apply transformation: new = R * scale * (old - srcCentroid) + dstCentroid

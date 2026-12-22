@@ -1,5 +1,5 @@
 {
-  "formatVersion": 5,
+  "formatVersion": 6,
   "name": "Six Points and VL",
   "worldPoints": [
     {
@@ -472,5 +472,6 @@
   "leftSidebarWidth": 180,
   "imageHeights": {},
   "lockCameraPoses": false,
-  "arucoMarkers": []
+  "arucoMarkers": [],
+  "circles": []
 }

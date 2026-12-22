@@ -3,6 +3,9 @@ import { initializeCameraWithPnP } from '../pnp';
 import { Viewpoint } from '../../entities/viewpoint';
 import { WorldPoint } from '../../entities/world-point';
 import { ImagePoint } from '../../entities/imagePoint';
+import { quaternionFromEuler } from '../../utils/quaternion';
+import { viewpointIntrinsics } from '../../utils/projection';
+import { projectPointToPixel } from '../analytical/project-point-plain';
 
 describe('PnP Camera Initialization', () => {
   // TODO: Fix analytical solver for minimal systems (4 points, 1 camera)
@@ -110,5 +113,26 @@ describe('PnP Camera Initialization', () => {
     const result = initializeCameraWithPnP(vp, worldPoints);
 
     expect(result.success).toBe(false);
+  });
+
+  it('places the camera by points that are not locked, without moving them', () => {
+    const truth = { position: [2, 0, -10] as [number, number, number], rotation: quaternionFromEuler(0.1, 0.1, Math.PI + 0.1) };
+    const vp = Viewpoint.create('Camera', 'photo.jpg', 'photo.jpg', 1000, 1000, { focalLength: 1000, ...truth });
+    const positions: [number, number, number][] = [
+      [0, 0, 0], [2, 0, 0], [0, 2, 0], [2, 2, 1], [1, 0, 2], [0, 1, 3], [2, 1, -1], [-1, 1, 1],
+    ];
+    const points = positions.map((position, i) => {
+      const point = WorldPoint.create(`P${i}`);
+      point.optimizedXyz = [...position];
+      const [u, v] = projectPointToPixel(position, vp.position, vp.rotation, viewpointIntrinsics(vp))!;
+      vp.addImagePoint(ImagePoint.create(point, vp, u, v));
+      return point;
+    });
+
+    const result = initializeCameraWithPnP(vp, new Set(points), { useTriangulatedPoints: true });
+
+    expect(result.reliable).toBe(true);
+    expect(points.map(point => point.optimizedXyz)).toEqual(positions);
+    truth.position.forEach((value, axis) => expect(vp.position[axis]).toBeCloseTo(value, 2));
   });
 });

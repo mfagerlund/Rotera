@@ -13,11 +13,13 @@
 import { transparentLM } from '../autodiff-dense-lm';
 import type { IOptimizableCamera } from '../IOptimizable';
 import type { ArucoMarker } from '../../entities/aruco-marker';
+import type { Circle, CurveClick } from '../../entities/circle';
 import type { WorldPoint } from '../../entities/world-point/WorldPoint';
 import { Line } from '../../entities/line/Line';
 import type { ImagePoint } from '../../entities/imagePoint/ImagePoint';
 import { Constraint } from '../../entities/constraints/base-constraint';
 import type { VanishingLine, VanishingLineAxis } from '../../entities/vanishing-line';
+import { normalize } from '../../utils/vec3';
 import { computeVanishingPoint } from '../vanishing-points';
 import type { SolverResult, SolverOptions, SolveOptions } from './types';
 
@@ -49,7 +51,9 @@ import {
   type CameraIntrinsics,
   type CameraIntrinsicsIndices,
 } from '../analytical/providers';
-import { expressOnMarkerPoses } from '../analytical/marker-corner-chain';
+import { createUnitVectorProvider } from '../analytical/providers/unit-vector-provider';
+import { expressDerivedPoints } from '../analytical/derived-points';
+import { solvedCircleShape } from '../circle-geometry';
 import { pixelToCameraRay } from '../analytical/project-point-plain';
 
 // Constraint types for type checking
@@ -73,7 +77,9 @@ export class ConstraintSystem {
 
   // Entities in the system
   private points: Set<WorldPoint> = new Set();
+  private fixedPoints: Set<WorldPoint> = new Set();
   private markers: Set<ArucoMarker> = new Set();
+  private circles: Set<Circle> = new Set();
   private lines: Set<Line> = new Set();
   private cameras: Set<IOptimizableCamera> = new Set();
   private imagePoints: Set<ImagePoint> = new Set();
@@ -99,10 +105,26 @@ export class ConstraintSystem {
   }
 
   /**
+   * Add a point that keeps its current position while the rest is solved.
+   */
+  addFixedPoint(point: WorldPoint): void {
+    this.points.add(point);
+    this.fixedPoints.add(point);
+  }
+
+  /**
    * Add a marker, which holds its corner points together as a rigid square.
    */
   addMarker(marker: ArucoMarker): void {
     this.markers.add(marker);
+  }
+
+  /**
+   * Add a circle, seen through the clicks along its outline in the cameras of this system.
+   * It takes part when it has a position, normal and radius to start from.
+   */
+  addCircle(circle: Circle): void {
+    this.circles.add(circle);
   }
 
   /**
@@ -316,6 +338,16 @@ export class ConstraintSystem {
         }
       }
 
+      for (const { circle, getNormal, getRadius } of layout.circles) {
+        const normal = getNormal(finalVariables);
+        circle.setOptimized(normalize([normal.x, normal.y, normal.z]), Math.abs(getRadius(finalVariables)));
+        for (const click of circle.clicks) {
+          if (!this.cameras.has(click.viewpoint)) continue;
+          const { x, y, z } = layout.getCurvePoint(click).getPosition(finalVariables);
+          click.optimizedXyz = [x, y, z];
+        }
+      }
+
       // Update image points with reprojected positions (using entity properties, no autodiff)
       for (const imagePoint of this.imagePoints) {
         imagePoint.computeReprojectedPositionFromEntities();
@@ -369,7 +401,8 @@ export class ConstraintSystem {
       !marker.isAnchored && marker.corners.every(corner => this.points.has(corner)));
     const markerCorners = new Set(solvedMarkers.flatMap(marker => marker.corners));
     for (const point of this.points) {
-      if (!markerCorners.has(point)) builder.addWorldPoint(point);
+      if (this.fixedPoints.has(point)) builder.addFixedPoint(point);
+      else if (!markerCorners.has(point)) builder.addWorldPoint(point);
     }
     for (const marker of solvedMarkers) {
       builder.addMarker(marker);
@@ -387,6 +420,14 @@ export class ConstraintSystem {
         optimizeDistortion: false,
         centerPrincipalPoint: options.centerPrincipalPoint,
       });
+    }
+
+    // 2b. Add circles that have somewhere to start, with their clicks in these cameras
+    for (const circle of this.circles) {
+      const along = circle.normalAlong;
+      const needs = along !== null && typeof along !== 'string' ? [circle.center, along.pointA, along.pointB] : [circle.center];
+      if (!solvedCircleShape(circle) || !needs.every(point => this.points.has(point))) continue;
+      builder.addCircle(circle, [...circle.clicks].filter(click => this.cameras.has(click.viewpoint)));
     }
 
     // Build the layout (must be done before creating providers)
@@ -510,17 +551,24 @@ export class ConstraintSystem {
       }
     }
 
-    // 5. Add reprojection providers for image points
-    for (const imagePoint of this.imagePoints) {
-      const worldPointInfo = getPointInfo(imagePoint.worldPoint);
-      const camera = imagePoint.viewpoint;
+    // 4d. Hold free circle normals at unit length
+    for (const { normalIndices } of layout.circles) {
+      if (normalIndices) providers.push(createUnitVectorProvider(normalIndices));
+    }
+
+    // 5. Add reprojection providers for image points and for clicks on curves
+    const addReprojection = (
+      owner: ImagePoint | CurveClick,
+      worldPointInfo: ReturnType<typeof getPointInfo>
+    ): void => {
+      const camera = owner.viewpoint;
 
       const posIndices = layout.getCameraPosIndices(camera.name);
       const quatIndices = layout.getCameraQuatIndices(camera.name);
 
       // Get camera intrinsics values from builder
       const intrinsics = builder.getCameraIntrinsics(camera.name);
-      if (!intrinsics) continue;
+      if (!intrinsics) return;
 
       // CameraIntrinsics uses fx, fy, cx, cy format
       const cameraIntrinsics: CameraIntrinsics = {
@@ -562,15 +610,23 @@ export class ConstraintSystem {
         posIndices,
         quatIndices,
         cameraIntrinsics,
-        { observedU: imagePoint.u, observedV: imagePoint.v },
+        { observedU: owner.u, observedV: owner.v },
         worldPointInfo.getPosition,
         createPointGetter(posIndices, posLocked),
         createQuaternionGetter(quatIndices, quatLocked),
         intrinsicsIndices
       );
-      // ImagePoint residuals: [du, dv] at indices 0, 1
+      // Residuals: [du, dv] at indices 0, 1
       for (let i = 0; i < reprojectionProviders.length; i++) {
-        providers.push(addOwner(reprojectionProviders[i], imagePoint, i));
+        providers.push(addOwner(reprojectionProviders[i], owner, i));
+      }
+    };
+    for (const imagePoint of this.imagePoints) {
+      addReprojection(imagePoint, getPointInfo(imagePoint.worldPoint));
+    }
+    for (const { circle } of layout.circles) {
+      for (const click of circle.clicks) {
+        if (this.cameras.has(click.viewpoint)) addReprojection(click, layout.getCurvePoint(click));
       }
     }
 
@@ -772,7 +828,7 @@ export class ConstraintSystem {
     // Sign preservation disabled: only works on free variables, but most Y coords are locked.
     // The strategy-as-candidate system mitigates reflection by testing multiple init paths.
 
-    return { providers: expressOnMarkerPoses(providers, layout), layout, layoutBuilder: builder };
+    return { providers: expressDerivedPoints(providers, layout), layout, layoutBuilder: builder };
   }
 
   /**
@@ -780,7 +836,9 @@ export class ConstraintSystem {
    */
   clear(): void {
     this.points.clear();
+    this.fixedPoints.clear();
     this.markers.clear();
+    this.circles.clear();
     this.lines.clear();
     this.cameras.clear();
     this.constraints.clear();

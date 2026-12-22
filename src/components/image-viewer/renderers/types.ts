@@ -3,6 +3,7 @@ import { WorldPoint } from '../../../entities/world-point'
 import { Line } from '../../../entities/line'
 import { VanishingLine } from '../../../entities/vanishing-line'
 import type { ArucoMarker } from '../../../entities/aruco-marker'
+import type { Circle } from '../../../entities/circle'
 import { Viewpoint } from '../../../entities/viewpoint'
 import { CanvasToImage, ImageToCanvas, ConstructionPreview } from '../types'
 import { AXIS_COLORS } from '../../../constants/visualLanguage'
@@ -23,6 +24,8 @@ export interface RenderParams {
   selectedVanishingLines: VanishingLine[]
   markers: Set<ArucoMarker>
   selectedMarkers: ArucoMarker[]
+  circles: Set<Circle>
+  selectedCircles: Circle[]
   constraintHighlightedPoints: WorldPoint[]
   hoveredWorldPoint: WorldPoint | null
   hoveredPoint: WorldPoint | null
@@ -40,6 +43,7 @@ export interface RenderParams {
   isLoopTraceActive: boolean
   isVanishingLineActive: boolean
   isEdgeCornerActive: boolean
+  isCurveClickActive: boolean
   isDraggingVanishingLine: boolean
   draggedVanishingLine: VanishingLine | null
   visibility: {

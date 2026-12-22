@@ -5,14 +5,11 @@
  * Format 4 means: the project has one worldUnit for every coordinate, length and marker size. In format 3 each
  * ArUco marker had its own unit, always the same one, and an unused measurementUnits said "meters".
  */
-import type { ArucoMarkerDto } from '../src/entities/aruco-marker'
-import type { ProjectDto } from '../src/entities/project/ProjectDto'
 import type { Format3Dto } from './format-3'
+import type { Format5Dto } from './format-5'
 
 /** What format 5 changed (format-5.ts) */
-export type Format4Dto = Omit<ProjectDto, 'arucoMarkers'> & {
-  arucoMarkers: (Omit<ArucoMarkerDto, 'size' | 'sameSizeAsId'> & { size: number })[]
-}
+export type Format4Dto = Omit<Format5Dto, 'circles'>
 
 export function convertToFormat4(source: Format3Dto): Format4Dto {
   if (source.formatVersion !== 3) throw new Error(`Expected a project of format 3, got ${source.formatVersion}.`)

@@ -16,6 +16,8 @@ import { ConstructionPreview, ImageCoords } from '../image-viewer/types'
 import { Line as LineEntity, LineDirection } from '../../entities/line'
 import { WorldPoint } from '../../entities/world-point'
 import { VanishingLine } from '../../entities/vanishing-line'
+import type { Circle } from '../../entities/circle'
+import { useCircleTool } from '../../hooks/useCircleTool'
 import type { ArucoMarker } from '../../entities/aruco-marker'
 import { Plane } from '../../entities/plane'
 import type { Constraint } from '../../entities/constraints'
@@ -37,7 +39,7 @@ import { RightPanel } from './RightPanel'
 import { BottomPanel } from './BottomPanel'
 import { StatusBar } from './StatusBar'
 import { VisibilitySettings, LockSettings, DEFAULT_VIEW_SETTINGS } from '../../types/visibility'
-import { ToolContext, SELECT_TOOL_CONTEXT, LINE_TOOL_CONTEXT, VANISHING_LINE_TOOL_CONTEXT, EDGE_CORNER_TOOL_CONTEXT, LOOP_TOOL_CONTEXT } from '../../types/tool-context'
+import { ToolContext, SELECT_TOOL_CONTEXT, LINE_TOOL_CONTEXT, VANISHING_LINE_TOOL_CONTEXT, EDGE_CORNER_TOOL_CONTEXT, CIRCLE_TOOL_CONTEXT, LOOP_TOOL_CONTEXT } from '../../types/tool-context'
 import type { OpenDocument } from '../../docstore/browser/workspace.ts'
 import { dirOf, joinPath } from '../../docstore/core/paths.ts'
 import { workspace } from '../../services/storage/workspace'
@@ -159,6 +161,7 @@ interface MainLayoutProps {
 }
 
 const NO_MARKERS = new Set<ArucoMarker>()
+const NO_CIRCLES = new Set<Circle>()
 
 export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, onDocumentChange, onReturnToBrowser }) => {
   const {
@@ -176,6 +179,9 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     renameWorldPoint,
     deleteWorldPoint,
     deleteArucoMarker,
+    createCircle,
+    addOtherEnd,
+    deleteCircle,
     createLine,
     updateLine,
     deleteLine,
@@ -294,6 +300,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
   const toolContext = useMemo((): ToolContext => {
     if (activeTool === 'vanishing') return VANISHING_LINE_TOOL_CONTEXT
     if (activeTool === 'edgeCorner') return EDGE_CORNER_TOOL_CONTEXT
+    if (activeTool === 'circle') return CIRCLE_TOOL_CONTEXT
     if (activeTool === 'loop') return LOOP_TOOL_CONTEXT
     if (activeTool === 'point') return LINE_TOOL_CONTEXT
     return SELECT_TOOL_CONTEXT
@@ -411,6 +418,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
   const selectedPlaneEntities = getSelectedByType<Plane>('plane')
   const selectedVanishingLineEntities = getSelectedByType<VanishingLine>('vanishingLine')
   const selectedMarkers = getSelectedByType<ArucoMarker>('arucoMarker')
+  const selectedCircles = getSelectedByType<Circle>('circle')
   const selectedConstraintEntities = getSelectedByType<Constraint>('constraint')
   const selectedCoplanarConstraints = selectedConstraintEntities.filter(
     (c): c is CoplanarPointsConstraint => c instanceof CoplanarPointsConstraint
@@ -420,7 +428,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     selectedCoplanarConstraints.forEach(c => c.points.forEach(p => points.add(p)))
     return Array.from(points)
   }, [selectedCoplanarConstraints])
-  const selectedEntities = [...selectedPointEntities, ...selectedLineEntities, ...selectedPlaneEntities, ...selectedVanishingLineEntities, ...selectedMarkers] as ISelectable[]
+  const selectedEntities = [...selectedPointEntities, ...selectedLineEntities, ...selectedPlaneEntities, ...selectedVanishingLineEntities, ...selectedMarkers, ...selectedCircles] as ISelectable[]
 
   const handleEditLineOpen = useCallback((line: LineEntity) => {
     setEditingLine(line)
@@ -460,6 +468,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     deleteConstraint,
     deleteWorldPoint,
     deleteArucoMarker,
+    deleteCircle,
     deleteImagePointFromViewpoint,
     handleEntityClick: (entity: unknown, ctrlKey: boolean, shiftKey: boolean) => handleEntityClick(entity as ISelectable, ctrlKey, shiftKey),
     handleEditLineOpen,
@@ -583,6 +592,16 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     onPlaceCorner: handlePlaceCorner
   })
 
+  const circleTool = useCircleTool({
+    project,
+    viewpoint: currentImage,
+    circle: selectedCircles.length === 1 ? selectedCircles[0] : null,
+    center: selectedPointEntities.length === 1 ? selectedPointEntities[0] : null,
+    onSelect: (entity) => entity ? handleEntityClick(entity, false, false) : clearSelection(),
+    createCircle,
+    addOtherEnd
+  })
+
   const handlePlaceWorldPoint = useCallback((worldPoint: WorldPoint, viewpoint: import('../../entities/viewpoint').Viewpoint, u: number, v: number) => {
     addImagePointToWorldPoint(worldPoint, viewpoint, u, v)
   }, [addImagePointToWorldPoint])
@@ -643,6 +662,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     deleteLine,
     deleteWorldPoint,
     deleteArucoMarker,
+    deleteCircle,
     deleteImagePointFromViewpoint,
     deleteVanishingLine,
     clearSelection,
@@ -671,6 +691,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
       isLoopTraceActive={activeTool === 'loop'}
       isVanishingLineActive={activeTool === 'vanishing'}
       onEdgeStroke={activeTool === 'edgeCorner' ? edgeCornerTool.addStroke : undefined}
+      curveClickTool={activeTool === 'circle' ? circleTool.clickHandlers : undefined}
       currentVanishingLineAxis={currentVanishingLineAxis}
       onCreateVanishingLine={handleCreateVanishingLine}
       onPointClick={handleEnhancedPointClick}
@@ -679,6 +700,8 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
       selectedVanishingLines={selectedVanishingLineEntities}
       markers={project?.arucoMarkers ?? NO_MARKERS}
       selectedMarkers={selectedMarkers}
+      circles={project?.circles ?? NO_CIRCLES}
+      selectedCircles={selectedCircles}
       onCreatePoint={handleImageClick}
       onMovePoint={handleMovePoint}
       onPlaceWorldPoint={handlePlaceWorldPointOnCurrentImage}
@@ -701,6 +724,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     constructionPreview,
     edgeCornerTool.preview,
     edgeCornerTool.addStroke,
+    circleTool.clickHandlers,
     currentImage,
     activeTool,
     handleEnhancedLineClick,
@@ -722,6 +746,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     handleRequestAddImage,
     handleVanishingLineClick,
     selectedMarkers,
+    selectedCircles,
     selectedVanishingLineEntities,
     handleCreateVanishingLine,
     currentVanishingLineAxis,
@@ -858,7 +883,6 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
                 onCreateLine={panelHandlers.handleCreateLineFromPanel}
                 onCreateConstraint={addConstraint}
                 onCreatePlane={(definition) => {}}
-                onCreateCircle={(definition) => {}}
                 onConstructionPreviewChange={setConstructionPreview}
                 onClearSelection={clearSelection}
                 onSelectWorldPoint={(wp: WorldPoint) => handleEntityClick(wp, false, false)}
@@ -878,6 +902,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
                 }}
                 onClearEditingCoplanarConstraint={() => setEditingCoplanarConstraint(null)}
                 edgeCornerTool={edgeCornerTool}
+                circleTool={circleTool}
                 currentVanishingLineAxis={currentVanishingLineAxis}
                 onVanishingLineAxisChange={setCurrentVanishingLineAxis}
                 orientationPaintDirection={orientationPaintDirection}
@@ -950,6 +975,11 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
         onDeleteArucoMarker={deleteArucoMarker}
         onDeleteAllArucoMarkers={bottomPanelHandlers.handleDeleteAllArucoMarkers}
         onSelectArucoMarker={bottomPanelHandlers.handleSelectArucoMarker}
+        selectedCircles={selectedCircles}
+        onEditCircle={bottomPanelHandlers.handleEditCircle}
+        onDeleteCircle={deleteCircle}
+        onDeleteAllCircles={bottomPanelHandlers.handleDeleteAllCircles}
+        onSelectCircle={bottomPanelHandlers.handleSelectCircle}
         hoveredCoplanarConstraint={hoveredCoplanarConstraint}
         project={project}
         onOptimizationStart={bottomPanelHandlers.handleOptimizationStart}

@@ -256,10 +256,6 @@
   content: '─';
 }
 
-.constraint-glyph.circle::before {
-  content: '○';
-}
-
 .constraint-glyph.rectangle::before {
   content: '▭';
 }
@@ -406,7 +402,6 @@
     --entity-point-default: #0066FF;
     --entity-line-default: #008800;
     --entity-plane-default: #AA00AA;
-    --entity-circle-default: #FF4400;
 
     --constraint-satisfied: #008800;
     --constraint-warning: #FF8800;
@@ -431,7 +426,6 @@
     --entity-point-default: #1976D2;
     --entity-line-default: #388E3C;
     --entity-plane-default: #7B1FA2;
-    --entity-circle-default: #D84315;
   }
 }
 
@@ -444,8 +438,7 @@
 
   .entity-point,
   .entity-line,
-  .entity-plane,
-  .entity-circle {
+  .entity-plane {
     filter: none !important;
     animation: none !important;
   }

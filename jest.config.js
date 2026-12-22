@@ -11,6 +11,7 @@ export default {
     '/src/wip/',
     '/src/docstore/',
     'test-helpers.ts',
+    'synthetic-photos.ts',
     'fixture-generator-helpers.ts'
   ],
   transform: {

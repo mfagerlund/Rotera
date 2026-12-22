@@ -45,6 +45,7 @@ See [BLENDER.md](BLENDER.md) for detailed instructions.
 | **Image Point (IP)** | A 2D observation linking a world point to a pixel |
 | **Viewpoint** | A camera with intrinsics and pose |
 | **ArUco Marker** | A printed square, of known or unknown size, with four corner world points |
+| **Circle** | The round edge of a can, lid or hole, marked by clicks along its outline |
 | **Constraint** | Geometric relationships: distances, angles, alignments |
 
 ## ArUco Markers
@@ -65,7 +66,8 @@ that length sets the scale of the project. The detection dialog suggests the nom
 **No print left to measure?** Leave the size empty. The solver still makes the marker a square and works out its edge
 relative to everything else. With no known length anywhere, the shape is right but its scale is arbitrary: the first
 marker gets an edge of 1, and the status bar says "unscaled" next to the unit. Any length you know sets the real scale: a
-line length, a distance constraint or the size of any marker. Add it, before or after a solve, and optimize.
+line length, a distance constraint, the size of any marker or the diameter of a circle. Add it, before or after a solve,
+and optimize.
 
 Markers of unknown size are taken to be printed at the same size. If they are not, clear the checkbox in the detection
 dialog, or change "Same size as" in the Markers list. Typing a size for one marker sets it for all that share it.
@@ -98,6 +100,23 @@ which fits them to the image anew. Moving the point by hand drops them.
 
 Both edges must belong to the same physical corner in every image. On a bevelled part, the outline seen from one
 side is not the same corner as the outline seen from another.
+
+## Circles
+
+The rim of a can or a hole has no corner to click, but its whole outline is evidence. The **Circle** tool (C) marks it:
+
+1. Select the center first if it already is a world point. Otherwise the circle gets a center of its own.
+2. Click along the outline, at least five points in one image, as far around as you can see. Clicks need not match
+   between images: each one only says "the outline passes here". Drag a click to move it, right-click to remove it.
+3. Type the diameter if you measured it, which also sets the scale, and choose the axis if you know it.
+4. For a cylinder, press **Add the other end of a cylinder** and mark the other rim. The two ends share one size and one
+   axis line. Set "Same size as" to "Its own size" for a cone.
+
+After a solve the outline is drawn over the image. The Circles list (Entities menu) renames, resizes and deletes circles.
+
+Mark at least one ordinary point off the axis: a round object looks the same however it is turned about its axis, so
+circles alone never fix that turn. A single circle seen in one image can also face two ways; an axis, a second circle or
+another image settles it.
 
 ## Constraints
 

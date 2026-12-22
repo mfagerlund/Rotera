@@ -18,6 +18,7 @@ The entity layer has been completely refactored and stabilized. Any changes to e
 - `Serialization.ts` - Stable ✓
 - `ArucoMarker.ts` - printed number, size (maybe unknown) and four corner points
 - `MarkerSize.ts` - the size, one object shared by the markers printed at the same size
+- `Circle.ts`, `CurveClick.ts` - center point, axis and size, with the clicks along its outline
 
 ## Recent Addition: Coordinate Inference System
 
@@ -87,6 +88,19 @@ the `Marker_<id>_TL` naming convention.
 - Any printed number is accepted; `calibration/marker-registry.ts` only suggests a size for the sheets Rotera prints.
 - Deleting a corner point removes the marker from the project. `deleteArucoMarker` in `useDomainOperations`
   deletes the marker with its corners.
+
+## Circles
+
+`Circle` holds its `center` (`WorldPoint`), the direction of its axis (`normalAlong`: a coordinate axis, a `Line`, or
+null when it is solved) and its size (`knownRadius`, or `sameRadiusAs` another circle).
+
+- **A cylinder is two circles** whose centers are the ends of one line, with `normalAlong` that line and the second
+  `sameRadiusAs` the first. There is no cylinder entity.
+- `CurveClick` is an image click somewhere on a curve, not on a known point. Its place along the curve is a free
+  parameter that only exists inside the solver.
+- `radiusOwner` is the circle whose size counts; set a shared size there.
+- `optimizedNormal` and `optimizedRadius` are the solver's results; the center's are in the `WorldPoint`.
+- Deleting the center point deletes the circle. `deleteCircle` in `useDomainOperations` deletes a center nothing else uses.
 
 ## Key Architecture Rules
 

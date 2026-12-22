@@ -27,6 +27,7 @@ function renderKeyboard(activeTool: ActiveTool, points: WorldPoint[] = [], lines
     deleteLine: jest.fn(),
     deleteWorldPoint: jest.fn(),
     deleteArucoMarker: jest.fn(),
+    deleteCircle: jest.fn(),
     deleteImagePointFromViewpoint: jest.fn(),
     deleteVanishingLine: jest.fn(),
     clearSelection: jest.fn(),

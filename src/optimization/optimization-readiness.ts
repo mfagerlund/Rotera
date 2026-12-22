@@ -12,6 +12,8 @@ import { Viewpoint } from '../entities/viewpoint'
 import type { ArucoMarker } from '../entities/aruco-marker'
 import { hasAbsoluteScale } from './project-scale'
 import { canInitializeWithVanishingPoints } from './vanishing-points'
+import { canCirclesPlace } from './circle-camera'
+import { MIN_CLICKS_TO_PLACE } from './circle-view'
 
 export interface OptimizationReadiness {
   // Counts
@@ -58,10 +60,14 @@ export function checkOptimizationReadiness(project: Project): OptimizationReadin
   const freeMarkers = Array.from(project.arucoMarkers).filter(marker => !marker.isAnchored)
   const freeMarkerCorners = new Set(freeMarkers.flatMap(marker => marker.corners))
   const freePoints = unlockedPoints.filter(p => !freeMarkerCorners.has(p))
+  const circles = Array.from(project.circles)
+  const circleDOF = circles.reduce((sum, circle) =>
+    sum + (circle.normalAlong === null ? 2 : 0) + (circle.radiusOwner === circle && circle.knownRadius === null ? 1 : 0), 0)
   // Markers of unknown size add one edge length for all that are printed at the same size
   const freeEdges = freeMarkers.filter((marker, i) => marker.fixedEdge === null &&
     !marker.sameSizeMarkers.some(other => freeMarkers.slice(0, i).includes(other)))
-  const totalDOF = (freePoints.length * 3) + (freeMarkers.length * 6) + freeEdges.length + (viewpointArray.length * 6)
+  const totalDOF = (freePoints.length * 3) + (freeMarkers.length * 6) + freeEdges.length + circleDOF +
+    (viewpointArray.length * 6)
 
   // Count intrinsic line constraints (direction and length)
   let lineConstraintCount = 0
@@ -111,7 +117,9 @@ export function checkOptimizationReadiness(project: Project): OptimizationReadin
   }
 
   // Check basic requirements
-  const effectiveConstraintCount = project.constraints.size + lineConstraintCount + pnpObservationCount
+  const circleClickCount = circles.reduce((sum, circle) =>
+    sum + viewpointArray.reduce((inViews, vp) => inViews + circle.clicksIn(vp as Viewpoint).length, 0), 0)
+  const effectiveConstraintCount = project.constraints.size + lineConstraintCount + pnpObservationCount + circleClickCount
   const hasEnoughEntities = unlockedPoints.length > 0 || viewpointArray.length > 0
 
   if (!hasEnoughEntities) {
@@ -176,7 +184,9 @@ export function checkOptimizationReadiness(project: Project): OptimizationReadin
       }
     }
 
-    if (!anyCameraCanUsePnP && !anyCameraCanUseVanishingPoints) {
+    const circlesPlaceCameras = viewpointArray.some(vp => canCirclesPlace(vp as Viewpoint, circles))
+
+    if (!anyCameraCanUsePnP && !anyCameraCanUseVanishingPoints && !circlesPlaceCameras) {
       // Fall back to Essential Matrix path: need at least 7 shared correspondences
       const vp1 = viewpointArray[0] as Viewpoint
       const vp2 = viewpointArray[1] as Viewpoint
@@ -209,7 +219,7 @@ export function checkOptimizationReadiness(project: Project): OptimizationReadin
     issues.push({
       type: 'warning',
       code: 'NO_SCALE',
-      message: 'No known length, such as a line length, a distance or the size of an ArUco marker. Solution scale will be arbitrary.',
+      message: 'No known length, such as a line length, a distance, or the size of an ArUco marker or circle. Solution scale will be arbitrary.',
       shortMessage: 'No scale reference'
     })
   }
@@ -220,12 +230,24 @@ export function checkOptimizationReadiness(project: Project): OptimizationReadin
     const xyz = p.lockedXyz
     return xyz[0] !== null || xyz[1] !== null || xyz[2] !== null
   })
-  if (!hasVanishingLines && !hasAxisLockedPoints && viewpointArray.length > 0) {
+  const hasAxisCircle = circles.some(circle => typeof circle.normalAlong === 'string')
+  if (!hasVanishingLines && !hasAxisLockedPoints && !hasAxisCircle && viewpointArray.length > 0) {
     issues.push({
       type: 'warning',
       code: 'NO_AXIS',
       message: 'No vanishing lines or axis-locked coordinates. Solution orientation will be arbitrary.',
       shortMessage: 'No axis defined'
+    })
+  }
+
+  const sparseCircles = circles.filter(circle =>
+    !viewpointArray.some(vp => canCirclesPlace(vp as Viewpoint, [circle])))
+  if (sparseCircles.length > 0 && viewpointArray.length > 0) {
+    issues.push({
+      type: 'warning',
+      code: 'CIRCLE_CLICKS',
+      message: `Circle ${sparseCircles.map(circle => `"${circle.name}"`).join(', ')} needs ${MIN_CLICKS_TO_PLACE} clicks along its outline in one image.`,
+      shortMessage: `${sparseCircles.length} circle(s) need ${MIN_CLICKS_TO_PLACE} clicks`
     })
   }
 
@@ -400,6 +422,12 @@ function findUnderconstrainedPoints(project: Project, enabledViewpoints: Viewpoi
     }
   }
 
+  // One photo of its outline places a circle, and with it the centre
+  for (const circle of project.circles) {
+    if (enabledViewpoints.some(vp => canCirclesPlace(vp, [circle]))) {
+      sharedPoints.add(circle.center)
+    }
+  }
   // One photo with all four corners places a marker when its size is known, or found from a marker in two photos
   const photosOf = (marker: ArucoMarker) => marker.viewpoints.filter(vp => enabledViewpoints.includes(vp)).length
   for (const marker of project.arucoMarkers) {

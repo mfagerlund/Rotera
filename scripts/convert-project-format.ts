@@ -1,6 +1,6 @@
 /**
  * Rewrites .rotera files (or exported project .json files) of an older format in the current one, in place.
- * See format-2.ts to format-5.ts for what changes. Files already in the current format are skipped.
+ * See format-2.ts to format-6.ts for what changes. Files already in the current format are skipped.
  *
  * Usage: npx tsx scripts/convert-project-format.ts [--dry-run] <file or folder> ...
  */
@@ -10,7 +10,8 @@ import { CURRENT_FORMAT_VERSION, type ProjectDto } from '../src/entities/project
 import { convertToFormat2 } from './format-2'
 import { convertToFormat3, type Format3Dto } from './format-3'
 import { convertToFormat4, type Format4Dto } from './format-4'
-import { convertToFormat5 } from './format-5'
+import { convertToFormat5, type Format5Dto } from './format-5'
+import { convertToFormat6 } from './format-6'
 
 const args = process.argv.slice(2)
 const dryRun = args.includes('--dry-run')
@@ -40,14 +41,12 @@ for (const file of targets.flatMap(projectFiles)) {
   }
   const { formatVersion = 0 } = source
   const solution = formatVersion < 2 ? convertToFormat2(source) : null
-  const notes: string[] = []
-  const toFormat3 = (format2: ProjectDto): Format3Dto => {
-    const converted = convertToFormat3(format2)
-    notes.push(...converted.notes)
-    return converted.project
-  }
-  const format3 = formatVersion < 3 ? toFormat3(solution?.project ?? source as ProjectDto) : source as Format3Dto
-  const project = convertToFormat5(formatVersion < 4 ? convertToFormat4(format3) : source as Format4Dto)
+  const { project: format3, notes } = formatVersion >= 3
+    ? { project: source as Format3Dto, notes: [] }
+    : convertToFormat3(solution?.project ?? source as ProjectDto)
+  const format4 = formatVersion >= 4 ? source as Format4Dto : convertToFormat4(format3)
+  const format5 = formatVersion >= 5 ? source as Format5Dto : convertToFormat5(format4)
+  const project = convertToFormat6(format5)
   const report = solution?.report
   if (!dryRun) {
     const eol = text.includes('\r\n') ? '\r\n' : '\n'

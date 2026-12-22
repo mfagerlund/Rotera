@@ -1,12 +1,14 @@
 import { Project } from '../entities/project'
 import { WorldPoint } from '../entities/world-point'
 import type { ArucoMarker } from '../entities/aruco-marker'
+import { Circle } from '../entities/circle'
 import { Line, LineDirection } from '../entities/line'
 import { Viewpoint } from '../entities/viewpoint'
 import { ImagePoint, type CornerEdges } from '../entities/imagePoint'
 import { Constraint } from '../entities/constraints'
 import { isCoplanarPointsConstraint } from '../entities/constraints/type-guards'
 import { VanishingLine } from '../entities/vanishing-line'
+import { generateWorldPointColor } from '../utils/colorGenerator'
 import { ImageUtils } from '../utils/imageUtils'
 import { storeImage } from '../services/storage/images'
 import { tryTriangulateWorldPoint } from '../optimization/incremental-triangulation'
@@ -50,6 +52,12 @@ export interface DomainOperations {
 
   // ArUco markers
   deleteArucoMarker: (marker: ArucoMarker) => void
+  /** Without a center the circle gets a point of its own. */
+  createCircle: (center: WorldPoint | null) => Circle
+  /** The circle at the other end of a cylinder: same size, centered on the other end of the axis line. */
+  addOtherEnd: (circle: Circle) => Circle
+  /** Deletes the center too when nothing else uses it. */
+  deleteCircle: (circle: Circle) => void
 
   // Lines
   createLine: (pointA: WorldPoint, pointB: WorldPoint, options?: LineOptions) => Line
@@ -115,6 +123,58 @@ export function useDomainOperations(
   /** Deletes the marker with its corner points; the project drops a marker that loses a corner. */
   const deleteArucoMarker = (marker: ArucoMarker) => {
     marker.corners.forEach(corner => deleteWorldPoint(corner))
+  }
+
+  const createCenter = (circleName: string): WorldPoint => {
+    if (!project) throw new Error('No project')
+    const center = WorldPoint.create(`${circleName} center`, {
+      color: generateWorldPointColor(project.worldPoints.size),
+      lockedXyz: [null, null, null]
+    })
+    project.addWorldPoint(center)
+    return center
+  }
+
+  const nextCircleName = (): string => {
+    const names = new Set(Array.from(project?.circles ?? [], circle => circle.name))
+    let number = 1
+    while (names.has(`C${number}`)) number++
+    return `C${number}`
+  }
+
+  const createCircle = (center: WorldPoint | null): Circle => {
+    if (!project) throw new Error('No project')
+    const name = nextCircleName()
+    const circle = Circle.create(name, center ?? createCenter(name))
+    project.addCircle(circle)
+    return circle
+  }
+
+  const addOtherEnd = (circle: Circle): Circle => {
+    if (!project) throw new Error('No project')
+    const name = nextCircleName()
+    const { center, normalAlong } = circle
+    const axis = normalAlong instanceof Line
+      ? normalAlong
+      : createLine(center, createCenter(name), { name: `${circle.name} axis`, direction: normalAlong ?? 'free' })
+    const otherCenter = axis.getOtherPoint(center)
+    if (!otherCenter) throw new Error(`The axis of circle "${circle.name}" does not start in its center`)
+
+    circle.setNormalAlong(axis)
+    const other = Circle.create(name, otherCenter as WorldPoint, axis)
+    other.setSameRadiusAs(circle)
+    project.addCircle(other)
+    return other
+  }
+
+  const deleteCircle = (circle: Circle) => {
+    if (!project) return
+    const { center } = circle
+    project.removeCircle(circle)
+    const isUsed = center.imagePoints.size > 0 || center.connectedLines.size > 0 || center.coincidentWithLines.size > 0 ||
+      center.referencingConstraints.size > 0 || center.lockedXyz.some(coordinate => coordinate !== null) ||
+      Array.from(project.circles).some(other => other.center === center)
+    if (!isUsed) deleteWorldPoint(center)
   }
 
   const deleteWorldPoint = (worldPoint: WorldPoint) => {
@@ -402,6 +462,9 @@ export function useDomainOperations(
     renameWorldPoint,
     deleteWorldPoint,
     deleteArucoMarker,
+    createCircle,
+    addOtherEnd,
+    deleteCircle,
     createLine,
     updateLine,
     deleteLine,

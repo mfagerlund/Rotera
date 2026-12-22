@@ -11,7 +11,7 @@ import type { ValidationResult } from './initialization-types';
  * Validate that the project has the minimum requirements for optimization.
  *
  * TIER 1: At least one fully constrained point (locked or inferred).
- * TIER 2: Scale constraint (2+ locked points OR line with targetLength OR an ArUco marker).
+ * TIER 2: Scale constraint (2+ locked points OR line with targetLength OR an ArUco marker OR a circle of known radius).
  * A marker of unknown size will do: its scale is arbitrary, but as an anchor it has an edge to solve with.
  */
 export function validateProjectConstraints(project: Project): ValidationResult {
@@ -34,7 +34,8 @@ export function validateProjectConstraints(project: Project): ValidationResult {
   const hasLengthConstrainedLine = Array.from(project.lines).some(
     line => line.targetLength !== undefined && line.targetLength > 0
   );
-  const hasScaleConstraint = lockedPoints.length >= 2 || hasLengthConstrainedLine || project.arucoMarkers.size > 0;
+  const hasScaleConstraint = lockedPoints.length >= 2 || hasLengthConstrainedLine || project.arucoMarkers.size > 0 ||
+    Array.from(project.circles).some(circle => circle.radiusIsKnown);
 
   if (!hasScaleConstraint) {
     return {
@@ -42,7 +43,8 @@ export function validateProjectConstraints(project: Project): ValidationResult {
       error: 'No scale constraint found. The scene needs a known distance to establish scale. Provide either:\n' +
         '  - Two fully locked world points (the distance between them defines scale), OR\n' +
         '  - A line with a defined length (targetLength), OR\n' +
-        '  - An ArUco marker',
+        '  - An ArUco marker, OR\n' +
+        '  - A circle of known diameter',
       lockedPoints: lockedPoints.length,
       hasScaleConstraint: false,
     };

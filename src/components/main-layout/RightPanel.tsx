@@ -7,6 +7,7 @@ import type { ISelectable } from '../../types/selectable'
 import { ConstructionPreview } from '../image-viewer/types'
 import { ActiveTool } from '../../hooks/useMainLayoutState'
 import type { EdgeCornerTool } from '../../hooks/useEdgeCornerTool'
+import type { CircleTool } from '../../hooks/useCircleTool'
 import CreationToolsManager from '../tools/CreationToolsManager'
 import ConstraintPropertyPanel from '../ConstraintPropertyPanel'
 import { CoplanarPointsConstraint } from '../../entities/constraints/coplanar-points-constraint'
@@ -27,11 +28,6 @@ interface PlaneDefinition {
   name: string
   points: WorldPoint[]
 }
-
-// Circle creation options
-type CircleDefinition =
-  | { center: WorldPoint; radius: number }
-  | { pointA: WorldPoint; pointB: WorldPoint; pointC: WorldPoint }
 
 // Line update parameters
 interface LineUpdateParams {
@@ -63,7 +59,6 @@ interface RightPanelProps {
   onCreateLine: (pointA: WorldPoint, pointB: WorldPoint, lineConstraints?: LineConstraints) => void
   onCreateConstraint: (constraint: Constraint) => void
   onCreatePlane: (definition: PlaneDefinition) => void
-  onCreateCircle: (definition: CircleDefinition) => void
   onConstructionPreviewChange: (preview: ConstructionPreview | null) => void
   onClearSelection: () => void
   onSelectWorldPoint: (worldPoint: WorldPoint) => void
@@ -78,6 +73,7 @@ interface RightPanelProps {
   onDeleteCoplanarConstraint: (constraint: CoplanarPointsConstraint) => void
   onClearEditingCoplanarConstraint: () => void
   edgeCornerTool: EdgeCornerTool
+  circleTool: CircleTool
   currentVanishingLineAxis: 'x' | 'y' | 'z'
   onVanishingLineAxisChange: (axis: 'x' | 'y' | 'z') => void
   orientationPaintDirection: LineDirection
@@ -102,7 +98,6 @@ export const RightPanel: React.FC<RightPanelProps> = observer(({
   onCreateLine,
   onCreateConstraint,
   onCreatePlane,
-  onCreateCircle,
   onConstructionPreviewChange,
   onClearSelection,
   onSelectWorldPoint,
@@ -117,6 +112,7 @@ export const RightPanel: React.FC<RightPanelProps> = observer(({
   onDeleteCoplanarConstraint,
   onClearEditingCoplanarConstraint,
   edgeCornerTool,
+  circleTool,
   currentVanishingLineAxis,
   onVanishingLineAxisChange,
   orientationPaintDirection,
@@ -142,7 +138,6 @@ export const RightPanel: React.FC<RightPanelProps> = observer(({
         onCreateLine={onCreateLine}
         onCreateConstraint={onCreateConstraint}
         onCreatePlane={onCreatePlane}
-        onCreateCircle={onCreateCircle}
         onConstructionPreviewChange={onConstructionPreviewChange}
         onClearSelection={onClearSelection}
         onSelectWorldPoint={onSelectWorldPoint}
@@ -158,6 +153,7 @@ export const RightPanel: React.FC<RightPanelProps> = observer(({
         onDeleteCoplanarConstraint={onDeleteCoplanarConstraint}
         onClearEditingCoplanarConstraint={onClearEditingCoplanarConstraint}
         edgeCornerTool={edgeCornerTool}
+        circleTool={circleTool}
         currentVanishingLineAxis={currentVanishingLineAxis}
         onVanishingLineAxisChange={onVanishingLineAxisChange}
         orientationPaintDirection={orientationPaintDirection}

@@ -8,6 +8,7 @@
  */
 
 import { Project } from '../../entities/project';
+import type { Circle } from '../../entities/circle';
 import { WorldPoint } from '../../entities/world-point';
 import { Viewpoint } from '../../entities/viewpoint';
 import { generateAllInferenceBranches, InferenceBranch } from '../inference-branching';
@@ -252,6 +253,11 @@ interface SavedViewpointState {
   isPoseLocked: boolean;
 }
 
+interface SavedCircleState {
+  normal: [number, number, number] | null;
+  radius: number | null;
+}
+
 /**
  * Save current project state for restoration
  */
@@ -259,6 +265,7 @@ export function saveProjectState(project: Project): {
   worldPoints: Map<WorldPoint, [number, number, number] | undefined>;
   viewpoints: Map<Viewpoint, SavedViewpointState>;
   inferredXyz: Map<WorldPoint, [number | null, number | null, number | null]>;
+  circles: Map<Circle, SavedCircleState>;
 } {
   const worldPoints = new Map<WorldPoint, [number, number, number] | undefined>();
   const viewpoints = new Map<Viewpoint, SavedViewpointState>();
@@ -287,7 +294,10 @@ export function saveProjectState(project: Project): {
     });
   }
 
-  return { worldPoints, viewpoints, inferredXyz };
+  const circles = new Map(Array.from(project.circles, (circle): [Circle, SavedCircleState] =>
+    [circle, { normal: circle.optimizedNormal, radius: circle.optimizedRadius }]));
+
+  return { worldPoints, viewpoints, inferredXyz, circles };
 }
 
 /**
@@ -299,6 +309,7 @@ export function restoreProjectState(
     worldPoints: Map<WorldPoint, [number, number, number] | undefined>;
     viewpoints: Map<Viewpoint, SavedViewpointState>;
     inferredXyz: Map<WorldPoint, [number | null, number | null, number | null]>;
+    circles: Map<Circle, SavedCircleState>;
   }
 ): void {
   for (const [wp, xyz] of state.worldPoints) {
@@ -321,6 +332,11 @@ export function restoreProjectState(
 
   for (const [wp, inferred] of state.inferredXyz) {
     wp.inferredXyz = inferred;
+  }
+
+  for (const [circle, { normal, radius }] of state.circles) {
+    circle.optimizedNormal = normal;
+    circle.optimizedRadius = radius;
   }
 }
 

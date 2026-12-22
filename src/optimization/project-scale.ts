@@ -10,6 +10,7 @@ import { FixedPointConstraint } from '../entities/constraints/fixed-point-constr
 import type { ArucoMarker } from '../entities/aruco-marker';
 import type { Project } from '../entities/project';
 import { Serialization } from '../entities/Serialization';
+import type { Viewpoint } from '../entities/viewpoint';
 import type { WorldPoint } from '../entities/world-point';
 import { distance } from '../utils/vec3';
 import { scaleScene } from './initialization-phases';
@@ -19,9 +20,14 @@ import { log } from './optimization-logger';
 /** A length the user stated, and the same length as solved */
 interface ScaleSource {
   target: number;
-  points: readonly WorldPoint[];
-  /** Null while its points are not solved */
+  /** For each thing it is measured on, the photos that show it */
+  photos: ReadonlyArray<readonly Viewpoint[]>;
+  /** Null while it is not solved */
   measure: () => number | null;
+}
+
+function photosOf(point: WorldPoint): Viewpoint[] {
+  return Array.from(point.imagePoints, ip => ip.viewpoint as Viewpoint);
 }
 
 /** Anchors whose locked corners have an arbitrary scale */
@@ -44,7 +50,7 @@ function statedCoordinates(project: Project): Array<{ point: WorldPoint; xyz: re
 function statedDistances(project: Project): ScaleSource[] {
   const between = (target: number, a: WorldPoint, b: WorldPoint): ScaleSource => ({
     target,
-    points: [a, b],
+    photos: [a, b].map(photosOf),
     measure: () => (a.optimizedXyz && b.optimizedXyz ? distance(a.optimizedXyz, b.optimizedXyz) : null),
   });
   const lines = Array.from(project.lines).map(line => between(line.targetLength ?? 0, line.pointA, line.pointB));
@@ -53,13 +59,19 @@ function statedDistances(project: Project): ScaleSource[] {
     .map(constraint => between(constraint.targetDistance, constraint.pointA, constraint.pointB));
   const markers = Array.from(project.arucoMarkers).map((marker): ScaleSource => ({
     target: marker.size ?? 0,
-    points: marker.corners,
+    photos: marker.corners.map(photosOf),
     measure: () => {
       const corners = solvedCornerPositions(marker.corners);
       return corners && meanSide(corners);
     },
   }));
-  return [...lines, ...constraints, ...markers].filter(source => source.target > 0);
+  // The last solved radius, which a radius entered since then has not replaced
+  const circles = Array.from(project.circles).filter(circle => circle.clicks.size > 0).map((circle): ScaleSource => ({
+    target: circle.radiusOwner.knownRadius ?? 0,
+    photos: [circle.viewpoints],
+    measure: () => circle.radiusOwner.optimizedRadius,
+  }));
+  return [...lines, ...constraints, ...markers, ...circles].filter(source => source.target > 0);
 }
 
 /** True when some length in the project is known, so that solved distances are in the world unit. */
@@ -77,16 +89,15 @@ export function hasAbsoluteScale(project: Project): boolean {
 /** Every stated length, measured in a world whose origin an anchor fixes. */
 function scaleSources(project: Project): ScaleSource[] {
   const coordinates = statedCoordinates(project).flatMap(({ point, xyz }) => xyz.flatMap((target, axis): ScaleSource[] =>
-    (target ? [{ target, points: [point], measure: () => point.optimizedXyz?.[axis] ?? null }] : [])));
+    (target ? [{ target, photos: [photosOf(point)], measure: () => point.optimizedXyz?.[axis] ?? null }] : [])));
   return [...statedDistances(project), ...coordinates];
 }
 
 /** The factor from solved to stated lengths; null when none is solved. */
 function scaleToSources(sources: readonly ScaleSource[]): number | null {
-  const photosOf = (point: WorldPoint): number =>
-    new Set(Array.from(point.imagePoints, ip => ip.viewpoint).filter(viewpoint => viewpoint.enabledInSolve)).size;
-  // A point in one photo has no depth of its own, so its length says little
-  const located = sources.filter(source => source.points.every(point => photosOf(point) >= 2));
+  // What only one photo shows has no depth of its own, so its length says little
+  const located = sources.filter(source =>
+    source.photos.every(photos => new Set(photos.filter(viewpoint => viewpoint.enabledInSolve)).size >= 2));
   let numerator = 0;
   let denominator = 0;
   for (const source of located.length > 0 ? located : sources) {
@@ -111,6 +122,8 @@ function removeStatedLengths(project: Project): void {
     if (constraint instanceof DistanceConstraint || constraint instanceof FixedPointConstraint) project.removeConstraint(constraint);
   }
   for (const marker of project.arucoMarkers) marker.setSize(null);
+  // Not on a circle that shares a radius: it has none of its own to remove
+  for (const circle of project.circles) if (circle.knownRadius !== null) circle.setKnownRadius(null);
   project.propagateInferences();
 }
 
@@ -154,5 +167,8 @@ export function scaleSolvedSceneToStatedLengths(project: Project): void {
   if (factor === null) return;
   scaleAnchors(project, anchors, factor);
   scaleScene(factor, Array.from(project.worldPoints), Array.from(project.viewpoints));
+  for (const circle of project.circles) {
+    if (circle.optimizedRadius !== null) circle.setOptimized(circle.optimizedNormal, circle.optimizedRadius * factor);
+  }
   log(`[Scale] Anchor marker of unknown size: scale=${factor.toFixed(4)}`);
 }

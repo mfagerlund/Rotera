@@ -182,7 +182,7 @@ export function initializeCameraWithPnP(
     });
 
     for (const wp of reliableWorldPoints) {
-      system.addPoint(wp);
+      system.addFixedPoint(wp);
     }
     system.addCamera(vpConcrete);
 

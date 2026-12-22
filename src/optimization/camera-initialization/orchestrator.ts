@@ -39,6 +39,9 @@ export interface InitializeCamerasOptions {
   /** Whether any camera can use VP with relaxed mode (1 constrained point) */
   canAnyUseVPRelaxed: boolean;
 
+  /** Whether a camera left uninitialized here can still be placed by the circles it shows */
+  circlesCanPlaceCameras: boolean;
+
   /** Explicit strategy to use (from candidate testing). If undefined, uses legacy cascade. */
   strategy?: InitStrategyId;
 }
@@ -204,7 +207,7 @@ function initializeCamerasLegacy(options: InitializeCamerasOptions): CameraIniti
 
     logDebug(`[Init Debug] No cameras initialized. uninitCameras=${uninitializedCameras.length}, canUseLatePnP=${singleCameraWithConstrainedPoints}`);
 
-    if (uninitializedCameras.length < 2 && !singleCameraWithConstrainedPoints) {
+    if (uninitializedCameras.length < 2 && !singleCameraWithConstrainedPoints && !options.circlesCanPlaceCameras) {
       logDebug(`[Init Debug] FAILING: Single camera needs constrained points visible`);
       throw new Error(
         'Single camera optimization requires the locked point(s) to be visible in the image. ' +
@@ -213,7 +216,7 @@ function initializeCamerasLegacy(options: InitializeCamerasOptions): CameraIniti
       );
     }
 
-    if (singleCameraWithConstrainedPoints) {
+    if (uninitializedCameras.length < 2) {
       logDebug(`[Init Debug] Single camera will use late PnP with constrained points`);
     } else {
       const vp1 = uninitializedCameras[0];
@@ -225,7 +228,7 @@ function initializeCamerasLegacy(options: InitializeCamerasOptions): CameraIniti
         camerasInitialized.push(vp1.name, vp2.name);
         diagnostics.usedEssentialMatrix = true;
         diagnostics.vpEmHybridApplied = emResult.vpEmHybridApplied;
-      } else {
+      } else if (!options.circlesCanPlaceCameras) {
         throw new Error(`Essential Matrix failed: ${emResult.error || 'Unknown'}. Need 7+ shared points.`);
       }
     }

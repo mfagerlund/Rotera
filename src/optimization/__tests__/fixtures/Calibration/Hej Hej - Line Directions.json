@@ -1,5 +1,5 @@
 {
-  "formatVersion": 5,
+  "formatVersion": 6,
   "name": "Hej Hej",
   "worldPoints": [
     {
@@ -525,5 +525,6 @@
     "1": 250,
     "2": 271
   },
-  "arucoMarkers": []
+  "arucoMarkers": [],
+  "circles": []
 }

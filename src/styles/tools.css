@@ -284,8 +284,7 @@
 }
 
 .point-creation-tool,
-.plane-creation-tool,
-.circle-creation-tool {
+.plane-creation-tool {
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -959,4 +958,37 @@
 .loop-trace-tool .btn-secondary:hover {
   background: var(--surface-3);
   border-color: var(--border-hover);
+}
+
+.circle-tool {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 280px;
+  font-size: 13px;
+}
+
+.circle-tool label,
+.circle-tool-row {
+  display: grid;
+  grid-template-columns: 90px auto 1fr;
+  align-items: center;
+  gap: 4px;
+}
+
+.circle-tool select {
+  grid-column: 2 / -1;
+}
+
+.circle-tool .measure-input {
+  width: 90px;
+}
+
+.circle-tool p {
+  margin: 0;
+  font-size: 12px;
+}
+
+.circle-tool-wanting {
+  color: var(--accent-yellow, #FFC107);
 }

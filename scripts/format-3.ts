@@ -9,9 +9,8 @@
 import { MARKER_DEFINITIONS, UNIT_SCALE } from '../src/calibration/marker-registry'
 import type { ProjectDto } from '../src/entities/project/ProjectDto'
 import type { WorldPointDto } from '../src/entities/world-point/WorldPointDto'
-import type { ArucoMarkerDto } from '../src/entities/aruco-marker'
-import type { Format4Dto } from './format-4'
 import type { WorldUnit } from '../src/entities/project'
+import type { Format4Dto } from './format-4'
 
 /** What format 4 changed (format-4.ts) */
 export type Format3Dto = Omit<Format4Dto, 'arucoMarkers' | 'worldUnit'> & {
