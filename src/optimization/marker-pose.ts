@@ -96,6 +96,9 @@ function cornersFromView(marker: ArucoMarker, edge: number, viewpoint: Viewpoint
   return [place(inTl), place(inTr), place(inBr), place(inBl)];
 }
 
+/** Squared pixels a marker's four corners must gain together before its solved tilt is given up. */
+const MIN_TILT_GAIN = 4;
+
 /** The other tilt that looks nearly the same to a camera: the square mirrored in the plane facing that camera. */
 function flipTowards([tl, tr, br, bl]: CornerPositions, cameraPosition: Vec3): CornerPositions {
   const centre = scale(add(add(tl, tr), add(br, bl)), 0.25);
@@ -119,36 +122,66 @@ function squaredReprojectionError(marker: ArucoMarker, positions: CornerPosition
 }
 
 /**
- * Put the corners of every marker that is not the world anchor on the rigid square that best explains the
- * given (already placed) photos, so the solver starts from the right one of the two tilts each photo allows.
- * A marker of unknown size starts at the edge its triangulated corners have.
+ * The rigid square that best explains the given photos: the present corners, or either tilt each photo allows.
+ * A marker of unknown size keeps the edge its present corners have.
+ */
+function findMarkerCorners(marker: ArucoMarker, viewpoints: readonly Viewpoint[]): { positions: CornerPositions; error: number } | null {
+  const candidates: CornerPositions[] = [];
+  const present = solvedCornerPositions(marker.corners);
+  const edge = marker.size ?? (present ? meanSide(present) : PROVISIONAL_EDGE);
+  if (present) candidates.push(present);
+  for (const viewpoint of viewpoints) {
+    const corners = cornersFromView(marker, edge, viewpoint);
+    if (corners) candidates.push(corners, flipTowards(corners, viewpoint.position));
+  }
+
+  let best: { positions: CornerPositions; error: number } | null = null;
+  for (const candidate of candidates) {
+    const positions = markerCornerPositions(fitMarkerPose(candidate), edge);
+    const error = squaredReprojectionError(marker, positions, viewpoints);
+    if (!best || error < best.error) best = { positions, error };
+  }
+  return best;
+}
+
+function placeCorners(marker: ArucoMarker, positions: CornerPositions): void {
+  marker.corners.forEach((corner, i) => { corner.optimizedXyz = [...positions[i]]; });
+}
+
+/**
+ * Put the corners of every given marker on the rigid square that best explains the already placed
+ * photos, so the solver starts from the right one of the two tilts each photo allows.
  */
 export function seedMarkerPoses(markers: Iterable<ArucoMarker>, placedViewpoints: ReadonlySet<Viewpoint>): void {
   for (const marker of markers) {
-    if (marker.isAnchored) continue;
-
     const viewpoints = marker.viewpoints.filter(viewpoint => placedViewpoints.has(viewpoint));
-    const candidates: CornerPositions[] = [];
-    const triangulated = solvedCornerPositions(marker.corners);
-    const edge = marker.size ?? (triangulated ? meanSide(triangulated) : PROVISIONAL_EDGE);
-    if (triangulated) candidates.push(triangulated);
-    for (const viewpoint of viewpoints) {
-      const corners = cornersFromView(marker, edge, viewpoint);
-      if (corners) candidates.push(corners, flipTowards(corners, viewpoint.position));
-    }
-
-    let best: { positions: CornerPositions; error: number } | null = null;
-    for (const candidate of candidates) {
-      const positions = markerCornerPositions(fitMarkerPose(candidate), edge);
-      const error = squaredReprojectionError(marker, positions, viewpoints);
-      if (!best || error < best.error) best = { positions, error };
-    }
+    const best = findMarkerCorners(marker, viewpoints);
     if (!best) continue;
-
-    const { positions, error } = best;
-    marker.corners.forEach((corner, i) => { corner.optimizedXyz = [...positions[i]]; });
-    log(`[Marker] ${marker.name}: seeded from ${viewpoints.length} photos, squared error ${error.toFixed(1)}`);
+    placeCorners(marker, best.positions);
+    log(`[Marker] ${marker.name}: seeded from ${viewpoints.length} photos, squared error ${best.error.toFixed(1)}`);
   }
+}
+
+/**
+ * Turn over the solved markers that fit their photos far better with the other tilt. A start with a
+ * rough focal length can pick the wrong one, and the solver cannot cross from one to the other.
+ *
+ * @returns Whether any marker was moved, so the scene needs solving again
+ */
+export function correctMarkerTilts(markers: Iterable<ArucoMarker>, placedViewpoints: ReadonlySet<Viewpoint>): boolean {
+  let moved = false;
+  for (const marker of markers) {
+    const present = solvedCornerPositions(marker.corners);
+    const viewpoints = marker.viewpoints.filter(viewpoint => placedViewpoints.has(viewpoint));
+    const best = findMarkerCorners(marker, viewpoints);
+    if (!present || !best) continue;
+    const error = squaredReprojectionError(marker, present, viewpoints);
+    if (error - best.error < MIN_TILT_GAIN || best.error > error / 2) continue;
+    placeCorners(marker, best.positions);
+    log(`[Marker] ${marker.name}: other tilt, squared error ${error.toFixed(1)} to ${best.error.toFixed(1)}`);
+    moved = true;
+  }
+  return moved;
 }
 
 /**

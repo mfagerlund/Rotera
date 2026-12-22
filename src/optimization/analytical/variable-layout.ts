@@ -10,11 +10,12 @@
 
 import { PROVISIONAL_EDGE, type ArucoMarker } from '../../entities/aruco-marker';
 import type { Circle, CurveClick } from '../../entities/circle';
+import type { Viewpoint } from '../../entities/viewpoint';
 import type { WorldPoint } from '../../entities/world-point/WorldPoint';
 import type { IOptimizableCamera } from '../IOptimizable';
 import { fitMarkerPose, markerCornerOffsets, meanSide, solvedCornerPositions } from '../marker-pose';
 import { cameraPoseOf } from '../camera-pose';
-import { nearestAngle, referenceFor, solvedCircleShape } from '../circle-geometry';
+import { nearestAngleFinder, referenceFor, solvedCircleShape } from '../circle-geometry';
 import { circleCurvePoint, markerCornerPoint, type NormalSource } from './derived-points';
 import type { CircleVariables, DerivedPoint, MarkerPoseVariables, VariableLayout } from './types';
 
@@ -144,6 +145,13 @@ export class VariableLayoutBuilder {
   addCircle(circle: Circle, clicks: Iterable<CurveClick>): void {
     const shape = solvedCircleShape(circle);
     if (!shape) throw new Error(`Circle "${circle.name}" has nothing to start from`);
+    const finders = new Map<Viewpoint, ReturnType<typeof nearestAngleFinder>>();
+    for (const click of clicks) {
+      const finder = finders.get(click.viewpoint) ?? nearestAngleFinder(shape, cameraPoseOf(click.viewpoint));
+      finders.set(click.viewpoint, finder);
+      const nearest = finder([click.u, click.v]);
+      this.clickAngles.set(click, this.allocate(nearest?.angle ?? 0));
+    }
     const sharing = [...this.circles].find(([other]) => other.radiusOwner === circle.radiusOwner);
     this.circles.set(circle, {
       radiusIndex: circle.radiusIsKnown ? -1 : sharing?.[1].radiusIndex ?? this.allocate(shape.radius),
@@ -151,10 +159,6 @@ export class VariableLayoutBuilder {
         ? [this.allocate(shape.normal[0]), this.allocate(shape.normal[1]), this.allocate(shape.normal[2])]
         : null,
     });
-    for (const click of clicks) {
-      const nearest = nearestAngle(shape, cameraPoseOf(click.viewpoint), [click.u, click.v]);
-      this.clickAngles.set(click, this.allocate(nearest?.angle ?? 0));
-    }
   }
 
   /**

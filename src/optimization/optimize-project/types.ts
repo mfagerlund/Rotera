@@ -71,6 +71,8 @@ export interface OptimizeProjectOptions extends Omit<SolverOptions, 'optimizeCam
 }
 
 export interface OptimizeProjectResult extends SolverResult {
+  /** Residual of a full solve that diverged. `residual` is then that of the restored Stage1 state, which leaves out most of the project. */
+  divergedResidual?: number;
   camerasInitialized?: string[];
   camerasExcluded?: string[];
   outliers?: OutlierInfo[];

@@ -299,4 +299,19 @@ describe('Regression - Calibration', () => {
     expect(rms[0]).toBeLessThan(1.5)
     expect(rms[1]).toBeCloseTo(rms[0], 6)
   })
+
+  // A real photo with eight markers and three circles on one axis. Single markers have to settle along with the
+  // circles before the full solve: without that this one ends at 55 px. Measured: height about 156.6 mm.
+  it.concurrent('Spray Can 1 Photo.rotera', async () => {
+    const jsonData = fs.readFileSync(path.join(FIXTURES_DIR, 'Spray Can 1 Photo.rotera'), 'utf8')
+    const project = loadProjectFromJson(jsonData)
+    const result = await optimizeProject(project, PRODUCTION_OPTIONS)
+    expectLocksHeld(project)
+    expect(result.rmsReprojectionError!).toBeLessThan(1.5)
+    const rim = Array.from(project.circles).find(circle => circle.name === 'rim')!
+    expect(rim.center.optimizedXyz![1]).toBeGreaterThan(145)
+    expect(rim.center.optimizedXyz![1]).toBeLessThan(160)
+    expect(2 * rim.radius!).toBeGreaterThan(60)
+    expect(2 * rim.radius!).toBeLessThan(63)
+  })
 })

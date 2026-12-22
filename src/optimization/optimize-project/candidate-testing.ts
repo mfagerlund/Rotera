@@ -389,6 +389,11 @@ function buildProbeOptions(
   };
 }
 
+/** A probe whose full solve diverged counts with that solve, not with the partial Stage1 state it fell back to. */
+function rankingResidual(result: OptimizeProjectResult): number {
+  return result.divergedResidual ?? result.residual ?? Infinity;
+}
+
 /**
  * Test all candidates and return the best one.
  *
@@ -453,7 +458,7 @@ export async function testAllCandidates(
 
       try {
         const probeResult = await optimizeProject(project, buildProbeOptions(candidate, options, TIER1_ITERATIONS));
-        const residual = probeResult.residual ?? Infinity;
+        const residual = rankingResidual(probeResult);
         const isBehindCamera = findClickBehindCamera(project, probeResult) !== undefined;
         tier1Results.push({ candidate, residual, isBehindCamera });
         goodEnough ||= !isBehindCamera && isGoodEnough(residual, probeResult.rmsReprojectionError ?? Infinity);
@@ -497,7 +502,7 @@ export async function testAllCandidates(
     try {
       const probeResult = await optimizeProject(project, buildProbeOptions(candidate, options, PROBE_ITERATIONS));
 
-      const residual = probeResult.residual ?? Infinity;
+      const residual = rankingResidual(probeResult);
       const isBehindCamera = findClickBehindCamera(project, probeResult) !== undefined;
       logDebug(`[Candidate] #${i + 1}/${candidatesToTest.length}: ${candidate.description} -> residual=${residual.toFixed(1)}${isBehindCamera ? ' (point behind camera)' : ''}`);
 

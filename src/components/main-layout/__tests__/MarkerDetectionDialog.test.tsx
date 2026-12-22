@@ -1,7 +1,7 @@
 import React from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MarkerDetectionDialog } from '../../MarkerDetectionDialog'
-import { detectMarkersInViewpoint, type MarkerCorners } from '../../../calibration/detect-markers'
+import { detectMarkersInViewpoint, type DetectedMarker, type MarkerCorners } from '../../../calibration/detect-markers'
 import { Project, type WorldUnit } from '../../../entities/project'
 import { Viewpoint } from '../../../entities/viewpoint'
 
@@ -9,14 +9,14 @@ jest.mock('../../../calibration/detect-markers', () => ({ detectMarkersInViewpoi
 
 const CORNERS: MarkerCorners = [{ u: 10, v: 10 }, { u: 90, v: 10 }, { u: 90, v: 90 }, { u: 10, v: 90 }]
 
-async function openDialog(worldUnit: WorldUnit, id: number) {
-  jest.mocked(detectMarkersInViewpoint).mockResolvedValue([{ id, corners: CORNERS }])
+async function openDialog(worldUnit: WorldUnit, id: number, others: DetectedMarker[] = []) {
+  jest.mocked(detectMarkersInViewpoint).mockResolvedValue([{ id, dictionary: 'ARUCO', corners: CORNERS }, ...others])
   const project = Project.create('P')
   project.worldUnit = worldUnit
   const viewpoint = Viewpoint.create('V', 'v.png', '', 1000, 800)
   project.addViewpoint(viewpoint)
   render(<MarkerDetectionDialog project={project} viewpoint={viewpoint} onClose={jest.fn()} />)
-  const input = await screen.findByLabelText<HTMLInputElement>(`Size of ArUco ${id}`)
+  const [input] = await screen.findAllByLabelText<HTMLInputElement>(`Size of ArUco ${id}`)
   const apply = screen.getByRole<HTMLButtonElement>('button', { name: /^Apply/ })
   return { project, input, apply }
 }
@@ -48,5 +48,22 @@ describe('MarkerDetectionDialog', () => {
     expect(apply.disabled).toBe(false)
     fireEvent.click(apply)
     expect(Array.from(project.arucoMarkers)).toMatchObject([{ markerId: 77, size: null, isAnchored: true }])
+  })
+
+  it('takes a typed size over to the other prints of unknown size', async () => {
+    const { project, input, apply } = await openDialog('mm', 1, [
+      { id: 1, dictionary: 'DICT_5X5_100', corners: CORNERS },
+      { id: 8, dictionary: 'DICT_5X5_100', corners: CORNERS },
+      { id: 9, dictionary: 'DICT_5X5_100', corners: CORNERS },
+    ])
+    const [, foreign] = screen.getAllByLabelText<HTMLInputElement>('Size of ArUco 1')
+    const nine = screen.getByLabelText<HTMLInputElement>('Size of ArUco 9')
+    expect(foreign.value).toBe('')
+
+    fireEvent.change(nine, { target: { value: '25' } })
+    fireEvent.change(foreign, { target: { value: '30' } })
+    expect(input.value).toBe('')
+    fireEvent.click(apply)
+    expect(Array.from(project.arucoMarkers, m => m.size)).toEqual([null, 30, 30, 25])
   })
 })

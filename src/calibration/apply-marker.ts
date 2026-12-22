@@ -4,6 +4,7 @@ import { ImagePoint } from '../entities/imagePoint'
 import type { Viewpoint } from '../entities/viewpoint'
 import { ArucoMarker, MARKER_CORNER_LABELS, PROVISIONAL_EDGE } from '../entities/aruco-marker'
 import type { DetectedMarker, MarkerCorners } from './detect-markers'
+import type { MarkerDictionary } from './marker-dictionaries'
 import { getMarkerCornerPositions, getMarkerGap } from './marker-registry'
 import { round6 } from '../utils/round6'
 
@@ -50,12 +51,18 @@ function uniqueMarkerName(project: Project, markerId: number): string {
  * `placement` gives them. Without a size they get a provisional edge, with the reference corner at the origin,
  * because the gap to the printed axes is not known either. Later markers are placed by the solver, and `placement` does not apply to them.
  */
-export function createMarker(project: Project, markerId: number, size: number | null, placement: PlacementMode): ArucoMarker {
+export function createMarker(
+  project: Project,
+  markerId: number,
+  size: number | null,
+  placement: PlacementMode,
+  dictionary: MarkerDictionary = 'ARUCO'
+): ArucoMarker {
   const isAnchor = project.arucoMarkers.size === 0
   const name = uniqueMarkerName(project, markerId)
   const positions = size === null
     ? getMarkerCornerPositions(PROVISIONAL_EDGE, 0, placement)
-    : getMarkerCornerPositions(size, getMarkerGap(markerId, project.worldUnit), placement)
+    : getMarkerCornerPositions(size, getMarkerGap(markerId, project.worldUnit, dictionary), placement)
 
   const [tl, tr, br, bl] = MARKER_CORNER_LABELS.map((label, i) => {
     const [x, y, z] = positions[i]

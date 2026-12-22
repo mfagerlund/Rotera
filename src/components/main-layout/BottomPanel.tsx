@@ -8,6 +8,7 @@ import { CoplanarPointsConstraint } from '../../entities/constraints/coplanar-po
 import { Constraint } from '../../entities/constraints'
 import { Plane } from '../../entities/plane'
 import type { EntityPopupKey, EntityPopups } from '../../hooks/useMainLayoutState'
+import type { LineUpdates } from '../../hooks/useDomainOperations'
 import WorldPointsManager from '../WorldPointsManager'
 import LinesManager from '../LinesManager'
 import PlanesManager from '../PlanesManager'
@@ -42,7 +43,7 @@ interface BottomPanelProps {
   onEditLine: (line: LineEntity) => void
   onDeleteLine: (line: LineEntity) => void
   onDeleteAllLines: () => void
-  onUpdateLine: (updatedLine: LineEntity) => void
+  onUpdateLine: (line: LineEntity, updates: LineUpdates) => void
   onToggleLineVisibility: (line: LineEntity) => void
   onSelectLine: (line: LineEntity) => void
   onCreateLine: (pointA: WorldPoint, pointB: WorldPoint, lineConstraints?: LineConstraints) => void

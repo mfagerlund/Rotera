@@ -1,7 +1,32 @@
 import type { Viewpoint } from '../../entities/viewpoint';
 import type { WorldPoint } from '../../entities/world-point';
 import { quaternionMultiply, quaternionRotateVector, quaternionInverse, computeRotationBetweenVectors } from './quaternion-utils';
+import { cross, dot, fromArray, normalize, subtract } from '../../utils/vec3';
 import { log } from '../optimization-logger';
+
+/**
+ * The turn about `axis` that brings the points `from` closest to the points `to`, both relative to their
+ * centroid. Two points leave this turn open; every point off the axis settles it. Points that are all on the
+ * axis give no turn.
+ */
+function turnAboutAxis(axis: number[], from: number[][], to: number[][]): number[] {
+  const unit = normalize(fromArray(axis));
+  let sine = 0;
+  let cosine = 0;
+  let size = 0;
+  from.forEach((point, i) => {
+    const p = fromArray(point);
+    const q = fromArray(to[i]);
+    sine += dot(unit, cross(p, q));
+    cosine += dot(p, q) - dot(unit, p) * dot(unit, q);
+    size += dot(p, p);
+  });
+  if (Math.hypot(sine, cosine) < 1e-6 * size) {
+    return [1, 0, 0, 0];
+  }
+  const half = Math.atan2(sine, cosine) / 2;
+  return [Math.cos(half), ...unit.map(c => c * Math.sin(half))];
+}
 
 /**
  * Align a freely-solved scene to match locked point constraints.
@@ -124,8 +149,8 @@ export function alignSceneToLockedPoints(
 
   const scale = srcScale > 1e-10 ? dstScale / srcScale : 1.0;
 
-  // For rotation, we need at least 2 points with non-zero distance from centroid
-  // Use the direction from first to second point to get one rotation constraint
+  // Rotation in two steps: turn the line through the two points farthest apart onto its target, then turn
+  // about that line until the remaining points fit best
   let rotation = [1, 0, 0, 0]; // Identity quaternion
 
   // Find two points that are far from each other (for stable direction computation)
@@ -170,7 +195,11 @@ export function alignSceneToLockedPoints(
       dst2[2]! - dst1[2]!
     ];
 
-    rotation = computeRotationBetweenVectors(srcDir, dstDir);
+    const ontoLine = computeRotationBetweenVectors(srcDir, dstDir);
+    const from = alignablePoints.map(wp =>
+      quaternionRotateVector(ontoLine, subtract(wp.optimizedXyz!, fromArray(srcCentroid)).map(c => c * scale)));
+    const to = alignablePoints.map(wp => subtract(fromArray(wp.getEffectiveXyz() as number[]), fromArray(dstCentroid)));
+    rotation = quaternionMultiply(turnAboutAxis(dstDir, from, to), ontoLine);
   }
 
   // Apply transformation: new = R * scale * (old - srcCentroid) + dstCentroid

@@ -170,8 +170,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     currentViewpoint,
     setCurrentViewpoint,
     isLoading,
-    error,
-    saveProject
+    error
   } = useEntityProject()
 
   const {
@@ -476,7 +475,6 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     setEditingCoplanarConstraint,
     setActiveTool,
     closeWorldPointEdit,
-    saveProject,
     worldViewRef,
   })
 
@@ -945,7 +943,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
         onEditLine={bottomPanelHandlers.handleEditLine}
         onDeleteLine={deleteLine}
         onDeleteAllLines={bottomPanelHandlers.handleDeleteAllLines}
-        onUpdateLine={bottomPanelHandlers.handleUpdateLine}
+        onUpdateLine={updateLine}
         onToggleLineVisibility={(line) => {}}
         onSelectLine={bottomPanelHandlers.handleSelectLine}
         onCreateLine={createLine}

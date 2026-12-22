@@ -62,14 +62,16 @@ export function projectPointToPixel(
   };
 
   const cam = quatRotate(q, t);
+  return projectVisibleCameraPoint([cam.x, cam.y, cam.z], intrinsics);
+}
 
-  // Behind-camera check
+/** Project a camera-frame point to pixel coordinates, or null if it is behind the camera. */
+export function projectVisibleCameraPoint(
+  cam: [number, number, number],
+  intrinsics: PlainCameraIntrinsics
+): [number, number] | null {
   const NEAR_PLANE = 0.1;
-  if (cam.z < NEAR_PLANE) {
-    return null;
-  }
-
-  return projectCameraPointToPixel([cam.x, cam.y, cam.z], intrinsics);
+  return cam[2] < NEAR_PLANE ? null : projectCameraPointToPixel(cam, intrinsics);
 }
 
 /**

@@ -1,5 +1,6 @@
 import type { WorldUnit } from '../entities/project'
 import { round6 } from '../utils/round6'
+import type { MarkerDictionary } from './marker-dictionaries'
 
 /** World units per meter */
 export const UNIT_SCALE: Record<WorldUnit, number> = {
@@ -10,7 +11,7 @@ export const UNIT_SCALE: Record<WorldUnit, number> = {
   ft: 1 / 0.3048,
 }
 
-/** A calibration sheet Rotera prints */
+/** A calibration sheet Rotera prints, with a marker of the ARUCO dictionary */
 export interface MarkerDefinition {
   id: number
   /** The edge the sheet has when it is printed at 100% */
@@ -27,7 +28,8 @@ export const MARKER_DEFINITIONS: MarkerDefinition[] = [
 
 export const KNOWN_MARKER_IDS = new Set(MARKER_DEFINITIONS.map(m => m.id))
 
-export function getMarkerDefinition(id: number): MarkerDefinition | undefined {
+export function getMarkerDefinition(id: number, dictionary: MarkerDictionary = 'ARUCO'): MarkerDefinition | undefined {
+  if (dictionary !== 'ARUCO') return undefined
   return MARKER_DEFINITIONS.find(m => m.id === id)
 }
 
@@ -42,14 +44,14 @@ export function getMarkerGapMeters(def: MarkerDefinition): number {
 
 
 /** The edge length, in `unit`, that the printed number suggests; null for a marker that is not from a Rotera sheet. */
-export function getSuggestedMarkerSize(id: number, unit: WorldUnit): number | null {
-  const definition = getMarkerDefinition(id)
+export function getSuggestedMarkerSize(id: number, unit: WorldUnit, dictionary?: MarkerDictionary): number | null {
+  const definition = getMarkerDefinition(id, dictionary)
   return definition ? round6(definition.edgeSizeMeters * UNIT_SCALE[unit]) : null
 }
 
 /** The gap of the Rotera sheet with this number, in `unit`; 0 for other markers, which have no printed axes. */
-export function getMarkerGap(id: number, unit: WorldUnit): number {
-  const definition = getMarkerDefinition(id)
+export function getMarkerGap(id: number, unit: WorldUnit, dictionary?: MarkerDictionary): number {
+  const definition = getMarkerDefinition(id, dictionary)
   return definition ? round6(getMarkerGapMeters(definition) * UNIT_SCALE[unit]) : 0
 }
 

@@ -20,6 +20,27 @@
 - Images that share fewer than seven points no longer stop Optimize with an error when lines, locked points or other
   constraints are enough to place them. When no image can be placed, the message says what to add.
 - A good final solution was sometimes thrown away for the one of the first solver stage.
+- The spray can example solves about 7 times faster (31.4 s to 4.6 s side by side on a busy machine), with the same
+  result. A marker on the wrong one of its two tilts is now found after a short solve instead of after full ones that
+  ran out of iterations, and placing circles and factoring the equations cost less.
+- "Image may be cropped" was ticked for every added image. It is now ticked only when the size does not match the frame
+  in EXIF or is not a shape a camera produces.
+- Changes made to a line in the Lines manager were dropped when you clicked Update.
+- With many markers the detection dialog grew taller than the window and its button was out of reach. It scrolls now,
+  as does the calibration sheet dialog.
+- Markers that are out of focus are found: detection also reads the image at half and quarter size and refines the
+  corners back up to the full image. On three phone photos with background blur it went from 0 to 28 markers.
+- A marker seen in one photo could be solved with the wrong one of its two possible tilts, centimeters out of the
+  table. After the full solve each free marker is tried in its other tilt, which is kept when it meets the photos better.
+- Solves with circles or with an anchored marker seen in a single photo: the scene is turned as well as moved and
+  scaled onto the locked points, a line whose open end has some locked coordinates keeps them, and a start whose
+  full solve diverged no longer wins over one that converged.
+- Solves with circles take about half the time.
+- One photo of circles alone could put a circle of known diameter at the origin although another circle on its axis
+  held the locked point. The circle with the most clicks among them now places the camera.
+- One photo with both markers and circles: the circles were placed before the focal length was solved, and the solve
+  ended tens of pixels off. The camera is now settled on the markers and locked points first. A circle that shows only a short arc starts on the axis of the
+  better-clicked circles on its line.
 - The 20 cm calibration sheet no longer runs 5 mm off the right edge of the A4 page, which cut the square.
 - Optimizing a project that was already solved could fail with "Solver invariant violated" and leave a collapsed
   scene, for example after declaring a line between two locked points as Z-aligned. Each solve started from the
@@ -32,6 +53,10 @@
   tilts and keeps the one with the lower error.
 
 ### Added
+- Example project "Spray Can With Markers": three phone photos, 14 markers and three circles
+  (`docs/artifacts/candemo-report.md`).
+- Marker detection reads OpenCV's DICT_5X5_100 (IDs 0 to 99) as well as the original ArUco dictionary, and a size typed
+  for one marker that is not from a Rotera sheet is filled in for the others in the image.
 - The size of an ArUco marker is optional. A marker without one is still a rigid square, and the solver finds its edge.
   The scale then comes from a known length, a locked point, a circle of known diameter or a marker with a size; without
   any, the first marker's edge counts as 1 unit and the Markers list, the solve checks and the solve result say so.

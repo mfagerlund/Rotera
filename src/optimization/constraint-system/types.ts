@@ -10,6 +10,8 @@ export interface SolverResult {
 export interface SolveOptions {
   /** Hold the principal point of cameras with optimized intrinsics at the image center in this solve. */
   centerPrincipalPoint?: boolean;
+  /** Stop this solve after fewer iterations than the system allows. */
+  maxIterations?: number;
 }
 
 export interface SolverOptions {

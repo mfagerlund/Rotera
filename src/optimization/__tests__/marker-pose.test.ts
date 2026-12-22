@@ -29,8 +29,8 @@ function unit(q: Vec4): Vec4 {
 }
 
 /** A photo from `eye`; `known` puts the solved camera where the photo was really taken. */
-function addPhoto(project: Project, name: string, eye: Vec3, truth: Map<WorldPoint, Vec3>, noise: () => number, known = false): Viewpoint {
-  const rotation = lookAt(eye, [1, 1, -1])
+function addPhoto(project: Project, name: string, eye: Vec3, truth: Map<WorldPoint, Vec3>, noise: () => number, known = false, target: Vec3 = [1, 1, -1]): Viewpoint {
+  const rotation = lookAt(eye, target)
   const view = Viewpoint.create(name, `${name}.png`, '', 1000, 800, {
     focalLength: FOCAL, principalPointX: 500, principalPointY: 400,
     ...(known ? { position: eye, rotation } : {}),
@@ -229,6 +229,57 @@ describe('optimizeProject with ArUco markers', () => {
     expect(result.rmsReprojectionError).toBeLessThan(0.5)
     expect(solved(second.corners[0])[1]).toBe(locked)
     for (const [point, position] of truth) expect(distance(solved(point), position)).toBeLessThan(0.1)
+  })
+
+  // A can on a printed sheet: a ring of flat markers, the anchored one in a single photo
+
+  it('solves circles on one axis among markers, the anchored one in a single photo and none clicked at the table', async () => {
+    const noise = noiseOf(0.1)
+    const project = centimetreProject()
+    const flat = anchorTruth(createMarker(project, 1, 3, 'floor'))
+    const middle: Vec3 = [2, 0, -12]
+    const ring = [51, 103, 154, 206, 257, 309].map((degrees, i) => {
+      const angle = degrees * Math.PI / 180
+      const shift: Vec3 = [middle[0] + 11 * Math.sin(angle), 0, middle[2] + 11 * Math.cos(angle)]
+      const marker = createMarker(project, i + 2, 3, 'floor')
+      return marker.corners.map((corner, c): [WorldPoint, Vec3] => [corner, flat[c][1].map((v, k) => v + shift[k]) as Vec3])
+    })
+    const photos: Array<{ eye: Vec3; seen: Array<[WorldPoint, Vec3]> }> = [
+      { eye: [-14, 26, 8], seen: [flat, ring[0], ring[4], ring[5]].flat() },
+      { eye: [22, 24, 6], seen: [ring[0], ring[1], ring[2], ring[5]].flat() },
+      { eye: [-12, 25, -34], seen: [ring[2], ring[3], ring[4], ring[5]].flat() },
+    ]
+    const views = photos.map(({ eye, seen }, i) => {
+      const view = addPhoto(project, `V${i}`, eye, new Map(seen), noise, false, middle)
+      view.focalLength = 1300
+      // From a circle of cameras round an upright axis, a free principal point trades height for focal length
+      view.isPossiblyCropped = false
+      return { view, pose: { position: eye, rotation: lookAt(eye, middle), intrinsics: INTRINSICS } }
+    })
+
+    const [base, shoulder, top] = (['Base', 'Shoulder', 'Top'] as const).map(name => {
+      const point = WorldPoint.create(name, { lockedXyz: [null, name === 'Base' ? 0 : null, null] })
+      project.addWorldPoint(point)
+      return point
+    })
+    const axis = Line.create('Axis', base, shoulder, { direction: 'y' })
+    project.addLine(axis)
+    axis.addCoincidentPoint(top)
+    const circles = ([[shoulder, 10, 3.3], [top, 11, 2.8]] as const).map(([center, height, radius]) => {
+      const circle = Circle.create(center.name, center, axis)
+      project.addCircle(circle)
+      const shape = { center: [middle[0], height, middle[2]] as Vec3, normal: [0, 1, 0] as Vec3, radius }
+      for (const { view, pose } of views) clickOutline(circle, shape, view, 9, noise, pose)
+      return { circle, height, radius }
+    })
+
+    const result = await optimizeProject(project, OPTIMIZE_PROJECT_DEFAULTS)
+    expect(result.rmsReprojectionError).toBeLessThan(0.5)
+    expect(distance(solved(base), middle)).toBeLessThan(0.05)
+    for (const { circle, height, radius } of circles) {
+      expect(Math.abs(solved(circle.center)[1] - height)).toBeLessThan(0.05)
+      expect(Math.abs((circle.radius ?? 0) - radius)).toBeLessThan(0.03)
+    }
   })
 })
 

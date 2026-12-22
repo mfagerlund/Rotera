@@ -7,7 +7,7 @@
 
 import { circle_point_dot_grad } from '../residuals/gradients/circle-point-dot-gradient';
 import { marker_arm_dot_grad } from '../residuals/gradients/marker-arm-dot-gradient';
-import { circlePoint } from '../circle-geometry';
+import { circleCurve } from '../circle-geometry';
 import { quatRotate } from './quat-rotate';
 import type { AnalyticalResidualProvider, DerivedPoint, VariableLayout } from './types';
 
@@ -62,7 +62,7 @@ export function circleCurvePoint(
     indices,
     variableIndices: [...center.indices, ...normal.variableIndices, radius.index, angleIndex],
     getPosition: variables =>
-      circlePoint(center.get(variables), normal.get(variables), reference, radius.get(variables), variables[angleIndex]),
+      circleCurve(center.get(variables), normal.get(variables), reference, radius.get(variables))(variables[angleIndex]),
     pullBack(variables, g) {
       const { dn, dr, dt } =
         circle_point_dot_grad(normal.get(variables), reference, radius.get(variables), variables[angleIndex], g);

@@ -3,6 +3,7 @@ import { Circle } from '../../entities/circle'
 import { ImagePoint } from '../../entities/imagePoint'
 import { Line } from '../../entities/line'
 import { Project } from '../../entities/project'
+import { createMarker } from '../../calibration/apply-marker'
 import { Viewpoint } from '../../entities/viewpoint'
 import { WorldPoint } from '../../entities/world-point'
 import { distance, dot } from '../../utils/vec3'
@@ -117,6 +118,19 @@ describe('optimizeProject with circles', () => {
     expect(Math.abs((top.optimizedXyz?.[1] ?? NaN) / HEIGHT - 1)).toBeLessThan(0.03)
   })
 
+  it('finds it when only the top has a known diameter and only the bottom a known place', async () => {
+    const { project, bottomRim, topRim, top, photos } = canProject(EYES.slice(0, 1), () => 0)
+    topRim.setSameRadiusAs(null)
+    topRim.setKnownRadius(RADIUS)
+    bottomRim.setKnownRadius(null)
+    clickPoint(project, addPoint(project, 'Mark', [...MARK]), MARK, photos[0], () => 0)
+    const result = await optimizeProject(project, OPTIMIZE_PROJECT_DEFAULTS)
+    expect(result.rmsReprojectionError).toBeLessThan(0.01)
+    expectCamera(photos[0], 1e-3)
+    expect(top.optimizedXyz?.[1]).toBeCloseTo(HEIGHT, 2)
+    expect(bottomRim.radius).toBeCloseTo(RADIUS, 2)
+  })
+
   it('finds the cameras of three photos of a can and two marks on its label', async () => {
     const noise = noiseOf(0.3)
     const { project, top, photos } = canProject(EYES, noise)
@@ -136,6 +150,59 @@ describe('optimizeProject with circles', () => {
       expect(Math.abs(view.position[1] - truth.position[1])).toBeLessThan(0.4)
       expect(Math.abs(distance(view.position, a) - distance(truth.position, marks[0]))).toBeLessThan(0.5)
     })
+  })
+
+  it.each(EYES.map(eye => [eye]))('solves one photo of a can among flat markers when only a short arc of its foot shows, from %p', async eye => {
+    const project = Project.create('Can on a sheet')
+    const noise = noiseOf(0.7)
+    const photo = addPhoto(project, 'V', eye)
+    photo.view.isPossiblyCropped = false
+    const anchor = createMarker(project, 4, 3, 'floor')
+    anchor.corners.forEach(corner => {
+      const [x, y, z] = corner.lockedXyz
+      clickPoint(project, corner, [x ?? NaN, y ?? NaN, z ?? NaN], photo, noise)
+    })
+    // The can stands clear of the anchor's square, with three more markers around it
+    const foot: Vec3 = [6, 0, -6]
+    for (const [i, [x, z]] of [[11, -8], [2, -9], [8, -1]].entries()) {
+      const turn = 0.4 + i
+      createMarker(project, 5 + i, 3, 'floor').corners.forEach((corner, j) => {
+        const angle = turn - j * Math.PI / 2
+        const reach = 3 / Math.SQRT2
+        clickPoint(project, corner, [x + reach * Math.cos(angle), 0, z - reach * Math.sin(angle)], photo, noise)
+      })
+    }
+
+    const base = addPoint(project, 'Base', [null, 0, null])
+    const top = addPoint(project, 'Top', [null, null, null])
+    const rimCenter = addPoint(project, 'Rim center', [null, null, null])
+    const axis = Line.create('Axis', base, top)
+    project.addLine(axis)
+    axis.addCoincidentPoint(rimCenter)
+    const [bottom, shoulder, rim] = [base, top, rimCenter].map(point => {
+      const circle = Circle.create(`${point.name} circle`, point, axis)
+      project.addCircle(circle)
+      return circle
+    })
+    bottom.setKnownRadius(RADIUS)
+    shoulder.setKnownRadius(RADIUS)
+    clickOutline(shoulder, { center: [foot[0], HEIGHT, foot[2]], normal: UP, radius: RADIUS }, photo.view, 11, noise, photo.truth)
+    clickOutline(rim, { center: [foot[0], HEIGHT + 1, foot[2]], normal: UP, radius: 0.9 * RADIUS }, photo.view, 14, noise, photo.truth)
+    const facing = Math.atan2(eye[2] - foot[2], eye[0] - foot[0])
+    for (let i = 0; i < 6; i++) {
+      const angle = facing + (i - 2.5) * 0.25
+      const { position, rotation, intrinsics } = photo.truth
+      const pixel = projectPointToPixel(
+        [foot[0] + RADIUS * Math.cos(angle), 0, foot[2] + RADIUS * Math.sin(angle)], position, rotation, intrinsics)
+      if (!pixel) throw new Error('Foot behind the camera')
+      bottom.addClick(photo.view, pixel[0] + noise(), pixel[1] + noise())
+    }
+
+    const result = await optimizeProject(project, OPTIMIZE_PROJECT_DEFAULTS)
+    expect(result.rmsReprojectionError).toBeLessThan(1)
+    expectCamera(photo, 0.05)
+    expect(Math.abs((rimCenter.optimizedXyz?.[1] ?? 0) - (HEIGHT + 1))).toBeLessThan(0.5)
+    expect(Math.abs((rim.radius ?? 0) / (0.9 * RADIUS) - 1)).toBeLessThan(0.05)
   })
 
   it('solves a circle among ordinary points, its axis unknown and the scale from its diameter', async () => {

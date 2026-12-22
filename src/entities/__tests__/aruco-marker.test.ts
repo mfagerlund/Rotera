@@ -72,7 +72,7 @@ describe('ArucoMarker', () => {
   it('suggests the nearest marker with the same printed number, and each marker once', () => {
     const { project, views: [view] } = projectWithViews(1)
     const left = createMarker(project, 1, 5, 'floor')
-    const detected = [{ id: 1, corners: cornersAt(400, 20) }, { id: 1, corners: cornersAt(10, 20) }, { id: 2, corners: cornersAt(700, 20) }]
+    const detected = [{ id: 1, dictionary: 'ARUCO' as const, corners: cornersAt(400, 20) }, { id: 1, dictionary: 'ARUCO' as const, corners: cornersAt(10, 20) }, { id: 2, dictionary: 'ARUCO' as const, corners: cornersAt(700, 20) }]
     expect(suggestMarkers(project, view, detected)).toEqual([left, null, null])
 
     placeMarkerCorners(project, view, left, cornersAt(12, 20))

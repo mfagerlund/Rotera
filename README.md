@@ -68,6 +68,9 @@ then comes from another known length: a line or distance, a locked point, a circ
 size. Without any, the edge of the first marker counts as 1 unit, and the Markers list and the solve result say
 that the scale is unknown.
 
+Rotera reads two dictionaries: the original ArUco one (IDs 0 to 1023), which its own sheets use, and OpenCV's
+DICT_5X5_100 (IDs 0 to 99).
+
 The Markers list (Entities menu) renames, resizes and deletes markers, and detects a marker again in all its images.
 After a size change, solve again.
 
@@ -145,7 +148,7 @@ Clearing browser data or switching browsers will lose signed-out projects unless
 
 ## Example Projects
 
-Example projects are available at [rotera.xyz/examples/](https://rotera.xyz/examples/). These demonstrate various workflows and can be imported directly.
+Example projects are available at [rotera.xyz/examples/](https://rotera.xyz/examples/). These demonstrate various workflows and can be imported directly. "Spray Can With Markers" shows printed markers and circles on real photos.
 
 ## Technical Details
 

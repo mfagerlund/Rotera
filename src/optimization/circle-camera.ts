@@ -57,6 +57,8 @@ interface Pose {
   focalLength: number;
   /** Of the anchor circle, which sets how far away the camera is */
   radius: number;
+  /** Where that puts the anchor circle */
+  center: Vec3Array;
 }
 
 interface Hypothesis {
@@ -127,8 +129,11 @@ function anchorShapes(
 
 /** Where the first camera's circle is put: as the project says, and otherwise upright at the origin with radius one */
 function firstAnchor(viewpoint: Viewpoint, circles: readonly Circle[]): CircleAnchor {
+  const isPinned = (circle: Circle): boolean =>
+    knownPosition(circle.center) !== null || axisMateFor(circle, viewpoint, circles) !== null;
+  // Among circles that are pinned alike, the one with the most clicks shows its shape best
   const certainty = (circle: Circle): number =>
-    (circle.radiusIsKnown ? 2000 : 0) + (knownPosition(circle.center) ? 1000 : 0) + circle.clicksIn(viewpoint).length;
+    (circle.radiusIsKnown ? 2000 : 0) + (isPinned(circle) ? 1000 : 0) + circle.clicksIn(viewpoint).length;
   const [circle] = circles
     .filter(candidate => candidate.clicksIn(viewpoint).length >= MIN_CLICKS_TO_PLACE)
     .sort((a, b) => certainty(b) - certainty(a));
@@ -152,9 +157,9 @@ function placeCamera(viewpoint: Viewpoint, scene: CircleScene, placed: ReadonlyS
   const start = snapshotSolverState(scene.points, [...views], scene.circles, 0);
 
   // Only what the first circle's place and size are certain for can be compared with known positions
-  const ruler = isFirst && !anchor.circle.radiusIsKnown ? rulerFor(anchor.circle, viewpoint, scene.circles) : null;
-  const inWorldFrame = !isFirst ||
-    ((anchor.circle.radiusIsKnown || ruler !== null) && knownPosition(anchor.circle.center) !== null);
+  const mate = isFirst ? axisMateFor(anchor.circle, viewpoint, scene.circles) : null;
+  const inWorldFrame = !isFirst || mate !== null ||
+    (anchor.circle.radiusIsKnown && knownPosition(anchor.circle.center) !== null);
   const seenPoints = scene.points.filter(point => imagePointsIn(point, new Set([viewpoint])).length > 0);
 
   const costOf = (pose: Pose): number => {
@@ -162,18 +167,18 @@ function placeCamera(viewpoint: Viewpoint, scene: CircleScene, placed: ReadonlyS
     if (!isFirst) return squaredShapeErrors(joining.filter(other => turnsInPlace(other.shape, anchor.shape)), viewpoint);
     return seedCircles(scene.circles, new Set([viewpoint]), {
       circle: anchor.circle,
-      shape: { ...anchor.shape, radius: pose.radius },
+      shape: { ...anchor.shape, center: pose.center, radius: pose.radius },
     });
   };
 
-  const tried = poses(viewpoint, anchor, ruler, scene.findsFocalLength(viewpoint))
+  const tried = poses(viewpoint, anchor, mate, scene.findsFocalLength(viewpoint))
     .map(pose => ({ pose, cost: costOf(pose) + preferenceCost(pose, viewpoint, start.cameras.get(viewpoint)?.focalLength) }))
     .sort((a, b) => a.cost - b.cost);
   const promising: Hypothesis[] = [];
   for (const hypothesis of tried) {
     const alike = promising.filter(other =>
       degreesBetweenViews(other.pose, hypothesis.pose) < 25 &&
-      dot(subtract(other.pose.position, anchor.shape.center), subtract(hypothesis.pose.position, anchor.shape.center)) > 0);
+      dot(subtract(other.pose.position, other.pose.center), subtract(hypothesis.pose.position, hypothesis.pose.center)) > 0);
     if (alike.length < 2) promising.push(hypothesis);
     if (promising.length === MAX_SCANNED) break;
   }
@@ -231,7 +236,7 @@ function setPose(viewpoint: Viewpoint, { position, rotation, focalLength }: Pose
 function poses(
   viewpoint: Viewpoint,
   { circle, shape }: CircleAnchor,
-  ruler: Circle | null,
+  mate: Circle | null,
   findsFocalLength: boolean
 ): Pose[] {
   const original = viewpoint.focalLength;
@@ -242,11 +247,15 @@ function poses(
   const result = focalLengths.flatMap(focalLength => {
     viewpoint.focalLength = focalLength;
     return circleViews(clicks, viewpoint).flatMap(view => {
-      const radius = ruler ? radiusByRuler(view, ruler, circle, viewpoint) : shape.radius;
+      const known = mate && knownPosition(mate.center);
+      const height = mate && known ? heightInRadii(view, mate, circle, viewpoint) : 0;
+      const isRuler = known && height !== 0 && knownPosition(circle.center) !== null;
+      const radius = isRuler && !circle.radiusIsKnown ? distance(shape.center, known) / Math.abs(height) : shape.radius;
       return [1, -1].map((side): Pose => {
         const rotation = shortestTurn(axis, scale(view.normal, side));
         const toCenter = quaternionRotateVector(quaternionInverse(rotation), scale(view.center, radius));
-        return { position: subtract(shape.center, toCenter), rotation, focalLength, radius };
+        const center = known && !isRuler ? subtract(known, scale(axis, side * height * radius)) : shape.center;
+        return { position: subtract(center, toCenter), rotation, focalLength, radius, center };
       });
     });
   });
@@ -254,31 +263,33 @@ function poses(
   return result;
 }
 
-/** Another circle on the same axis at a known distance, which gives the size when no radius is known */
-function rulerFor(circle: Circle, viewpoint: Viewpoint, circles: readonly Circle[]): Circle | null {
+/**
+ * Another circle on the same axis with a known center. It gives the size when only the anchor's center is known too,
+ * and the place when only the anchor's radius is.
+ */
+function axisMateFor(circle: Circle, viewpoint: Viewpoint, circles: readonly Circle[]): Circle | null {
   const line = normalLine(circle);
-  if (!line || !knownPosition(circle.center)) return null;
+  if (!line || circle.radiusIsKnown === (knownPosition(circle.center) !== null)) return null;
   return circles.find(other =>
     other.center !== circle.center &&
-    (other.center === line.pointA || other.center === line.pointB) &&
+    (other.center === line.pointA || other.center === line.pointB || line.coincidentPoints.has(other.center)) &&
     knownPosition(other.center) !== null &&
     other.clicksIn(viewpoint).length >= MIN_CLICKS_TO_PLACE) ?? null;
 }
 
-function radiusByRuler(view: UnitCircleView, ruler: Circle, circle: Circle, viewpoint: Viewpoint): number {
-  const [from, to] = [knownPosition(circle.center), knownPosition(ruler.center)];
-  if (!from || !to) return 1;
+/** How far the mate's center is from the circle's along the seen normal, in radii of the circle */
+function heightInRadii(view: UnitCircleView, mate: Circle, circle: Circle, viewpoint: Viewpoint): number {
   const across = (v: Vec3Array): Vec3Array => subtract(v, scale(view.normal, dot(v, view.normal)));
-  const heights = circleViews(ruler.clicksIn(viewpoint), viewpoint).map(other => {
-    const here = across(view.center);
+  const here = across(view.center);
+  const heights = circleViews(mate.clicksIn(viewpoint), viewpoint).map(other => {
     const there = across(other.center);
     // Both centers are on one axis: they differ only along the normal
-    const proportion = ruler.radiusOwner === circle.radiusOwner ? 1 : dot(here, there) / Math.max(dot(there, there), 1e-12);
+    const proportion = mate.radiusOwner === circle.radiusOwner ? 1 : dot(here, there) / Math.max(dot(there, there), 1e-12);
     const between = subtract(scale(other.center, proportion), view.center);
-    return { height: Math.abs(dot(between, view.normal)), apart: distance(here, scale(there, proportion)) };
+    return { height: dot(between, view.normal), apart: distance(here, scale(there, proportion)) };
   });
   const [best] = heights.sort((a, b) => a.apart - b.apart);
-  return best && best.height > 0 ? distance(from, to) / best.height : 1;
+  return best?.height ?? 0;
 }
 
 /** The rotation that takes one unit vector to another the shortest way */
@@ -297,6 +308,7 @@ function turnAbout(pose: Pose, { center, normal }: CircleShape, angle: number): 
     rotation: quaternionMultiply(pose.rotation, quaternionInverse(turn)),
     focalLength: pose.focalLength,
     radius: pose.radius,
+    center: pose.center,
   };
 }
 

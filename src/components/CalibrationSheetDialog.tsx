@@ -37,7 +37,7 @@ export const CalibrationSheetDialog: React.FC<CalibrationSheetDialogProps> = ({
         <button className="about-modal__close" onClick={onClose}>
           <FontAwesomeIcon icon={faTimes} />
         </button>
-        <div style={{ padding: '20px' }}>
+        <div style={{ padding: '20px', overflowY: 'auto' }}>
           <h3 style={{ margin: '0 0 8px 0' }}>Calibration Sheets</h3>
           <p style={{ color: '#aaa', fontSize: '13px', margin: '0 0 16px 0' }}>
             Print a sheet at 100 % (not fit to page), place it next to your object, and photograph it.

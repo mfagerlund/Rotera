@@ -18,11 +18,9 @@ const CELLS_PER_SIDE = 7
  * Move whole-pixel marker corners to sub-pixel ones: find the dark-to-bright edge along each side, fit a
  * line to it, and intersect neighbouring lines.
  *
- * Input corners are pixel indices from the detector. Output is in image coordinates, where pixel i covers
- * [i, i + 1], as mouse clicks are. A marker whose sides cannot all be measured keeps its detected corners.
+ * Corners are in image coordinates, where pixel i covers [i, i + 1], as mouse clicks are. A marker whose sides cannot all be measured keeps its detected corners.
  */
-export function refineMarkerCorners(image: ImageLike, detected: MarkerCorners): MarkerCorners {
-  const start = detected.map(c => ({ u: c.u + 0.5, v: c.v + 0.5 })) as MarkerCorners
+export function refineMarkerCorners(image: ImageLike, start: MarkerCorners): MarkerCorners {
   let corners = start
   for (let pass = 0; pass < PASSES; pass++) {
     const refined = refineOnce(image, corners)

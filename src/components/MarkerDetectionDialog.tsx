@@ -28,8 +28,10 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
   const [markers, setMarkers] = useState<DetectedMarker[]>([])
   /** The marker each detection shows; null is a new one */
   const [choices, setChoices] = useState<(ArucoMarker | null)[]>([])
-  /** The typed edge length of each detection, empty when unknown, used when it becomes a new marker */
-  const [sizes, setSizes] = useState<string[]>([])
+  /** The edge length typed for each detection, empty when unknown; null while nothing is typed */
+  const [typedSizes, setTypedSizes] = useState<(string | null)[]>([])
+  /** The size typed last, taken over by the other prints that are not Rotera's: the markers of one sheet are often equal */
+  const [lastTyped, setLastTyped] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [placement, setPlacement] = useState<PlacementMode>('floor')
   const [applied, setApplied] = useState(false)
@@ -44,7 +46,8 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
     detectMarkersInViewpoint(viewpoint).then(detected => {
       setMarkers(detected)
       setChoices(suggestMarkers(project, viewpoint, detected))
-      setSizes(detected.map(() => ''))
+      setTypedSizes(detected.map(() => null))
+      setLastTyped('')
       if (detected.length === 0) {
         setError('No calibration markers detected in this image.')
       }
@@ -62,14 +65,19 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
   const chosenTwice = new Set(chosenMarkers).size !== chosenMarkers.length
   const createsAnchor = existingMarkers.length === 0
   const createsMarker = choices.includes(null)
+  const sizes = markers.map(({ id, dictionary }, i) => typedSizes[i] ?? (getMarkerDefinition(id, dictionary) ? '' : lastTyped))
   const sizeInvalid = choices.some((choice, i) => choice === null && sizes[i] !== '' && !isValidMarkerSize(Number(sizes[i])))
   const anchorUnsized = createsAnchor && sizes.every(size => size === '')
-  const setSize = (index: number, size: string) => setSizes(sizes.map((old, j) => (j === index ? size : old)))
+  const setSize = (index: number, size: string) => {
+    setTypedSizes(typedSizes.map((old, j) => (j === index ? size : old)))
+    if (!getMarkerDefinition(markers[index].id, markers[index].dictionary)) setLastTyped(size)
+  }
 
   const handleApply = (event: React.FormEvent) => {
     event.preventDefault()
     markers.forEach((detected, i) => {
-      const marker = choices[i] ?? createMarker(project, detected.id, sizes[i] === '' ? null : Number(sizes[i]), placement)
+      const size = sizes[i] === '' ? null : Number(sizes[i])
+      const marker = choices[i] ?? createMarker(project, detected.id, size, placement, detected.dictionary)
       placeMarkerCorners(project, viewpoint, marker, detected.corners)
     })
     project.propagateInferences()
@@ -87,7 +95,7 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
         <button className="about-modal__close" onClick={onClose}>
           <FontAwesomeIcon icon={faTimes} />
         </button>
-        <div style={{ padding: '20px' }}>
+        <div style={{ padding: '20px', overflowY: 'auto' }}>
           <h3 style={{ margin: '0 0 12px 0' }}>
             Detect Markers — {viewpoint.getName()}
           </h3>
@@ -158,7 +166,7 @@ export const MarkerDetectionDialog: React.FC<MarkerDetectionDialogProps> = obser
                         {' '}{project.worldUnit}
                       </span>
                     )}
-                    {choices[i] === null && getMarkerDefinition(m.id) && (
+                    {choices[i] === null && getMarkerDefinition(m.id, m.dictionary) && (
                       <button
                         type="button"
                         className="btn-tool"
