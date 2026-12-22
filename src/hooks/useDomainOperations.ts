@@ -4,9 +4,7 @@ import { Line, LineDirection } from '../entities/line'
 import { Viewpoint } from '../entities/viewpoint'
 import { ImagePoint } from '../entities/imagePoint'
 import { Constraint } from '../entities/constraints'
-import { DistanceConstraint } from '../entities/constraints/distance-constraint'
-import { AngleConstraint } from '../entities/constraints/angle-constraint'
-import { CoplanarPointsConstraint } from '../entities/constraints/coplanar-points-constraint'
+import { isCoplanarPointsConstraint, isProjectionConstraint } from '../entities/constraints/type-guards'
 import { VanishingLine } from '../entities/vanishing-line'
 import { ImageUtils } from '../utils/imageUtils'
 import { storeImage } from '../services/storage/images'
@@ -79,19 +77,6 @@ export interface DomainOperations {
   removeDuplicateImagePoints: () => number  // Returns number of duplicates removed
 }
 
-function cleanupConstraintReferences(constraint: Constraint): void {
-  if (constraint instanceof DistanceConstraint) {
-    constraint.pointA.removeReferencingConstraint(constraint)
-    constraint.pointB.removeReferencingConstraint(constraint)
-  } else if (constraint instanceof AngleConstraint) {
-    constraint.pointA.removeReferencingConstraint(constraint)
-    constraint.vertex.removeReferencingConstraint(constraint)
-    constraint.pointC.removeReferencingConstraint(constraint)
-  } else if (constraint instanceof CoplanarPointsConstraint) {
-    constraint.cleanup()
-  }
-}
-
 export function useDomainOperations(
   project: Project | null,
   setProject: (project: Project) => void
@@ -126,10 +111,9 @@ export function useDomainOperations(
   const deleteWorldPoint = (worldPoint: WorldPoint) => {
     if (!project) return
 
-    Array.from(worldPoint.connectedLines).forEach(line => {
-      (line as Line).cleanup()
-      project.removeLine(line as Line)
-    })
+    Array.from(worldPoint.connectedLines).forEach(line => deleteLine(line as Line))
+
+    Array.from(worldPoint.coincidentWithLines).forEach(line => (line as Line).removeCoincidentPoint(worldPoint))
 
     Array.from(worldPoint.imagePoints).forEach(imagePoint => {
       (imagePoint.viewpoint as Viewpoint).removeImagePoint(imagePoint)
@@ -137,18 +121,9 @@ export function useDomainOperations(
     })
 
     Array.from(worldPoint.referencingConstraints).forEach(constraint => {
-      if (constraint instanceof CoplanarPointsConstraint) {
-        // For coplanar constraints, remove the point from it
-        // If it drops below 4 points, delete the constraint
-        const shouldDelete = constraint.removePoint(worldPoint)
-        if (shouldDelete) {
-          constraint.cleanup()
-          project.removeConstraint(constraint)
-        }
-      } else {
-        cleanupConstraintReferences(constraint as Constraint)
-        project.removeConstraint(constraint as Constraint)
-      }
+      // A coplanar constraint survives losing a point until it drops below 4 points
+      if (isCoplanarPointsConstraint(constraint) && !constraint.removePoint(worldPoint)) return
+      deleteConstraint(constraint as Constraint)
     })
 
     project.removeWorldPoint(worldPoint)
@@ -214,6 +189,7 @@ export function useDomainOperations(
 
   const deleteLine = (line: Line) => {
     if (!project) return
+    Array.from(line.referencingConstraints).forEach(constraint => deleteConstraint(constraint as Constraint))
     line.cleanup()
     project.removeLine(line)
   }
@@ -246,8 +222,19 @@ export function useDomainOperations(
     viewpoint.name = name
   }
 
+  const deleteProjectionConstraints = (viewpoint: Viewpoint, worldPoints: Iterable<WorldPoint>) => {
+    for (const worldPoint of worldPoints) {
+      Array.from(worldPoint.referencingConstraints)
+        .filter(isProjectionConstraint)
+        .filter(constraint => constraint.viewpoint === viewpoint)
+        .forEach(deleteConstraint)
+    }
+  }
+
   const deleteImage = (viewpoint: Viewpoint) => {
     if (!project) return
+
+    deleteProjectionConstraints(viewpoint, project.worldPoints)
 
     const affectedWorldPoints = new Set<WorldPoint>()
 
@@ -322,6 +309,7 @@ export function useDomainOperations(
 
     const imagePoint = imagePoints[0] as ImagePoint
 
+    deleteProjectionConstraints(viewpoint, [worldPoint])
     viewpoint.removeImagePoint(imagePoint)
     worldPoint.removeImagePoint(imagePoint)
     project.removeImagePoint(imagePoint)
@@ -369,7 +357,8 @@ export function useDomainOperations(
 
   const deleteConstraint = (constraint: Constraint) => {
     if (!project) return
-    cleanupConstraintReferences(constraint)
+    project.worldPoints.forEach(point => point.removeReferencingConstraint(constraint))
+    project.lines.forEach(line => line.removeReferencingConstraint(constraint))
     project.removeConstraint(constraint)
   }
 

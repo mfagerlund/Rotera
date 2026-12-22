@@ -59,7 +59,7 @@ export const ImagePointsManager: React.FC<ImagePointsManagerProps> = observer(({
   }
 
   const handleDeleteAll = async () => {
-    if (await confirm(`Delete all ${allImagePointRefs.length} image points?`)) {
+    if (await confirm(`Delete all ${allImagePointRefs.length} image points, and the world points they belong to?`)) {
       onDeleteAllImagePoints?.()
     }
   }

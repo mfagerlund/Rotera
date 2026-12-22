@@ -5,6 +5,7 @@ import { Viewpoint } from '../entities/viewpoint'
 import { Line } from '../entities/line'
 import FloatingWindow from './FloatingWindow'
 import { useConfirm } from './ConfirmDialog'
+import type { ImagePointReference } from './ImagePointsManager'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCircleDot, faCrosshairs, faTrash } from '@fortawesome/free-solid-svg-icons'
 import { triggerInference } from '../store/project-store'
@@ -95,7 +96,7 @@ interface WorldPointEditorProps {
   worldPoint: WorldPoint
   onUpdateWorldPoint: (updatedPoint: WorldPoint) => void
   onDeleteWorldPoint?: (worldPoint: WorldPoint) => void
-  onDeleteImagePoint?: (imagePoint: any) => void
+  onDeleteImagePoint?: (ref: ImagePointReference) => void
   onAddImagePoint?: (worldPoint: WorldPoint, viewpoint: Viewpoint, u: number, v: number) => void
   images: Map<string, ProjectImage>
   currentViewpoint?: Viewpoint | null
@@ -187,19 +188,14 @@ export const WorldPointEditor: React.FC<WorldPointEditorProps> = observer(({
 
   const handleDeleteImagePoint = async (imagePoint: typeof worldPoint.imagePoints extends Set<infer T> ? T : never) => {
     if (await confirm(`Remove image point from "${(imagePoint.viewpoint as Viewpoint).name}"?`)) {
-      // Remove from WorldPoint
-      worldPoint.removeImagePoint(imagePoint)
+      onDeleteImagePoint?.({ worldPoint, viewpoint: imagePoint.viewpoint })
 
-      // Remove from Viewpoint
-      const viewpoint = imagePoint.viewpoint as Viewpoint
-      viewpoint.removeImagePoint(imagePoint)
-
-      // Remove from Project (if callback provided)
-      if (onDeleteImagePoint) {
-        onDeleteImagePoint(imagePoint)
+      // Deleting the last image point deletes the world point as well
+      if (worldPoint.imagePoints.size === 0) {
+        onClose()
+      } else {
+        handleChange()
       }
-
-      handleChange()
     }
   }
 
