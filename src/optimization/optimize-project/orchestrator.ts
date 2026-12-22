@@ -94,8 +94,11 @@ export async function optimizeProject(
     return candidateResult;
   }
 
-  // Set random seed for this solve
-  setAttemptSeed(options._seed, options._attempt ?? 0);
+  // The seed is module state and every await lets another solve run, so each phase sets it again
+  const startPhase = async (name: string): Promise<void> => {
+    await yieldToUI?.(name);
+    setAttemptSeed(options._seed, options._attempt ?? 0);
+  };
 
   const {
     autoInitializeCameras = true,
@@ -142,7 +145,7 @@ export async function optimizeProject(
   let vpEmHybridApplied = false;
 
   // PHASE 1: Camera Initialization
-  await yieldToUI?.('Phase 1: Camera Initialization');
+  await startPhase('Phase 1: Camera Initialization');
   if (autoInitializeCameras || autoInitializeWorldPoints) {
     if (autoInitializeCameras) {
       resetCamerasForInitialization(project);
@@ -203,7 +206,7 @@ export async function optimizeProject(
   };
 
   // PHASE 2: World Point Initialization
-  await yieldToUI?.('Phase 2: World Point Initialization');
+  await startPhase('Phase 2: World Point Initialization');
   if (autoInitializeWorldPoints) {
     const initializedViewpointSet = buildInitializedViewpointSet();
 
@@ -305,7 +308,7 @@ export async function optimizeProject(
   }
 
   // PHASE 3: Late PnP Initialization
-  await yieldToUI?.('Phase 3: Late PnP Initialization');
+  await startPhase('Phase 3: Late PnP Initialization');
   if (autoInitializeCameras) {
     runLatePnPInitialization(
       project,
@@ -337,7 +340,7 @@ export async function optimizeProject(
   const initializedViewpointSet = buildInitializedViewpointSet();
 
   // PHASE 4: Stage1 Multi-camera Optimization
-  await yieldToUI?.('Phase 4: Stage1 Multi-camera Optimization');
+  await startPhase('Phase 4: Stage1 Multi-camera Optimization');
   const multiCameraPoints = new Set<WorldPoint>();
   const singleCameraPoints = new Set<WorldPoint>();
 
@@ -372,7 +375,7 @@ export async function optimizeProject(
   }
 
   // PHASE 5: Full Optimization (LM Solver)
-  await yieldToUI?.('Phase 5: Running Levenberg-Marquardt solver...');
+  await startPhase('Phase 5: Running Levenberg-Marquardt solver...');
   const excludedCameras = new Set<Viewpoint>();
   const excludedCameraNames: string[] = [];
 
@@ -431,7 +434,7 @@ export async function optimizeProject(
   }
 
   // PHASE 7: Outlier Detection
-  await yieldToUI?.('Phase 7: Detecting outliers...');
+  await startPhase('Phase 7: Detecting outliers...');
   let outliers: OutlierInfo[] | undefined;
   let rmsReprojectionError: number | undefined;
   let medianReprojectionError: number | undefined;
