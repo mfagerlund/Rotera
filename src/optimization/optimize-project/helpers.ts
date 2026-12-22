@@ -169,18 +169,26 @@ export function runFreeSolve(
 export function runLatePnPInitialization(project: Project, placedBefore: ReadonlySet<Viewpoint>): Viewpoint[] {
   const cameras = new Set(placedBefore);
   const added: Viewpoint[] = [];
-  for (const vp of project.viewpoints) {
-    if (!vp.enabledInSolve || cameras.has(vp) || vp.imagePoints.size === 0) continue;
-    const result = initializeCameraWithPnP(vp, project.worldPoints, { project, cameras });
-    if (result.success && result.reliable) {
-      cameras.add(vp);
-      added.push(vp);
-      log(`[Init] ${vp.name} via late PnP`);
-    } else if (result.success) {
-      log(`[Init] ${vp.name} late PnP unreliable: ${result.reason}`);
-      vp.position = [0, 0, 0];
-      vp.rotation = [1, 0, 0, 0];
-    }
+  let waiting = (Array.from(project.viewpoints) as Viewpoint[])
+    .filter(vp => vp.enabledInSolve && !cameras.has(vp) && vp.imagePoints.size > 0);
+  // A camera that fails may have a place once another one is there
+  for (let addedBefore = -1; added.length > addedBefore;) {
+    addedBefore = added.length;
+    waiting = waiting.filter(vp => {
+      const result = initializeCameraWithPnP(vp, project.worldPoints, { project, cameras });
+      if (result.success && result.reliable) {
+        cameras.add(vp);
+        added.push(vp);
+        log(`[Init] ${vp.name} via late PnP`);
+        return false;
+      }
+      if (result.success) {
+        log(`[Init] ${vp.name} late PnP unreliable: ${result.reason}`);
+        vp.position = [0, 0, 0];
+        vp.rotation = [1, 0, 0, 0];
+      }
+      return true;
+    });
   }
   return added;
 }

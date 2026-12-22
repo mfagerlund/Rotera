@@ -24,6 +24,9 @@ export interface PnPInitializationResult {
   reason?: string;
 }
 
+/** A camera needs this many points for a reliable centroid. */
+const MIN_POINTS = 3;
+
 /** What is known already when a camera is placed after others. */
 export interface KnownScene {
   project: Project;
@@ -37,8 +40,8 @@ export interface KnownScene {
  * Algorithm:
  * 1. Start on each of six sides of the points
  * 2. Refine the camera pose from there. Without a known scene that uses fully constrained points only.
- *    With one it also uses the points other cameras see, which move along so that they keep fitting
- *    those cameras' clicks and the project's lines, markers and constraints.
+ *    With one it also uses the points other cameras see, or all points when those are too few. They move
+ *    along so that they keep fitting those cameras' clicks and the project's lines, markers and constraints.
  * 3. Keep the pose that has the most points in front and then fits best
  *
  * This approach is robust and leverages our existing optimization infrastructure.
@@ -55,18 +58,16 @@ export function initializeCameraWithPnP(
 ): PnPInitializationResult {
   const vpConcrete = viewpoint as Viewpoint;
 
-  const isKnown = (wp: WorldPoint): boolean => wp.isFullyConstrained() ||
-    (known !== undefined && (known.cameras.size === 0 || Array.from(wp.imagePoints).some(ip => known.cameras.has(ip.viewpoint as Viewpoint))));
+  const isSeenOrLocked = (wp: WorldPoint): boolean => wp.isFullyConstrained() ||
+    (known !== undefined && Array.from(wp.imagePoints).some(ip => known.cameras.has(ip.viewpoint as Viewpoint)));
+  const clickedPoints = Array.from(vpConcrete.imagePoints, ip => ip.worldPoint as WorldPoint).filter(wp => wp.optimizedXyz);
 
-  const constrainedPoints: [number, number, number][] = [];
-  const reliableWorldPoints = new Set<WorldPoint>();
-  for (const ip of vpConcrete.imagePoints) {
-    const wp = ip.worldPoint as WorldPoint;
-    if (wp.optimizedXyz && isKnown(wp)) {
-      constrainedPoints.push(wp.optimizedXyz);
-      reliableWorldPoints.add(wp);
-    }
-  }
+  // With too few points that are locked or seen by a placed camera, the lines and constraints between the others must do
+  const usesAllPoints = known !== undefined && clickedPoints.filter(isSeenOrLocked).length < MIN_POINTS;
+  const isKnown = (wp: WorldPoint): boolean => usesAllPoints || isSeenOrLocked(wp);
+
+  const reliableWorldPoints = new Set(clickedPoints.filter(isKnown));
+  const constrainedPoints = Array.from(reliableWorldPoints, wp => wp.optimizedXyz!);
 
   // The points that take part in the search, and where each attempt starts them
   const solvedPoints = new Set(reliableWorldPoints);
@@ -79,11 +80,10 @@ export function initializeCameraWithPnP(
   const putPoints = (positions: ReadonlyMap<WorldPoint, [number, number, number]>): void =>
     positions.forEach((xyz, wp) => { wp.optimizedXyz = [...xyz]; });
 
-  // Need at least 3 points for reliable centroid
-  if (constrainedPoints.length < 3) {
+  if (constrainedPoints.length < MIN_POINTS) {
     const pointType = known ? 'triangulated' : 'constrained';
-    logOnce(`PnP: Camera ${vpConcrete.name} has only ${constrainedPoints.length} ${pointType} points (need 3)`);
-    return { success: false, reliable: false, reason: `Not enough ${pointType} points (have ${constrainedPoints.length}, need 3)` };
+    logOnce(`PnP: Camera ${vpConcrete.name} has only ${constrainedPoints.length} ${pointType} points (need ${MIN_POINTS})`);
+    return { success: false, reliable: false, reason: `Not enough ${pointType} points (have ${constrainedPoints.length}, need ${MIN_POINTS})` };
   }
 
   // Use constrained points for centroid (reliable positions)

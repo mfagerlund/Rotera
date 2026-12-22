@@ -154,6 +154,7 @@ export async function optimizeProject(
   let appliedScaleFactor = 1.0;
   let steppedVPInitReverted = false;
   let vpEmHybridApplied = false;
+  let camerasFailedToStart = false;
 
   // PHASE 1: Camera Initialization
   await startPhase('Phase 1: Camera Initialization');
@@ -198,6 +199,7 @@ export async function optimizeProject(
       usedEssentialMatrix = initResult.diagnostics.usedEssentialMatrix;
       steppedVPInitReverted = initResult.diagnostics.steppedVPInitReverted;
       vpEmHybridApplied = initResult.diagnostics.vpEmHybridApplied;
+      camerasFailedToStart = uninitializedCameras.length >= 2 && initResult.camerasInitialized.length === 0;
 
       // Apply camera perturbation on retry attempts
       applyCameraPerturbation(project, options._perturbCameras, usedEssentialMatrix);
@@ -391,6 +393,12 @@ export async function optimizeProject(
       findsFocalLength: shouldOptimizeIntrinsics,
     }, placed, viewpointArray.filter(vp => !placed.has(vp)));
     camerasInitialized.push(...added.map(vp => vp.name));
+  }
+  if (camerasFailedToStart && camerasInitialized.length === 0) {
+    throw new Error(
+      'No image could be placed. Click 7 or more of the same points in two images, or give more lines ' +
+      'in the images a direction (X, Y or Z aligned).'
+    );
   }
 
   const initializedViewpointSet = buildInitializedViewpointSet();

@@ -202,21 +202,21 @@ function initializeCamerasLegacy(options: InitializeCamerasOptions): CameraIniti
   }
 
   if (camerasInitialized.length === 0) {
-    const singleCameraWithConstrainedPoints = uninitializedCameras.length === 1 &&
-      getConstrainedPointCount(uninitializedCameras[0]) > 0;
+    // Phase 3 (late PnP) can place a camera from the lines and constraints around one known point
+    const latePnPCanPlaceCameras = uninitializedCameras.some(vp => getConstrainedPointCount(vp) > 0);
+    const othersCanPlaceCameras = latePnPCanPlaceCameras || options.circlesCanPlaceCameras;
 
-    logDebug(`[Init Debug] No cameras initialized. uninitCameras=${uninitializedCameras.length}, canUseLatePnP=${singleCameraWithConstrainedPoints}`);
-
-    if (uninitializedCameras.length < 2 && !singleCameraWithConstrainedPoints && !options.circlesCanPlaceCameras) {
-      logDebug(`[Init Debug] FAILING: Single camera needs constrained points visible`);
-      throw new Error(
-        'Single camera optimization requires the locked point(s) to be visible in the image. ' +
-        'Either: (1) add image points for your locked world points, or (2) add a second camera ' +
-        'with 7+ shared points for Essential Matrix initialization.'
-      );
-    }
+    logDebug(`[Init Debug] No cameras initialized. uninitCameras=${uninitializedCameras.length}, canUseLatePnP=${latePnPCanPlaceCameras}`);
 
     if (uninitializedCameras.length < 2) {
+      if (!othersCanPlaceCameras) {
+        logDebug(`[Init Debug] FAILING: Single camera needs constrained points visible`);
+        throw new Error(
+          'Single camera optimization requires the locked point(s) to be visible in the image. ' +
+          'Either: (1) add image points for your locked world points, or (2) add a second camera ' +
+          'with 7+ shared points for Essential Matrix initialization.'
+        );
+      }
       logDebug(`[Init Debug] Single camera will use late PnP with constrained points`);
     } else {
       const vp1 = uninitializedCameras[0];
@@ -228,8 +228,11 @@ function initializeCamerasLegacy(options: InitializeCamerasOptions): CameraIniti
         camerasInitialized.push(vp1.name, vp2.name);
         diagnostics.usedEssentialMatrix = true;
         diagnostics.vpEmHybridApplied = emResult.vpEmHybridApplied;
-      } else if (!options.circlesCanPlaceCameras) {
+      } else if (!othersCanPlaceCameras) {
         throw new Error(`Essential Matrix failed: ${emResult.error || 'Unknown'}. Need 7+ shared points.`);
+      } else {
+        log(`[Init] No start from two images: ${emResult.error || 'Unknown'}`);
+        setupLockedPointsForInitialization(lockedPoints);
       }
     }
   }

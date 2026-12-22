@@ -114,7 +114,7 @@ export function transparentLM(
     paramTolerance = 1e-6,
     gradientTolerance = 1e-6,
     initialDamping = 1e-3,
-    dampingIncreaseFactor = 10,
+    dampingIncreaseFactor = 3,
     dampingDecreaseFactor = 10,
     verbose = false,
     analyticalProviders,
@@ -251,6 +251,8 @@ export function transparentLM(
     // Damping rises until a step lowers the cost or the step becomes negligible. Good steps
     // take lambda down to MIN_DAMPING, so a fixed number of tries would give up while lambda
     // is still too small to matter, far from any optimum.
+    // It rises in small steps: in a curved valley the longest step that still lowers the cost is
+    // the one to take, and rising tenfold can cut it to a tenth, every iteration.
     let accepted = false;
     let dampingExhausted = false;
 
