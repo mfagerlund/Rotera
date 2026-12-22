@@ -3,13 +3,15 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react'
 import { observer } from 'mobx-react-lite'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faLocationDot, faRuler, faSquare, faPaintBrush, faChevronLeft, faLink, faDraftingCompass, faThumbTack, faCropSimple } from '@fortawesome/free-solid-svg-icons'
+import { faLocationDot, faRuler, faSquare, faPaintBrush, faChevronLeft, faLink, faDraftingCompass, faThumbTack, faCropSimple, faQrcode } from '@fortawesome/free-solid-svg-icons'
 import { faCircle as faCircleRegular } from '@fortawesome/free-regular-svg-icons'
 import LineCreationTool from './LineCreationTool'
 import LoopTraceTool from './LoopTraceTool'
 import OrientationPaintTool from './OrientationPaintTool'
 import CoplanarCreationTool from './CoplanarCreationTool'
 import VanishingLineTool from './VanishingLineTool'
+import { MarkerDetectionDialog } from '../MarkerDetectionDialog'
+import { getProject } from '../../store/project-store'
 import EdgeCornerTool from './EdgeCornerTool'
 import type { ActiveTool } from '../../hooks/useMainLayoutState'
 import type { EdgeCornerTool as EdgeCornerToolState } from '../../hooks/useEdgeCornerTool'
@@ -255,6 +257,8 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
     return `Select 4+ points or lines (have ${planePoints.length} unique points)`
   }
 
+  const [detectingMarkers, setDetectingMarkers] = useState<Viewpoint | null>(null)
+
   return (
     <div className={`creation-tools-panel ${isCollapsed ? 'collapsed' : ''}`}>
       <div className="tools-header">
@@ -337,6 +341,16 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
           <span className="tool-icon"><FontAwesomeIcon icon={faDraftingCompass} /></span>
           {!isCollapsed && <span className="tool-label">Vanishing</span>}
           {!isCollapsed && <span className="tool-shortcut">V</span>}
+        </button>
+
+        <button
+          className="tool-button"
+          onClick={() => currentViewpoint && setDetectingMarkers(currentViewpoint)}
+          disabled={!currentViewpoint}
+          title="Detect ArUco markers in the current image"
+        >
+          <span className="tool-icon"><FontAwesomeIcon icon={faQrcode} /></span>
+          {!isCollapsed && <span className="tool-label">Markers</span>}
         </button>
 
         {/* Divider */}
@@ -561,6 +575,11 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
           </p>
         </div>
       </FloatingWindow>
+      <MarkerDetectionDialog
+        project={getProject()}
+        viewpoint={detectingMarkers}
+        onClose={() => setDetectingMarkers(null)}
+      />
     </div>
   )
 })
