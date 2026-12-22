@@ -41,6 +41,8 @@ Three other projects also have up at negative Y: Minimal VL and VL And non VL (l
 Image 2 (stored at Y = -10, not locked). They are green with all locks held, because one axis sign is free in each. They
 need no correction.
 
+Inbox entry applied: 2026-12-22 09:00 orchestrator, "Owner: some projects may have been authored…".
+
 ## Brittleness
 
 Every project was solved with three sets of random seeds, and once more with the candidate order reversed. 39 of 41
