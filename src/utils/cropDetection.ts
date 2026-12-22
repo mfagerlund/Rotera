@@ -2,7 +2,7 @@ import type { Viewpoint } from '../entities/viewpoint'
 import type { ExifFrame } from './exif'
 
 /** Long side / short side of the frames that cameras, phones and video produce. */
-const CAMERA_ASPECT_RATIOS = [1, 5 / 4, 4 / 3, 3 / 2, 16 / 9, 19.5 / 9, 20 / 9]
+const CAMERA_ASPECT_RATIOS = [1, 5 / 4, 4 / 3, 3 / 2, 16 / 9, 18 / 9, 19.5 / 9, 20 / 9, 21 / 9]
 const ASPECT_TOLERANCE = 0.01
 
 const CROP_EFFECT = 'Cropping moves the lens centre off the image centre, which makes the camera harder to solve.'
