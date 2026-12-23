@@ -105,6 +105,17 @@ Cans, lids and holes have no corners to click. With the **Circle** tool (**C**) 
 
 The example **Spray Can With Markers** has three circles on one axis.
 
+### Rectangles
+
+A sheet of A4 paper or a credit card is all you need to calibrate a photo. With the **Rectangle** tool (**R**) you tell Rotera where it is:
+
+- Click its **four corners** in one image, starting at the top left
+- Pick the **size**: A4, A3, US Letter, credit card, or your own width and height
+- The first one in an empty project sets the origin, the axes and the scale. Say whether it lies on the **floor** or stands on the **wall**
+- In other images, place the same four points again
+
+![A wall marked as a rectangle of known size](docs/screenshots/rectangle.webp)
+
 ### Edges
 
 Sometimes you see an edge but not its corners: a floor line behind a sofa, a roof line that leaves the picture. With the **Edge** tool (**G**) you mark the part that is visible:
@@ -254,6 +265,7 @@ Export your project as a `.rotera` file and import it into Blender using the add
 | **W** | World point tool |
 | **L** | Line tool |
 | **C** | Circle tool |
+| **R** | Rectangle tool |
 | **G** | Edge tool |
 | **O** | Loop tool |
 | **E** | Corner tool |

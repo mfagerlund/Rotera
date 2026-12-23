@@ -47,12 +47,14 @@ See [BLENDER.md](BLENDER.md) for detailed instructions.
 | **ArUco Marker** | A printed square, with four corner world points; its size may be unknown |
 | **Circle** | The round edge of a can, lid or hole, marked by clicks along its outline |
 | **Edge** | A line marked by clicks along its visible part, when its ends are hidden or outside the image |
+| **Rectangle** | A sheet, card or panel of known size, added by clicking its four corners |
 | **Constraint** | Geometric relationships: distances, angles, alignments |
 
 ## ArUco Markers
 
 Print a calibration sheet, put it next to the subject and photograph both. The marker button on an image finds
-the markers in it and places their corners with sub-pixel precision. The first marker sets origin and axes,
+the markers in it and places their corners with sub-pixel precision. In a project where nothing
+is placed yet, the first marker sets origin and axes,
 and with a measured size also the scale. The solver moves every other marker as one rigid square.
 
 **A marker is one fixed placement relative to the subject.** Every image that shows it must show it in that same
@@ -114,6 +116,25 @@ After a solve the outline is drawn over the image. The Circles list (Entities me
 Mark at least one ordinary point off the axis: a round object looks the same however it is turned about its axis, so
 circles alone never fix that turn. A single circle seen in one image can also face two ways; an axis, a second circle or
 another image settles it.
+
+## Rectangles
+
+A sheet of paper is a calibration target you already have. The **Rectangle** tool (R) turns four clicks into a rectangle
+of known size:
+
+1. Click the four corners in one image, starting at the top left. The width runs from the first corner to the second.
+   Drag a corner to move it, right-click to remove it.
+2. Choose the size: A4 portrait or landscape, A3, US Letter, a credit card (ID-1), or your own width and height in the
+   unit of the project.
+3. Press Enter or OK.
+
+The first rectangle in a project where nothing is placed yet becomes the origin: its bottom left corner is (0, 0, 0), its
+width runs along X, and it lies on the floor or stands on the wall, as you choose. One photo of it then gives the
+focal length, the camera and the scale. Later rectangles are placed by the solver and may lie at any angle.
+
+The result is four ordinary points, four lines with lengths and four constraints, all named `Rect1_...`, `Rect2_...`
+and so on. Edit or delete them like any other. The tool always makes new points. To mark the same rectangle in another
+image, place its four points there.
 
 ## Edges
 

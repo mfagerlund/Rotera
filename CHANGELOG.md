@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Fixed
+- The pictures in the About window are no longer loaded again each time the main window updates.
+- A marker or rectangle that nothing has placed yet no longer decides the first camera when circles can: the two could
+  disagree about where the scene is, and the solve ended in a wrong place.
+- A marker added to a project that already has a placed origin, but no marker, no longer locks its corners to that
+  same origin.
 - Moving a click a few pixels could make Optimize fail with "Solver invariant violated: ... is observed by camera ...
   but solved at depth ...". Locked points clicked in one image only now take part in the first solver stage, where they
   hold the scale; without them the scene could shrink until they lay behind their camera. A solution with a point
@@ -74,6 +79,9 @@
   tilts and keeps the one with the lower error.
 
 ### Added
+- Rectangle tool (R): click the four corners of an A4, A3 or US Letter sheet, a credit card or a rectangle of your own
+  size. One photo of an A4 sheet gives focal length, camera and scale. Beside a marker, circles or another rectangle
+  the solver places the sheet at any angle (`docs/artifacts/rect-report.md`).
 - Edge tool (G): drag or click along the visible part of a line whose ends are hidden or outside the image. The stroke
   snaps to the edge in the photo, the solved line is drawn across the whole image, and the Lines list shows the clicks
   per image. Two walls that meet in a hidden floor corner get their lengths this way

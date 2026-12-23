@@ -289,6 +289,22 @@ const SHOTS: Record<string, (page: Page) => Promise<Rect>> = {
     return union(8, around(bottom, 160, 120), around(top, 160, 120), await boxOf(tool))
   },
 
+  'rectangle': async page => {
+    const corners: [number, number][] = [await openPhoto(page, 'house1', 'Y')]
+    for (const name of ['WP4', 'WP1', 'O']) corners.push(await pointInPhoto(page, 'house1', name))
+    await page.keyboard.press('r')
+    const tool = await placeWindow(page, corners[1][0] + 90, corners[0][1])
+    await tool.getByLabel('Size').selectOption('custom')
+    for (const [label, size] of [['Width', '10'], ['Height', '20']]) {
+      await tool.getByLabel(label).fill(size)
+      await tool.getByLabel(label).press('Tab')
+    }
+    for (const corner of corners) await page.mouse.click(...corner)
+    await page.mouse.move(5, 5)
+    await settle(page)
+    return union(8, ...corners.map(corner => around(corner, 100, 80)), await boxOf(tool))
+  },
+
   'constraint-coordinate': async page => {
     const origin = await openPhoto(page, 'house1', 'O')
     await page.mouse.click(...origin, { button: 'right' })
