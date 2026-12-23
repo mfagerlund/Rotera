@@ -198,9 +198,9 @@ export const WorkspaceStatus: React.FC<WorkspaceStatusProps> = observer(({
       </div>
 
       {workspace !== 'world' && imageInfo && (
-        <div className="workspace-status-section">
+        <div className="workspace-status-section image-status">
           <span className="status-label">Image:</span>
-          <span className="status-value">
+          <span className="status-value" title={imageInfo.currentImage}>
             {imageInfo.currentImage || 'None'}
             {imageInfo.totalImages > 1 && ` (${imageInfo.totalImages} total)`}
           </span>

@@ -10,7 +10,8 @@
 import * as fs from 'fs'
 import type { Browser, Page } from 'playwright'
 import {
-  gone, hoverPixels, openExample, openList, settle, showPhoto, showWorkspace, under, watchDrawing, withBrowser,
+  boxOf, gone, hoverPixels, openExample, openList, settle, showPhoto, showWorkspace, under, watchDrawing, withBrowser,
+  VIEWPORT as NARROW,
   type Spot, type Uv
 } from './app-driver'
 
@@ -219,9 +220,35 @@ async function checkKind(browser: Browser, { kind, label, canRename }: Kind): Pr
   }
 }
 
+/** The bottom bar, at its fullest with the pointer in the photo, and the toolbar menus stay inside a narrow window. */
+async function checkNarrowWindow(browser: Browser): Promise<void> {
+  const page = await browser.newPage({ viewport: NARROW })
+  await openExample(page)
+  await showWorkspace(page, 'image')
+  await showPhoto(page, PHOTO)
+  await page.locator('.image-viewer canvas').first().hover()
+  await page.locator('.mouse-position').waitFor()
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/bottom-bar.png` })
+  const { ends, name } = await page.evaluate(() => ({
+    ends: document.querySelector('.visibility-panel')!.getBoundingClientRect().right,
+    name: document.querySelector('.image-status .status-value')!.getBoundingClientRect().width
+  }))
+  console.log(`bottom bar ends at ${ends.toFixed(0)} of ${NARROW.width}, image name ${name.toFixed(0)} wide`)
+  results.push({ kind: 'bottom bar', what: 'fits a narrow window with the image name readable', right: ends <= NARROW.width && name >= 40 })
+  for (const menu of ['Entities', 'File']) {
+    await page.getByRole('button', { name: menu, exact: true }).click()
+    const { x, width } = await boxOf(page.locator('.file-menu-dropdown'))
+    results.push({ kind: `${menu} menu`, what: 'fits a narrow window', right: x >= 0 && x + width <= NARROW.width })
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${menu}-menu.png`, clip: { x: 640, y: 0, width: 640, height: 480 } })
+    await page.keyboard.press('Escape')
+    await gone(page.locator('.file-menu-dropdown'))
+  }
+  await page.close()
+}
+
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true })
 await withBrowser(async browser => {
-  await Promise.all((await kindsInRegistry(browser)).map(kind => checkKind(browser, kind)))
+  await Promise.all([checkNarrowWindow(browser), ...(await kindsInRegistry(browser)).map(kind => checkKind(browser, kind))])
 })
 for (const { kind, what, right } of results.sort((a, b) => a.kind.localeCompare(b.kind))) {
   console.log(`${right ? 'ok  ' : 'FAIL'} ${kind.padEnd(19)} ${what}`)

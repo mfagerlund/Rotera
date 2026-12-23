@@ -3,12 +3,22 @@
 ## Unreleased
 
 ### Added
+- Every kind of entity works the same way: it lights up under the pointer, a click selects it in the photo and in its
+  list, and the list renames and deletes it. New for markers and circles is hover and click in the photo. New for
+  constraints and image points is selecting them in their list.
+- Rectangles have a list, and are selected, renamed, resized and deleted as a unit.
+- Vanishing lines have a list, where the axis can be changed. It opens with the Vanishing tool and shows the vanishing
+  point quality above the lines.
+- Ctrl and Shift select several rows in every list, and pointing at a row highlights the entity in the photo.
 - Edges can be selected, listed and deleted like points and lines. Click an edge in the photo (it lights up under the
   pointer), or open the Edges list from the bottom bar or the Entities menu to select, rename, edit or delete it. The
   Delete key removes the selected ones. The list holds both kinds: clicks along a line (G) and the two strokes of a
   corner (E).
 
 ### Fixed
+- A deleted entity is no longer counted as selected in the bottom bar.
+- Clicking a point or line that lies on a vanishing line no longer drags the vanishing line along.
+- The Entities and File menus no longer run past the right edge of a window 1280 pixels wide.
 - The bottom bar fits a window 1280 pixels wide, and the page can no longer slide sideways.
 - The question asked before deleting with the Delete key is no longer drawn twice on top of itself.
 - The edge tools (E and G) place their marks as precisely as points: with Shift held or tapped, the mark lands where the
