@@ -3,6 +3,7 @@ import { WorldPoint } from '../entities/world-point'
 import type { ArucoMarker } from '../entities/aruco-marker'
 import { Circle } from '../entities/circle'
 import { Line, LineDirection } from '../entities/line'
+import type { Rectangle } from '../entities/rectangle'
 import { Viewpoint } from '../entities/viewpoint'
 import { ImagePoint, type CornerEdges } from '../entities/imagePoint'
 import { markPoint } from '../calibration/apply-marker'
@@ -63,6 +64,10 @@ export interface DomainOperations {
   addOtherEnd: (circle: Circle) => Circle
   /** Deletes the center too when nothing else uses it. */
   deleteCircle: (circle: Circle) => void
+
+  // Rectangles
+  /** Deletes the rectangle's constraints, and its sides and corners unless something else uses them. */
+  deleteRectangle: (rectangle: Rectangle) => void
 
   // Lines
   createLine: (pointA: WorldPoint, pointB: WorldPoint, options?: LineOptions) => Line
@@ -142,12 +147,15 @@ export function useDomainOperations(
     return point
   }
 
+  const isPartOfSomething = (point: WorldPoint): boolean =>
+    point.connectedLines.size > 0 || point.coincidentWithLines.size > 0 || point.referencingConstraints.size > 0 ||
+    Array.from(project?.circles ?? []).some(circle => circle.center === point) ||
+    Array.from(project?.arucoMarkers ?? []).some(marker => marker.corners.includes(point))
+
   const deleteHiddenPointIfUnused = (point: WorldPoint) => {
     if (!project?.worldPoints.has(point)) return
-    const isUsed = point.imagePoints.size > 0 || point.connectedLines.size > 0 || point.coincidentWithLines.size > 0 ||
-      point.referencingConstraints.size > 0 || point.lockedXyz.some(coordinate => coordinate !== null) ||
-      Array.from(project.circles).some(circle => circle.center === point) ||
-      Array.from(project.arucoMarkers).some(marker => marker.corners.includes(point))
+    const isUsed = point.imagePoints.size > 0 || point.lockedXyz.some(coordinate => coordinate !== null) ||
+      isPartOfSomething(point)
     if (!isUsed) deleteWorldPoint(point)
   }
 
@@ -200,6 +208,19 @@ export function useDomainOperations(
     const { center } = circle
     project.removeCircle(circle)
     deleteHiddenPointIfUnused(center)
+  }
+
+  const deleteRectangle = (rectangle: Rectangle) => {
+    if (!project) return
+    const { corners, sides } = rectangle
+    rectangle.ownConstraints().forEach(deleteConstraint)
+    sides
+      .filter(side => side.referencingConstraints.size === 0 && side.coincidentPoints.size === 0 &&
+        !Array.from(project.circles).some(circle => circle.normalAlong === side))
+      .forEach(deleteLine)
+    corners
+      .filter(corner => project.worldPoints.has(corner) && !isPartOfSomething(corner))
+      .forEach(deleteWorldPoint)
   }
 
   const deleteWorldPoint = (worldPoint: WorldPoint) => {
@@ -482,6 +503,7 @@ export function useDomainOperations(
     createEdge,
     addOtherEnd,
     deleteCircle,
+    deleteRectangle,
     createLine,
     updateLine,
     deleteLine,

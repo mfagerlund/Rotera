@@ -1,9 +1,9 @@
 import type { EdgeSegment } from '../../entities/imagePoint'
 import { Viewpoint } from '../../entities/viewpoint'
 import { WorldPoint } from '../../entities/world-point'
-import type { ArucoMarker } from '../../entities/aruco-marker'
+import type { Project } from '../../entities/project'
 import type { CurveClickHandlers } from '../../hooks/useCurveClicks'
-import type { Circle } from '../../entities/circle'
+import type { EntitySelection, ISelectable } from '../../types/selectable'
 import { VanishingLine, VanishingLineAxis } from '../../entities/vanishing-line'
 
 export interface CanvasPoint {
@@ -49,13 +49,15 @@ import { ToolContext } from '../../types/tool-context'
 
 export interface ImageViewerPropsBase {
   image: Viewpoint
+  project: Project | null
+  /** Everything selected, of every kind */
+  selection: EntitySelection
+  hoveredEntity: ISelectable | null
   worldPoints: Set<WorldPoint>
   lineEntities?: Map<string, Line>
   selectedPoints: WorldPoint[]
   selectedLines?: Line[]
   constraintHighlightedPoints?: WorldPoint[]
-  hoveredConstraintId: string | null
-  hoveredWorldPoint?: WorldPoint | null
   placementMode?: { active: boolean; worldPoint: WorldPoint | null }
   isPointCreationActive?: boolean
   activeConstraintType?: string | null
@@ -72,6 +74,7 @@ export interface ImageViewerPropsBase {
 }
 
 export interface ImageViewerRenderState {
+  project: Project | null
   viewpoint: Viewpoint
   worldPoints: Set<WorldPoint>
   lines: Map<string, Line>
@@ -79,16 +82,9 @@ export interface ImageViewerRenderState {
   offset: CanvasOffset
   selectedPoints: WorldPoint[]
   selectedLines: Line[]
-  selectedVanishingLines: VanishingLine[]
-  markers: Set<ArucoMarker>
-  selectedMarkers: ArucoMarker[]
-  circles: Set<Circle>
-  selectedCircles: Circle[]
+  selection: EntitySelection
+  hoveredEntity: ISelectable | null
   constraintHighlightedPoints: WorldPoint[]
-  hoveredConstraintId: string | null
-  hoveredWorldPoint: WorldPoint | null
-  hoveredPoint: WorldPoint | null
-  hoveredLine: Line | null
   isDraggingPoint: boolean
   draggedPoint: WorldPoint | null
   isDragging: boolean

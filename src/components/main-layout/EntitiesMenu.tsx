@@ -5,7 +5,7 @@ import { faChevronDown, faListUl } from '@fortawesome/free-solid-svg-icons'
 import type { Project } from '../../entities/project'
 import type { EntityPopupKey } from '../../hooks/useMainLayoutState'
 import { useToolbarMenu } from '../../hooks/useToolbarMenu'
-import { getEntitySummaries } from './entity-summaries'
+import { ENTITY_KIND_NAMES, entityKind } from '../entities/entity-kinds'
 
 interface EntitiesMenuProps {
   project: Project
@@ -27,7 +27,7 @@ export const EntitiesMenu: React.FC<EntitiesMenuProps> = observer(({ project, on
         className="btn-file-menu"
         onClick={toggle}
         aria-expanded={isOpen}
-        title="World points, image points, lines and constraints in this project"
+        title="Lists of everything in this project"
       >
         <FontAwesomeIcon icon={faListUl} />
         <span>Entities</span>
@@ -35,22 +35,26 @@ export const EntitiesMenu: React.FC<EntitiesMenuProps> = observer(({ project, on
       </button>
       {isOpen && (
         <div className="file-menu-dropdown entities-menu-dropdown">
-          {getEntitySummaries(project).map(({ popup, label, icon, count, detail, disabled }) => (
-            <button
-              key={popup}
-              className="file-menu-item"
-              disabled={disabled}
-              onClick={() => {
-                setIsOpen(false)
-                onEntityPopupOpen(popup)
-              }}
-            >
-              <FontAwesomeIcon icon={icon} />
-              <span>{label}</span>
-              {detail && <span className="entities-menu-detail">{detail}</span>}
-              <span className="entities-menu-count">{count}</span>
-            </button>
-          ))}
+          {ENTITY_KIND_NAMES.map(kind => {
+            const definition = entityKind(kind)
+            const items = definition.items(project)
+            const detail = definition.detail?.(items, project)
+            return (
+              <button
+                key={kind}
+                className="file-menu-item"
+                onClick={() => {
+                  setIsOpen(false)
+                  onEntityPopupOpen(kind)
+                }}
+              >
+                <FontAwesomeIcon icon={definition.icon} />
+                <span>{definition.label}</span>
+                {detail && <span className="entities-menu-detail">{detail}</span>}
+                <span className="entities-menu-count">{items.length}</span>
+              </button>
+            )
+          })}
         </div>
       )}
     </div>

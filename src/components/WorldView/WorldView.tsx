@@ -16,10 +16,8 @@ import type { ProjectedPoint } from './types'
 export const WorldView = observer(React.forwardRef<WorldViewRef, WorldViewProps>(({
   project,
   selectedEntities,
-  hoveredConstraintId,
   onPointClick,
   onLineClick,
-  onPlaneClick,
   onCreatePoint,
   onMovePoint,
   onLineHover,

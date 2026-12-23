@@ -2,15 +2,14 @@
 import { useEffect } from 'react'
 import { WorldPoint } from '../entities/world-point'
 import { Line as LineEntity } from '../entities/line'
-import { VanishingLine } from '../entities/vanishing-line'
-import type { ArucoMarker } from '../entities/aruco-marker'
-import type { Circle } from '../entities/circle'
+import { ImagePoint } from '../entities/imagePoint'
 import { Viewpoint } from '../entities/viewpoint'
-import { Plane } from '../entities/plane'
-import { Constraint } from '../entities/constraint'
+import type { Project } from '../entities/project'
 import { CoplanarPointsConstraint } from '../entities/constraints/coplanar-points-constraint'
+import { deleteEntities, describeDeletion } from '../components/entities/deletion'
+import type { DomainOperations } from './useDomainOperations'
 import { ActiveTool } from './useMainLayoutState'
-import { ISelectable, SelectableType } from '../types/selectable'
+import { EntitySelection, ISelectable } from '../types/selectable'
 import { getSelectionPoints, MIN_COPLANAR_POINTS } from '../utils/selectionPoints'
 
 interface ConfirmOptions {
@@ -28,23 +27,30 @@ interface UseMainLayoutKeyboardParams {
   setActiveTool: (tool: ActiveTool) => void
   selectedPointEntities: WorldPoint[]
   selectedLineEntities: LineEntity[]
-  selectedPlaneEntities: Plane[]
-  selectedVanishingLineEntities: VanishingLine[]
-  getSelectedByType: <T extends ISelectable>(type: SelectableType) => T[]
+  selection: EntitySelection
+  project: Project | null
+  operations: DomainOperations
   confirm: (message: string, options?: ConfirmOptions) => Promise<boolean>
-  deleteConstraint: (constraint: Constraint) => void
-  deleteLine: (line: LineEntity) => void
-  deleteWorldPoint: (point: WorldPoint) => void
-  deleteArucoMarker: (marker: ArucoMarker) => void
-  deleteCircle: (circle: Circle) => void
-  deleteImagePointFromViewpoint: (worldPoint: WorldPoint, viewpoint: Viewpoint) => boolean
-  deleteVanishingLine: (vanishingLine: VanishingLine) => void
   clearSelection: () => void
   setEditingLine: (line: LineEntity | null) => void
   setEditingCoplanarConstraint: (constraint: CoplanarPointsConstraint | null) => void
   currentVanishingLineAxis: 'x' | 'y' | 'z'
   setCurrentVanishingLineAxis: (axis: 'x' | 'y' | 'z') => void
   currentViewpoint: Viewpoint | null
+}
+
+const TYPING_ELEMENTS = ['INPUT', 'TEXTAREA', 'SELECT']
+
+const isTyping = (): boolean => TYPING_ELEMENTS.includes(document.activeElement?.tagName ?? '')
+
+/** The selected entities, with the clicks of the selected points in the image on screen instead of the points themselves. */
+function entitiesToDelete({ items }: EntitySelection, currentViewpoint: Viewpoint | null): ISelectable[] {
+  const clicksOf = (entity: ISelectable): ImagePoint[] =>
+    currentViewpoint && entity instanceof WorldPoint
+      ? currentViewpoint.getImagePointsForWorldPoint(entity) as ImagePoint[]
+      : []
+  if (!items.some(entity => clicksOf(entity).length > 0)) return items
+  return Array.from(new Set(items.flatMap(entity => entity instanceof WorldPoint ? clicksOf(entity) : [entity])))
 }
 
 export function useMainLayoutKeyboard({
@@ -55,17 +61,10 @@ export function useMainLayoutKeyboard({
   setActiveTool,
   selectedPointEntities,
   selectedLineEntities,
-  selectedPlaneEntities,
-  selectedVanishingLineEntities,
-  getSelectedByType,
+  selection,
+  project,
+  operations,
   confirm,
-  deleteConstraint,
-  deleteLine,
-  deleteWorldPoint,
-  deleteArucoMarker,
-  deleteCircle,
-  deleteImagePointFromViewpoint,
-  deleteVanishingLine,
   clearSelection,
   setEditingLine,
   setEditingCoplanarConstraint,
@@ -93,62 +92,13 @@ export function useMainLayoutKeyboard({
       }
 
       // Delete key handling
-      if (event.key === 'Delete' && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
-        const selectedPoints = selectedPointEntities
-        const selectedLines = selectedLineEntities
-        const selectedPlanes = selectedPlaneEntities
-        const selectedVanishingLines = selectedVanishingLineEntities
-        const selectedConstraints = getSelectedByType('constraint')
-        const selectedMarkers = getSelectedByType<ArucoMarker>('arucoMarker')
-        const selectedCircles = getSelectedByType<Circle>('circle')
-
-        const totalSelected = selectedPoints.length + selectedLines.length + selectedPlanes.length + selectedVanishingLines.length + selectedConstraints.length + selectedMarkers.length + selectedCircles.length
-
-        if (totalSelected === 0) return
-
-        // When we have a current viewpoint and selected points, delete image points from that viewpoint
-        // (not the world points themselves, unless it's their last image point)
-        const hasPointsInCurrentView = currentViewpoint && selectedPoints.length > 0 &&
-          selectedPoints.some(point => currentViewpoint.getImagePointsForWorldPoint(point).length > 0)
-
-        // Build message
-        const parts: string[] = []
-        if (selectedPoints.length > 0) {
-          if (hasPointsInCurrentView) {
-            parts.push(`${selectedPoints.length} image point${selectedPoints.length > 1 ? 's' : ''} from current view`)
-          } else {
-            parts.push(`${selectedPoints.length} world point${selectedPoints.length > 1 ? 's' : ''}`)
-          }
-        }
-        if (selectedLines.length > 0) parts.push(`${selectedLines.length} line${selectedLines.length > 1 ? 's' : ''}`)
-        if (selectedVanishingLines.length > 0) parts.push(`${selectedVanishingLines.length} vanishing line${selectedVanishingLines.length > 1 ? 's' : ''}`)
-        if (selectedPlanes.length > 0) parts.push(`${selectedPlanes.length} plane${selectedPlanes.length > 1 ? 's' : ''}`)
-        if (selectedConstraints.length > 0) parts.push(`${selectedConstraints.length} constraint${selectedConstraints.length > 1 ? 's' : ''}`)
-        if (selectedMarkers.length > 0) parts.push(`${selectedMarkers.length} marker${selectedMarkers.length > 1 ? 's' : ''} with corner points in every image`)
-        if (selectedCircles.length > 0) parts.push(`${selectedCircles.length} circle${selectedCircles.length > 1 ? 's' : ''} with clicks in every image`)
-
-        const message = `Delete ${parts.join(', ')}?`
-
+      if (event.key === 'Delete' && !isTyping()) {
+        if (!project) return
+        const entities = entitiesToDelete(selection, currentViewpoint)
+        const message = describeDeletion(entities)
+        if (message === null) return
         if (await confirm(message, { variant: 'danger', confirmLabel: 'Delete', cancelLabel: 'Cancel' })) {
-          selectedConstraints.forEach(constraint => deleteConstraint(constraint as Constraint))
-          selectedLineEntities.forEach(line => deleteLine(line))
-          selectedVanishingLineEntities.forEach(vl => deleteVanishingLine(vl))
-          selectedMarkers.forEach(marker => deleteArucoMarker(marker))
-          selectedCircles.forEach(circle => deleteCircle(circle))
-          selectedPlanes.forEach(() => {
-            console.warn('Plane deletion not yet implemented')
-          })
-
-          // Delete image points from current viewpoint (not world points)
-          if (hasPointsInCurrentView && currentViewpoint) {
-            selectedPointEntities.forEach(point => {
-              deleteImagePointFromViewpoint(point, currentViewpoint)
-            })
-          } else {
-            // Fallback: delete world points if no current viewpoint
-            selectedPointEntities.forEach(point => deleteWorldPoint(point))
-          }
-
+          deleteEntities(entities, project, operations)
           clearSelection()
         }
         return
@@ -158,7 +108,7 @@ export function useMainLayoutKeyboard({
       if (event.ctrlKey || event.metaKey || event.altKey) return
 
       // Tool activation shortcuts (only if no input is focused)
-      if (document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
+      if (!isTyping()) {
         switch (event.key.toLowerCase()) {
           case 'w':
             setActiveTool(activeTool === 'point' ? 'select' : 'point')
@@ -230,16 +180,10 @@ export function useMainLayoutKeyboard({
     activeTool,
     selectedPointEntities,
     selectedLineEntities,
-    selectedPlaneEntities,
-    selectedVanishingLineEntities,
-    getSelectedByType,
+    selection,
+    project,
+    operations,
     confirm,
-    deleteConstraint,
-    deleteLine,
-    deleteWorldPoint,
-    deleteArucoMarker,
-    deleteImagePointFromViewpoint,
-    deleteVanishingLine,
     clearSelection,
     isConfirmDialogOpen,
     cancelPlacementMode,

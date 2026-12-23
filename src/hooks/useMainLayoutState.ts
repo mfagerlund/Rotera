@@ -5,6 +5,8 @@ import { Line as LineEntity } from '../entities/line'
 import { Viewpoint } from '../entities/viewpoint'
 import { CoplanarPointsConstraint } from '../entities/constraints/coplanar-points-constraint'
 import type { Project } from '../entities/project'
+import type { EntityKind } from '../components/entities/entity-kinds'
+import type { ISelectable } from '../types/selectable'
 
 export type ActiveTool = 'select' | 'point' | 'edgeCorner' | 'line' | 'plane' | 'circle' | 'edge' | 'rectangle' | 'loop' | 'vanishing' | 'orientationPaint'
 
@@ -19,10 +21,8 @@ export interface MainLayoutState {
   cancelPlacementMode: () => void
 
   // Hover state
-  hoveredWorldPoint: WorldPoint | null
-  setHoveredWorldPoint: (worldPoint: WorldPoint | null) => void
-  hoveredCoplanarConstraint: CoplanarPointsConstraint | null
-  setHoveredCoplanarConstraint: (constraint: CoplanarPointsConstraint | null) => void
+  hoveredEntity: ISelectable | null
+  setHoveredEntity: (entity: ISelectable | null) => void
 
   // Sidebar width
   leftSidebarWidth: number
@@ -58,21 +58,10 @@ export interface MainLayoutState {
   closeWorldPointEdit: () => void
 }
 
-const CLOSED_ENTITY_POPUPS = {
-  showWorldPointsPopup: false,
-  showLinesPopup: false,
-  showPlanesPopup: false,
-  showImagePointsPopup: false,
-  showConstraintsPopup: false,
-  showCoplanarConstraintsPopup: false,
-  showArucoMarkersPopup: false,
-  showCirclesPopup: false,
-  showVPQualityWindow: false,
-  showOptimizationPanel: false
-}
-
-export type EntityPopupKey = keyof typeof CLOSED_ENTITY_POPUPS
-export type EntityPopups = Record<EntityPopupKey, boolean>
+/** The list window of a kind of entity, or the optimization window. */
+export type EntityPopupKey = EntityKind | 'optimization'
+/** Windows that are not mentioned are closed. */
+export type EntityPopups = Partial<Record<EntityPopupKey, boolean>>
 
 export interface UseMainLayoutStateOptions {
   project: Project | null
@@ -99,8 +88,7 @@ export function useMainLayoutState(options: UseMainLayoutStateOptions = { projec
   }, [])
 
   // Hover state
-  const [hoveredWorldPoint, setHoveredWorldPoint] = useState<WorldPoint | null>(null)
-  const [hoveredCoplanarConstraint, setHoveredCoplanarConstraint] = useState<CoplanarPointsConstraint | null>(null)
+  const [hoveredEntity, setHoveredEntity] = useState<ISelectable | null>(null)
 
   // Sidebar width - stored in project
   const [leftSidebarWidth, setLeftSidebarWidthState] = useState(() => project?.leftSidebarWidth ?? 180)
@@ -148,7 +136,7 @@ export function useMainLayoutState(options: UseMainLayoutStateOptions = { projec
   const [editingCoplanarConstraint, setEditingCoplanarConstraint] = useState<CoplanarPointsConstraint | null>(null)
 
   // Entity popups
-  const [entityPopups, setEntityPopups] = useState<EntityPopups>(CLOSED_ENTITY_POPUPS)
+  const [entityPopups, setEntityPopups] = useState<EntityPopups>({})
 
   const setEntityPopup = useCallback((popup: EntityPopupKey, value: boolean) => {
     setEntityPopups(prev => ({ ...prev, [popup]: value }))
@@ -157,7 +145,7 @@ export function useMainLayoutState(options: UseMainLayoutStateOptions = { projec
   // Optimization trigger
   const [optimizeTrigger, setOptimizeTrigger] = useState(0)
   const triggerOptimization = useCallback(() => {
-    setEntityPopups(prev => ({ ...prev, showOptimizationPanel: true }))
+    setEntityPopups(prev => ({ ...prev, optimization: true }))
     setOptimizeTrigger(prev => prev + 1)
   }, [])
 
@@ -182,10 +170,8 @@ export function useMainLayoutState(options: UseMainLayoutStateOptions = { projec
     placementMode,
     startPlacementMode,
     cancelPlacementMode,
-    hoveredWorldPoint,
-    setHoveredWorldPoint,
-    hoveredCoplanarConstraint,
-    setHoveredCoplanarConstraint,
+    hoveredEntity,
+    setHoveredEntity,
     leftSidebarWidth,
     setLeftSidebarWidth,
     imageHeights,

@@ -1,33 +1,18 @@
-import React from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
-import { ArucoMarkersManager } from '../../ArucoMarkersManager'
+import { fireEvent, screen } from '@testing-library/react'
 import { createMarker } from '../../../calibration/apply-marker'
 import { Project } from '../../../entities/project'
+import { listRows as rows, renderList } from './list-test-helpers'
 
 function openList() {
   const project = Project.create('P')
   project.worldUnit = 'cm'
   const [first, second] = [1, 1].map(id => createMarker(project, id, 5, 'floor'))
-  const onSelectMarker = jest.fn()
-  const onDeleteMarker = jest.fn()
-  render(
-    <ArucoMarkersManager
-      isOpen
-      onClose={jest.fn()}
-      project={project}
-      selectedMarkers={[]}
-      onDeleteMarker={onDeleteMarker}
-      onDeleteAllMarkers={jest.fn()}
-      onSelectMarker={onSelectMarker}
-    />
-  )
-  return { first, second, onSelectMarker, onDeleteMarker }
+  return { first, second, onSelect: renderList('arucoMarker', project).onSelect }
 }
 
 const sizeInputs = () => screen.getAllByRole('spinbutton') as HTMLInputElement[]
-const rows = () => Array.from(document.querySelectorAll('tbody tr'))
 
-describe('ArucoMarkersManager', () => {
+describe('marker list', () => {
   it('lists each placement of a print with its size and whether it is the anchor', () => {
     openList()
     expect(rows().map(row => row.textContent)).toEqual([
@@ -38,17 +23,17 @@ describe('ArucoMarkersManager', () => {
   })
 
   it('renames in place, without selecting the row', () => {
-    const { second, onSelectMarker } = openList()
+    const { second, onSelect } = openList()
     const input = screen.getAllByRole('textbox')[1] as HTMLInputElement
     fireEvent.click(input)
     fireEvent.change(input, { target: { value: 'On the lid' } })
     expect(second.name).toBe('On the lid')
     expect(input.value).toBe('On the lid')
-    expect(onSelectMarker).not.toHaveBeenCalled()
+    expect(onSelect).not.toHaveBeenCalled()
   })
 
   it('takes a measured size when the field is left or Enter is pressed, without selecting the row', () => {
-    const { first, second, onSelectMarker } = openList()
+    const { first, second, onSelect } = openList()
     const [anchorSize, secondSize] = sizeInputs()
     fireEvent.click(anchorSize)
     fireEvent.change(anchorSize, { target: { value: '4.9' } })
@@ -61,7 +46,7 @@ describe('ArucoMarkersManager', () => {
     fireEvent.change(secondSize, { target: { value: '4.8' } })
     fireEvent.keyDown(secondSize, { key: 'Enter' })
     expect(second.size).toBe(4.8)
-    expect(onSelectMarker).not.toHaveBeenCalled()
+    expect(onSelect).not.toHaveBeenCalled()
   })
 
   it('goes back to the old size when the typed one is not a length', () => {
@@ -89,8 +74,8 @@ describe('ArucoMarkersManager', () => {
   })
 
   it('selects the clicked marker', () => {
-    const { first, onSelectMarker } = openList()
+    const { first, onSelect } = openList()
     fireEvent.click(screen.getByText('Anchor'))
-    expect(onSelectMarker).toHaveBeenCalledWith(first)
+    expect(onSelect).toHaveBeenCalledWith(first, false, false)
   })
 })

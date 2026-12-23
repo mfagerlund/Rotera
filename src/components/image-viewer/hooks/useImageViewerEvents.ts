@@ -4,7 +4,8 @@ import type { CurveClickHandlers } from '../../../hooks/useCurveClicks'
 import { WorldPoint } from '../../../entities/world-point'
 import { Line } from '../../../entities/line'
 import type { EdgeSegment } from '../../../entities/imagePoint'
-import { VanishingLine, VanishingLineAxis } from '../../../entities/vanishing-line'
+import type { VanishingLineAxis } from '../../../entities/vanishing-line'
+import type { ISelectable } from '../../../types/selectable'
 import { ImageViewerState, DragState, PointDragState, PrecisionDragState, VanishingLineDragState } from './useImageViewerState'
 import { UseSelectionManagerReturn } from './useSelectionManager'
 import { UseImageTransformReturn } from './useImageTransform'
@@ -36,12 +37,12 @@ export interface UseImageViewerEventsParams {
   onLineClick?: (lineEntity: Line, ctrlKey: boolean, shiftKey: boolean) => void
   onCreatePoint?: (u: number, v: number) => void
   onMovePoint?: (worldPoint: WorldPoint, u: number, v: number) => void
-  onPointHover?: (worldPoint: WorldPoint | null) => void
+  onEntityHover: (entity: ISelectable | null) => void
   onPointRightClick?: (worldPoint: WorldPoint) => void
   onLineRightClick?: (lineEntity: Line) => void
   onEmptySpaceClick?: (shiftKey: boolean) => void
   onCreateVanishingLine?: (p1: { u: number; v: number }, p2: { u: number; v: number }) => void
-  onVanishingLineClick?: (vanishingLine: VanishingLine, ctrlKey: boolean, shiftKey: boolean) => void
+  onEntityClick: (entity: ISelectable, ctrlKey: boolean, shiftKey: boolean) => void
   onMousePositionChange?: (position: { u: number; v: number } | null) => void
   onEscapePressed?: () => void
 }
@@ -79,12 +80,12 @@ export function useImageViewerEvents({
   onLineClick,
   onCreatePoint,
   onMovePoint,
-  onPointHover,
+  onEntityHover,
   onPointRightClick,
   onLineRightClick,
   onEmptySpaceClick,
   onCreateVanishingLine,
-  onVanishingLineClick,
+  onEntityClick,
   onMousePositionChange,
   onEscapePressed
 }: UseImageViewerEventsParams): UseImageViewerEventsReturn {
@@ -129,10 +130,9 @@ export function useImageViewerEvents({
     selectionManager,
     transform,
     precisionMode,
-    pointsOnlyMode: isLoopTraceActive,
     onPointClick,
     onLineClick,
-    onVanishingLineClick,
+    onEntityClick,
     onEmptySpaceClick,
     onCreatePoint,
     onPointRightClick,
@@ -183,7 +183,7 @@ export function useImageViewerEvents({
       } else if (placementMode.active && onCreatePoint) {
         clickHandlers.handlePlacementClick(x, y)
       } else {
-        const vanishingLinePart = clickHandlers.handleVanishingLinePartClick(x, y, event.ctrlKey, event.shiftKey)
+        const vanishingLinePart = clickHandlers.handleClick(x, y, event.ctrlKey, event.shiftKey)
         if (vanishingLinePart) {
           vanishingLineDragState.setDraggedVanishingLine(vanishingLinePart.line)
           vanishingLineDragState.setVanishingLineDragMode(vanishingLinePart.part)
@@ -197,7 +197,6 @@ export function useImageViewerEvents({
             }
           }
         }
-        clickHandlers.handleClick(x, y, event.ctrlKey, event.shiftKey)
       }
     }
   }, [
@@ -245,17 +244,7 @@ export function useImageViewerEvents({
       if (at) curveClickTool?.drag(at)
       pointDrag.handleHoverDuringPlacement(x, y)
 
-      const nearbyPoint = selectionManager.findNearbyPoint(x, y)
-      const nearbyLine = selectionManager.findNearbyLine(x, y)
-      const nearbyVanishingLine = selectionManager.findNearbyVanishingLine(x, y)
-
-      pointDragState.setHoveredPoint(nearbyPoint || null)
-      pointDragState.setHoveredLine(nearbyLine || null)
-      pointDragState.setHoveredVanishingLine(nearbyVanishingLine || null)
-
-      if (onPointHover) {
-        onPointHover(nearbyPoint || null)
-      }
+      onEntityHover(selectionManager.findNearbyEntity(x, y))
     }
   }, [
     canvasRef,
@@ -269,7 +258,7 @@ export function useImageViewerEvents({
     onMovePoint,
     curveClickTool,
     onMousePositionChange,
-    onPointHover,
+    onEntityHover,
     panAndZoom,
     pointDrag,
     vanishingLineDrag
@@ -303,13 +292,7 @@ export function useImageViewerEvents({
     imageViewerState.setCurrentMousePos(null)
     curveClickTool?.release()
     panAndZoom.stopPan()
-    pointDragState.setHoveredPoint(null)
-    pointDragState.setHoveredLine(null)
-    pointDragState.setHoveredVanishingLine(null)
-
-    if (onPointHover) {
-      onPointHover(null)
-    }
+    onEntityHover(null)
 
     if (onMousePositionChange) {
       onMousePositionChange(null)
@@ -317,7 +300,7 @@ export function useImageViewerEvents({
 
     pointDrag.stopPointDrag()
     vanishingLineDrag.stopVanishingLineDrag()
-  }, [imageViewerState, curveClickTool, pointDragState, onPointHover, onMousePositionChange, panAndZoom, pointDrag, vanishingLineDrag])
+  }, [imageViewerState, curveClickTool, onEntityHover, onMousePositionChange, panAndZoom, pointDrag, vanishingLineDrag])
 
   const handleContextMenu = useCallback((event: React.MouseEvent) => {
     const canvas = canvasRef.current

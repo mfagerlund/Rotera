@@ -41,7 +41,6 @@ export const useConstraints = (
 ) => {
   const [activeConstraintType, setActiveConstraintType] = useState<string | null>(null)
   const [constraintParameters, setConstraintParameters] = useState<ConstraintParameterMap>({})
-  const [hoveredConstraintId, setHoveredConstraintId] = useState<string | null>(null)
 
   // Get all constraints with enabled/disabled status
   const getAllConstraints = useCallback((selected: ISelectable[]): AvailableConstraint[] => {
@@ -468,7 +467,6 @@ export const useConstraints = (
     // State
     activeConstraintType,
     constraintParameters,
-    hoveredConstraintId,
     constraints,
 
     // Actions
@@ -478,7 +476,6 @@ export const useConstraints = (
     updateParameter,
     applyConstraint,
     cancelConstraintCreation,
-    setHoveredConstraintId,
 
     // Constraint management
     editConstraint: onUpdateConstraint,

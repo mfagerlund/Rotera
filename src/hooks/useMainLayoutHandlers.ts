@@ -2,7 +2,6 @@
 import { useCallback } from 'react'
 import { WorldPoint } from '../entities/world-point'
 import { Line as LineEntity } from '../entities/line'
-import { Plane } from '../entities/plane'
 import { ActiveTool } from './useMainLayoutState'
 import { ISelectable } from '../types/selectable'
 
@@ -92,15 +91,6 @@ export function useMainLayoutHandlers({
     handleEntityClick(line, ctrlKey, shiftKey)
   }, [editingLine, handleEntityClick, activeTool])
 
-  // Plane click handler
-  const handlePlaneClick = useCallback((
-    plane: Plane,
-    ctrlKey: boolean,
-    shiftKey: boolean
-  ) => {
-    handleEntityClick(plane, ctrlKey, shiftKey)
-  }, [handleEntityClick])
-
   // Empty space click handler
   const handleEmptySpaceClick = useCallback((shiftKey: boolean) => {
     // Don't clear selection when loop or orientationPaint tools are active
@@ -115,7 +105,6 @@ export function useMainLayoutHandlers({
   return {
     handleEnhancedPointClick,
     handleEnhancedLineClick,
-    handlePlaneClick,
     handleEmptySpaceClick
   }
 }

@@ -1,6 +1,8 @@
 import React, { RefObject } from 'react'
 import { CanvasPoint, ImageCoords, CanvasToImage } from '../types'
+import { VanishingLine } from '../../../entities/vanishing-line'
 import { WorldPoint } from '../../../entities/world-point'
+import type { ISelectable } from '../../../types/selectable'
 import { UseImageViewerEventsReturn } from '../hooks/useImageViewerEvents'
 import { getDraggingWorldPoint, getDragAction, clearDraggingWorldPoint } from '../../../utils/dragContext'
 import { getEntityKey } from '../../../utils/entityKeys'
@@ -50,9 +52,7 @@ interface ImageCanvasProps {
   isDragging: boolean
   isDraggingVanishingLine: boolean
   isDraggingPoint: boolean
-  hoveredVanishingLine: boolean
-  hoveredPoint: WorldPoint | null
-  hoveredLine: boolean
+  hoveredEntity: ISelectable | null
   placementModeActive: boolean
   isCtrlKeyPressed: boolean
   isDragOverTarget: boolean
@@ -79,9 +79,7 @@ export const ImageCanvas: React.FC<ImageCanvasProps> = ({
   isDragging,
   isDraggingVanishingLine,
   isDraggingPoint,
-  hoveredVanishingLine,
-  hoveredPoint,
-  hoveredLine,
+  hoveredEntity,
   placementModeActive,
   isCtrlKeyPressed,
   isDragOverTarget,
@@ -106,9 +104,8 @@ export const ImageCanvas: React.FC<ImageCanvasProps> = ({
     if (isDragging) return 'grabbing'
     if (isDraggingVanishingLine) return 'none'
     if (isDraggingPoint) return 'none'
-    if (hoveredVanishingLine) return 'grab'
-    if (hoveredPoint && onMovePoint) return 'grab'
-    if (hoveredPoint || hoveredLine) return 'pointer'
+    if (hoveredEntity instanceof VanishingLine || (hoveredEntity instanceof WorldPoint && onMovePoint)) return 'grab'
+    if (hoveredEntity) return 'pointer'
     if (placementModeActive) return 'copy'
     if (isCtrlKeyPressed) return 'grab'
     return 'crosshair'

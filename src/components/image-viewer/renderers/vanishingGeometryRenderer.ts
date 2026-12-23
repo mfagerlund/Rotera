@@ -1,4 +1,5 @@
 import { RenderParams, AXIS_COLORS } from './types'
+import { HOVER_COLOR, strokeOutline } from './curveDrawing'
 import { computeVanishingPoint, validateLineQuality, collectDirectionConstrainedLines, VPLineData } from '../../../optimization/vanishing-points'
 import { VanishingLine, VanishingLineAxis } from '../../../entities/vanishing-line'
 
@@ -9,7 +10,8 @@ export function renderVanishingLines(params: RenderParams): void {
     viewpoint,
     scale,
     offset,
-    selectedVanishingLines,
+    selection,
+    hoveredEntity,
     isDraggingVanishingLine,
     draggedVanishingLine,
     visibility
@@ -49,7 +51,7 @@ export function renderVanishingLines(params: RenderParams): void {
       const x2 = vanishingLine.p2.u * scale + offset.x
       const y2 = vanishingLine.p2.v * scale + offset.y
 
-      const isSelected = selectedVanishingLines.some(vl => vl === vanishingLine)
+      const isSelected = selection.has(vanishingLine)
       const isBeingDragged = isDraggingVanishingLine && draggedVanishingLine === vanishingLine
 
       const axisColor = vanishingLine.getColor()
@@ -59,6 +61,12 @@ export function renderVanishingLines(params: RenderParams): void {
       // Dash-dot pattern to distinguish VLs from regular lines
       const dashDotPattern = [10, 5, 2, 5]
       ctx.setLineDash(dashDotPattern)
+
+      if (hoveredEntity === vanishingLine && !isSelected) {
+        ctx.setLineDash([])
+        strokeOutline(ctx, [{ x: x1, y: y1 }, { x: x2, y: y2 }], HOVER_COLOR, lineWidth + 3)
+        ctx.setLineDash(dashDotPattern)
+      }
 
       // Draw selection highlight (glow effect) behind the line - solid for visibility
       if (isSelected) {

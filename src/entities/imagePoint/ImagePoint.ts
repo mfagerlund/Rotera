@@ -62,7 +62,7 @@ export class ImagePoint implements ISelectable, IImagePoint, ISerializable<Image
     }
 
     getType(): SelectableType {
-        return 'imagePoint' as SelectableType
+        return 'imagePoint'
     }
 
     getName(): string {

@@ -1,6 +1,11 @@
-import { fireEvent, renderHook } from '@testing-library/react'
+import { act, fireEvent, renderHook } from '@testing-library/react'
 import { Line } from '../../entities/line'
 import { WorldPoint } from '../../entities/world-point'
+import { Project } from '../../entities/project'
+import { Viewpoint } from '../../entities/viewpoint'
+import { ImagePoint } from '../../entities/imagePoint'
+import { EntitySelection, type ISelectable } from '../../types/selectable'
+import { useDomainOperations } from '../useDomainOperations'
 import { useMainLayoutKeyboard } from '../useMainLayoutKeyboard'
 import type { ActiveTool } from '../useMainLayoutState'
 
@@ -10,7 +15,22 @@ const [a, b, c, d] = ['A', 'B', 'C', 'D'].map(point)
 const setActiveTool = jest.fn<void, [ActiveTool]>()
 const setEditingCoplanarConstraint = jest.fn()
 
-function renderKeyboard(activeTool: ActiveTool, points: WorldPoint[] = [], lines: Line[] = []) {
+const project = Project.create('Keys')
+const clearSelection = jest.fn()
+const confirm = jest.fn<Promise<boolean>, [string]>()
+
+interface KeyboardSetup {
+  project?: Project
+  others?: ISelectable[]
+  currentViewpoint?: Viewpoint | null
+}
+
+function renderKeyboard(
+  activeTool: ActiveTool,
+  points: WorldPoint[] = [],
+  lines: Line[] = [],
+  { project: shown = project, others = [], currentViewpoint = null }: KeyboardSetup = {}
+) {
   renderHook(() => useMainLayoutKeyboard({
     isConfirmDialogOpen: false,
     placementMode: { active: false, worldPoint: null },
@@ -19,23 +39,16 @@ function renderKeyboard(activeTool: ActiveTool, points: WorldPoint[] = [], lines
     setActiveTool,
     selectedPointEntities: points,
     selectedLineEntities: lines,
-    selectedPlaneEntities: [],
-    selectedVanishingLineEntities: [],
-    getSelectedByType: () => [],
-    confirm: jest.fn(),
-    deleteConstraint: jest.fn(),
-    deleteLine: jest.fn(),
-    deleteWorldPoint: jest.fn(),
-    deleteArucoMarker: jest.fn(),
-    deleteCircle: jest.fn(),
-    deleteImagePointFromViewpoint: jest.fn(),
-    deleteVanishingLine: jest.fn(),
-    clearSelection: jest.fn(),
+    selection: new EntitySelection([...points, ...lines, ...others]),
+    project: shown,
+    operations: useDomainOperations(shown, jest.fn()),
+    confirm,
+    clearSelection,
     setEditingLine: jest.fn(),
     setEditingCoplanarConstraint,
     currentVanishingLineAxis: 'x',
     setCurrentVanishingLineAxis: jest.fn(),
-    currentViewpoint: null
+    currentViewpoint
   }))
 }
 
@@ -107,5 +120,60 @@ describe('P, the Coplanar tool', () => {
     fireEvent.keyDown(window, { key: 'p' })
     expect(setActiveTool.mock.calls).toEqual([['select']])
     expect(setEditingCoplanarConstraint).toHaveBeenCalledWith(null)
+  })
+})
+
+describe('the Delete key', () => {
+  const pressDelete = () => act(async () => { fireEvent.keyDown(window, { key: 'Delete' }) })
+
+  function clickedPoint() {
+    const shown = Project.create('Delete')
+    const point = WorldPoint.create('P', { lockedXyz: [null, null, null] })
+    shown.addWorldPoint(point)
+    const viewpoints = ['V1', 'V2'].map(name => {
+      const viewpoint = Viewpoint.create(name, `${name}.jpg`, '', 100, 100)
+      shown.addViewpoint(viewpoint)
+      const click = ImagePoint.create(point, viewpoint, 10, 10)
+      point.addImagePoint(click)
+      viewpoint.addImagePoint(click)
+      shown.addImagePoint(click)
+      return viewpoint
+    })
+    return { shown, point, viewpoints }
+  }
+
+  it('does nothing without a selection', async () => {
+    renderKeyboard('select')
+    await pressDelete()
+    expect(confirm).not.toHaveBeenCalled()
+  })
+
+  it('keeps everything when the question is answered no', async () => {
+    const { shown, point } = clickedPoint()
+    confirm.mockResolvedValue(false)
+    renderKeyboard('select', [point], [], { project: shown })
+    await pressDelete()
+    expect(shown.worldPoints.has(point)).toBe(true)
+    expect(clearSelection).not.toHaveBeenCalled()
+  })
+
+  it('deletes only the clicks in the image on screen', async () => {
+    const { shown, point, viewpoints } = clickedPoint()
+    confirm.mockResolvedValue(true)
+    renderKeyboard('select', [point], [], { project: shown, currentViewpoint: viewpoints[0] })
+    await pressDelete()
+    expect(confirm.mock.calls[0][0]).toBe('Delete image point "P @ V1"?')
+    expect(viewpoints.map(viewpoint => viewpoint.imagePoints.size)).toEqual([0, 1])
+    expect(shown.worldPoints.has(point)).toBe(true)
+    expect(clearSelection).toHaveBeenCalled()
+  })
+
+  it('deletes the point itself when no image shows it', async () => {
+    const { shown, point } = clickedPoint()
+    confirm.mockResolvedValue(true)
+    renderKeyboard('select', [point], [], { project: shown })
+    await pressDelete()
+    expect(shown.worldPoints.size).toBe(0)
+    expect(shown.imagePoints.size).toBe(0)
   })
 })

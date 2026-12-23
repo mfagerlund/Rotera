@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
+import { reaction } from 'mobx'
 import { observer } from 'mobx-react-lite'
 import { useEntityProject } from '../../hooks/useEntityProject'
 import { useDomainOperations } from '../../hooks/useDomainOperations'
@@ -20,11 +21,8 @@ import type { Circle } from '../../entities/circle'
 import { useCircleTool } from '../../hooks/useCircleTool'
 import { useEdgeTool } from '../../hooks/useEdgeTool'
 import { useRectangleTool } from '../../hooks/useRectangleTool'
-import type { ArucoMarker } from '../../entities/aruco-marker'
-import { Plane } from '../../entities/plane'
-import type { Constraint } from '../../entities/constraints'
-import { CoplanarPointsConstraint } from '../../entities/constraints/coplanar-points-constraint'
-import type { ISelectable } from '../../types/selectable'
+import { ImagePoint } from '../../entities/imagePoint'
+import { Constraint, getConstraintPoints } from '../../entities/constraints'
 import { COMPONENT_OVERLAY_EVENT, isComponentOverlayEnabled, setComponentOverlayEnabled } from '../../utils/componentNameOverlay'
 import { useConfirm } from '../ConfirmDialog'
 import { getEntityKey } from '../../utils/entityKeys'
@@ -39,6 +37,7 @@ import SplitWorkspace from './SplitWorkspace'
 import { LeftPanel, LeftPanelRef } from './LeftPanel'
 import { RightPanel } from './RightPanel'
 import { BottomPanel } from './BottomPanel'
+import { isInProject, type EntityListContext } from '../entities/entity-kinds'
 import { StatusBar } from './StatusBar'
 import { VisibilitySettings, LockSettings, DEFAULT_VIEW_SETTINGS } from '../../types/visibility'
 import { ToolContext, SELECT_TOOL_CONTEXT, LINE_TOOL_CONTEXT, VANISHING_LINE_TOOL_CONTEXT, EDGE_CORNER_TOOL_CONTEXT, CIRCLE_TOOL_CONTEXT, EDGE_TOOL_CONTEXT, RECTANGLE_TOOL_CONTEXT, LOOP_TOOL_CONTEXT } from '../../types/tool-context'
@@ -162,9 +161,6 @@ interface MainLayoutProps {
   onReturnToBrowser?: () => void
 }
 
-const NO_MARKERS = new Set<ArucoMarker>()
-const NO_CIRCLES = new Set<Circle>()
-
 export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, onDocumentChange, onReturnToBrowser }) => {
   const {
     project,
@@ -175,33 +171,29 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     error
   } = useEntityProject()
 
+  const operations = useDomainOperations(project, setProject)
   const {
     createWorldPoint,
-    renameWorldPoint,
     deleteWorldPoint,
-    deleteArucoMarker,
     createCircle,
     createEdge,
     addOtherEnd,
-    deleteCircle,
     createLine,
     updateLine,
     deleteLine,
-    deleteVanishingLine,
     addImage,
     renameImage,
     deleteImage,
     getImagePointCount,
     addImagePointToWorldPoint,
     moveImagePoint,
-    deleteImagePointFromViewpoint,
     getSelectedPointsInImage,
     copyPointsFromImageToImage,
     addConstraint,
     deleteConstraint,
     clearProject,
     removeDuplicateImagePoints
-  } = useDomainOperations(project, setProject)
+  } = operations
 
   // Constraint update function - constraints are MobX observables, so we just mutate them
   const updateConstraint = useCallback((constraint: Constraint, updates: { name?: string; parameters?: Record<string, unknown> }) => {
@@ -253,10 +245,8 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     placementMode,
     startPlacementMode,
     cancelPlacementMode,
-    hoveredWorldPoint,
-    setHoveredWorldPoint,
-    hoveredCoplanarConstraint,
-    setHoveredCoplanarConstraint,
+    hoveredEntity,
+    setHoveredEntity,
     leftSidebarWidth,
     setLeftSidebarWidth,
     imageHeights,
@@ -312,7 +302,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
 
   useEffect(() => {
     if (activeTool === 'vanishing') {
-      setEntityPopup('showVPQualityWindow', true)
+      setEntityPopup('vanishingLine', true)
     }
   }, [activeTool, setEntityPopup])
 
@@ -344,19 +334,31 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
 
   const constraints = Array.from(project?.constraints || [])
   const worldPointsArray = Array.from(worldPointsMap.values())
-  const linesArray = Array.from(linesMap.values())
   const viewpointsArray = Array.from(viewpointsMap.values())
 
   const {
     selection,
-    selectionSummary,
     handleEntityClick,
     addToSelection,
     clearSelection,
     selectAllByType,
-    getSelectedByType,
-    selectionStats
+    keepSelected,
+    getSelectedByType
   } = useSelection()
+
+  // Whatever removes an entity, the selection and the hover let go of it
+  useEffect(() => {
+    if (!project) return
+    return reaction(
+      () => [...selection.items, ...(hoveredEntity ? [hoveredEntity] : [])].filter(entity => !isInProject(entity, project)),
+      gone => {
+        if (gone.length === 0) return
+        keepSelected(entity => isInProject(entity, project))
+        if (hoveredEntity && gone.includes(hoveredEntity)) setHoveredEntity(null)
+      },
+      { fireImmediately: true }
+    )
+  }, [project, selection, hoveredEntity, keepSelected, setHoveredEntity])
 
   const {
     getAvailableConstraints,
@@ -367,9 +369,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     updateParameter,
     applyConstraint,
     cancelConstraintCreation,
-    isConstraintComplete,
-    hoveredConstraintId,
-    setHoveredConstraintId
+    isConstraintComplete
   } = useConstraints(
     constraints,
     addConstraint,
@@ -419,20 +419,17 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
 
   const selectedLineEntities = getSelectedByType<LineEntity>('line')
   const selectedPointEntities = getSelectedByType<WorldPoint>('point')
-  const selectedPlaneEntities = getSelectedByType<Plane>('plane')
-  const selectedVanishingLineEntities = getSelectedByType<VanishingLine>('vanishingLine')
-  const selectedMarkers = getSelectedByType<ArucoMarker>('arucoMarker')
   const selectedCircles = getSelectedByType<Circle>('circle')
-  const selectedConstraintEntities = getSelectedByType<Constraint>('constraint')
-  const selectedCoplanarConstraints = selectedConstraintEntities.filter(
-    (c): c is CoplanarPointsConstraint => c instanceof CoplanarPointsConstraint
-  )
+  const hoveredWorldPoint = hoveredEntity instanceof WorldPoint ? hoveredEntity : null
+  // Constraints and image points have no outline of their own: the image shows them on their points
   const constraintHighlightedPoints = useMemo(() => {
     const points = new Set<WorldPoint>()
-    selectedCoplanarConstraints.forEach(c => c.points.forEach(p => points.add(p)))
+    for (const entity of hoveredEntity ? [...selection.items, hoveredEntity] : selection.items) {
+      if (entity instanceof Constraint) getConstraintPoints(entity).forEach(point => points.add(point))
+      else if (entity instanceof ImagePoint && entity.viewpoint === currentImage) points.add(entity.worldPoint as WorldPoint)
+    }
     return Array.from(points)
-  }, [selectedCoplanarConstraints])
-  const selectedEntities = [...selectedPointEntities, ...selectedLineEntities, ...selectedPlaneEntities, ...selectedVanishingLineEntities, ...selectedMarkers, ...selectedCircles] as ISelectable[]
+  }, [selection, hoveredEntity, currentImage])
 
   const handleEditLineOpen = useCallback((line: LineEntity) => {
     setEditingLine(line)
@@ -459,24 +456,10 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     setActiveTool('select')
   }, [deleteLine, setEditingLine, setActiveTool])
 
-  const handleWorldPointUpdate = useCallback((updatedPoint: WorldPoint) => {
-    if (updatedPoint.getName() !== updatedPoint.getName()) {
-      renameWorldPoint(updatedPoint, updatedPoint.getName())
-    }
-  }, [renameWorldPoint])
-
   // Bottom panel handlers
   const bottomPanelHandlers = useBottomPanelHandlers({
-    project,
-    deleteLine,
-    deleteConstraint,
     deleteWorldPoint,
-    deleteArucoMarker,
-    deleteCircle,
-    deleteImagePointFromViewpoint,
-    handleEntityClick: (entity: unknown, ctrlKey: boolean, shiftKey: boolean) => handleEntityClick(entity as ISelectable, ctrlKey, shiftKey),
-    handleEditLineOpen,
-    setEntityPopup,
+    handleEntityClick,
     setEditingCoplanarConstraint,
     setActiveTool,
     closeWorldPointEdit,
@@ -496,15 +479,14 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
 
     if (hasExistingOptimization || !canOptimize) {
       // Show existing solve, or show panel with status details if can't optimize
-      setEntityPopup('showOptimizationPanel', true)
+      setEntityPopup('optimization', true)
     } else {
       // No existing solve and can optimize - trigger new optimization
-      bottomPanelHandlers.handleOptimizationStart()
       triggerOptimization()
     }
-  }, [project, triggerOptimization, bottomPanelHandlers, setEntityPopup])
+  }, [project, triggerOptimization, setEntityPopup])
 
-  const { handleEnhancedPointClick, handleEnhancedLineClick, handlePlaneClick, handleEmptySpaceClick } = useMainLayoutHandlers({
+  const { handleEnhancedPointClick, handleEnhancedLineClick, handleEmptySpaceClick } = useMainLayoutHandlers({
     activeTool,
     setActiveTool,
     selectedPointEntities,
@@ -514,11 +496,6 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     editingLine,
     setEditingLine
   })
-
-  const handleVanishingLineClick = useCallback((vanishingLine: VanishingLine, ctrlKey: boolean, shiftKey: boolean) => {
-    handleEntityClick(vanishingLine, ctrlKey, shiftKey)
-    setEntityPopup('showVPQualityWindow', true)
-  }, [handleEntityClick, setEntityPopup])
 
   const createWorldPointAt = useCallback((viewpoint: Viewpoint, u: number, v: number, cornerEdges?: CornerEdges) => {
     const wpNumber = getNextWorldPointNumber(worldPointsArray)
@@ -669,11 +646,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     optimizationStatus: 'idle'
   }
 
-  useSelectionKeyboard(
-    () => {},
-    clearSelection,
-    () => {}
-  )
+  useSelectionKeyboard(clearSelection)
 
   useMainLayoutKeyboard({
     isConfirmDialogOpen,
@@ -683,17 +656,10 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     setActiveTool,
     selectedPointEntities,
     selectedLineEntities,
-    selectedPlaneEntities,
-    selectedVanishingLineEntities,
-    getSelectedByType,
+    selection,
+    project,
+    operations,
     confirm,
-    deleteConstraint,
-    deleteLine,
-    deleteWorldPoint,
-    deleteArucoMarker,
-    deleteCircle,
-    deleteImagePointFromViewpoint,
-    deleteVanishingLine,
     clearSelection,
     setEditingLine,
     setEditingCoplanarConstraint,
@@ -707,12 +673,11 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
       image={currentImage || null}
       imageViewerRef={imageViewerRef}
       worldPoints={worldPointsMap}
-      lines={linesMap}
+      lineEntities={linesMap}
       selectedPoints={selectedPointEntities}
       selectedLines={selectedLineEntities}
       constraintHighlightedPoints={constraintHighlightedPoints}
-      hoveredConstraintId={hoveredConstraintId}
-      hoveredWorldPoint={hoveredWorldPoint}
+      hoveredEntity={hoveredEntity}
       placementMode={placementMode}
       activeConstraintType={activeConstraintType}
       constructionPreview={shownPreview}
@@ -725,16 +690,13 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
       onCreateVanishingLine={handleCreateVanishingLine}
       onPointClick={handleEnhancedPointClick}
       onLineClick={handleEnhancedLineClick}
-      onVanishingLineClick={handleVanishingLineClick}
-      selectedVanishingLines={selectedVanishingLineEntities}
-      markers={project?.arucoMarkers ?? NO_MARKERS}
-      selectedMarkers={selectedMarkers}
-      circles={project?.circles ?? NO_CIRCLES}
-      selectedCircles={selectedCircles}
+      onEntityClick={handleEntityClick}
+      onEntityHover={setHoveredEntity}
+      selection={selection}
+      project={project}
       onCreatePoint={handleImageClick}
       onMovePoint={handleMovePoint}
       onPlaceWorldPoint={handlePlaceWorldPointOnCurrentImage}
-      onPointHover={setHoveredWorldPoint}
       onPointRightClick={openWorldPointEdit}
       visibility={project?.viewSettings.visibility || DEFAULT_VIEW_SETTINGS.visibility}
       locking={project?.viewSettings.locking || DEFAULT_VIEW_SETTINGS.locking}
@@ -767,15 +729,12 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     selectedLineEntities,
     selectedPointEntities,
     constraintHighlightedPoints,
-    setHoveredWorldPoint,
-    hoveredConstraintId,
-    hoveredWorldPoint,
+    setHoveredEntity,
+    hoveredEntity,
     linesMap,
     handleRequestAddImage,
-    handleVanishingLineClick,
-    selectedMarkers,
-    selectedCircles,
-    selectedVanishingLineEntities,
+    handleEntityClick,
+    selection,
     handleCreateVanishingLine,
     currentVanishingLineAxis,
     project,
@@ -794,11 +753,9 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
       <WorldWorkspace
         project={project}
         worldViewRef={worldViewRef}
-        selectedEntities={selectedEntities}
-        hoveredConstraintId={hoveredConstraintId}
+        selectedEntities={selection.items}
         onPointClick={handleEnhancedPointClick}
         onLineClick={handleEnhancedLineClick}
-        onPlaneClick={handlePlaneClick}
         onPointRightClick={openWorldPointEdit}
         onLineRightClick={handleEditLineOpen}
       />
@@ -806,10 +763,8 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
   }, [
     handleEnhancedLineClick,
     handleEnhancedPointClick,
-    handlePlaneClick,
-    hoveredConstraintId,
     project,
-    selectedEntities
+    selection
   ])
 
   const handleSplitRatioChange = useCallback((ratio: number) => {
@@ -835,6 +790,19 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
         </div>
       </div>
     )
+  }
+
+  const listContext: EntityListContext = {
+    project,
+    currentViewpoint,
+    operations,
+    editWorldPoint: openWorldPointEdit,
+    editLine: handleEditLineOpen,
+    editCircle: bottomPanelHandlers.handleEditCircle,
+    editCoplanarConstraint: bottomPanelHandlers.handleEditCoplanarConstraint,
+    markEdge: bottomPanelHandlers.handleMarkEdge,
+    startPlacement: startPlacementMode,
+    addImagePoint: handlePlaceWorldPoint
   }
 
   return (
@@ -887,7 +855,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
                 onImageHeightChange={handleImageHeightChange}
                 imageSortOrder={imageSortOrder}
                 onImageReorder={handleImageReorder}
-                onWorldPointHover={setHoveredWorldPoint}
+                onWorldPointHover={setHoveredEntity}
                 onWorldPointClick={handleEnhancedPointClick}
                 onWorldPointRightClick={openWorldPointEdit}
                 onViewFromCamera={(viewpoint) => panelHandlers.handleViewFromCamera(viewpoint, workspaceActions)}
@@ -902,7 +870,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
               </div>
 
               <RightPanel
-                selectedEntities={selectedEntities}
+                selectedEntities={selection.items}
                 activeTool={activeTool}
                 onToolChange={setActiveTool}
                 allWorldPoints={worldPointsArray}
@@ -910,7 +878,6 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
                 onCreatePoint={(imageId: string, u: number, v: number) => handleImageClick(u, v)}
                 onCreateLine={panelHandlers.handleCreateLineFromPanel}
                 onCreateConstraint={addConstraint}
-                onCreatePlane={(definition) => {}}
                 onConstructionPreviewChange={setConstructionPreview}
                 onClearSelection={clearSelection}
                 onSelectWorldPoint={(wp: WorldPoint) => handleEntityClick(wp, false, false)}
@@ -953,7 +920,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
               imageInfo={imageInfo}
               worldInfo={worldInfo}
               project={project}
-              selectionStats={selectionStats}
+              selection={selection}
               mousePosition={mousePosition}
               showComponentNames={showComponentNames}
               onEntityPopupOpen={openEntityPopup}
@@ -968,72 +935,18 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
       <BottomPanel
         entityPopups={entityPopups}
         onClosePopup={(popup) => setEntityPopup(popup, false)}
+        listContext={listContext}
+        selection={selection}
+        onSelect={handleEntityClick}
+        hoveredEntity={hoveredEntity}
+        onHover={setHoveredEntity}
         optimizeTrigger={optimizeTrigger}
-        linesMap={linesMap}
-        allWorldPoints={worldPointsArray}
-        selectedLines={selectedLineEntities}
-        onEditLine={bottomPanelHandlers.handleEditLine}
-        onDeleteLine={deleteLine}
-        onDeleteAllLines={bottomPanelHandlers.handleDeleteAllLines}
-        onUpdateLine={updateLine}
-        onToggleLineVisibility={(line) => {}}
-        onSelectLine={bottomPanelHandlers.handleSelectLine}
-        onCreateLine={createLine}
-        selectedPlanes={selectedPlaneEntities}
-        onEditPlane={(plane) => {}}
-        onDeletePlane={(plane) => {}}
-        onTogglePlaneVisibility={(plane) => {}}
-        onSelectPlane={(plane) => {}}
-        worldPointsMap={worldPointsMap}
-        viewpointsMap={viewpointsMap}
-        onEditImagePoint={(ref) => {}}
-        onDeleteAllImagePoints={bottomPanelHandlers.handleDeleteAllImagePoints}
-        onSelectImagePoint={(ref) => {}}
-        constraints={constraints}
-        allLines={linesArray}
-        onEditConstraint={(constraint) => {}}
-        onDeleteConstraint={deleteConstraint}
-        onDeleteAllConstraints={bottomPanelHandlers.handleDeleteAllConstraints}
-        onSelectConstraint={(constraint) => {}}
-        onEditCoplanarConstraint={bottomPanelHandlers.handleEditCoplanarConstraint}
-        onDeleteCoplanarConstraint={deleteConstraint}
-        onDeleteAllCoplanarConstraints={bottomPanelHandlers.handleDeleteAllCoplanarConstraints}
-        onSelectCoplanarConstraint={bottomPanelHandlers.handleSelectCoplanarConstraint}
-        onHoverCoplanarConstraint={setHoveredCoplanarConstraint}
-        selectedCoplanarConstraints={selectedCoplanarConstraints}
-        selectedMarkers={selectedMarkers}
-        onDeleteArucoMarker={deleteArucoMarker}
-        onDeleteAllArucoMarkers={bottomPanelHandlers.handleDeleteAllArucoMarkers}
-        onSelectArucoMarker={bottomPanelHandlers.handleSelectArucoMarker}
-        selectedCircles={selectedCircles}
-        onMarkEdge={bottomPanelHandlers.handleMarkEdge}
-        onEditCircle={bottomPanelHandlers.handleEditCircle}
-        onDeleteCircle={deleteCircle}
-        onDeleteAllCircles={bottomPanelHandlers.handleDeleteAllCircles}
-        onSelectCircle={bottomPanelHandlers.handleSelectCircle}
-        hoveredCoplanarConstraint={hoveredCoplanarConstraint}
-        project={project}
-        onOptimizationStart={bottomPanelHandlers.handleOptimizationStart}
         onOptimizationComplete={bottomPanelHandlers.handleOptimizationComplete}
-        onSelectWorldPoint={bottomPanelHandlers.handleSelectWorldPoint}
-        onHoverWorldPoint={setHoveredWorldPoint}
-        isWorldPointSelected={(wp) => selection.has(wp)}
-        isLineSelected={(line) => selection.has(line)}
-        hoveredWorldPoint={hoveredWorldPoint}
         worldPointEditWindow={worldPointEditWindow}
         onCloseWorldPointEdit={closeWorldPointEdit}
-        onUpdateWorldPoint={handleWorldPointUpdate}
         onDeleteWorldPoint={bottomPanelHandlers.handleDeleteWorldPoint}
-        onDeleteAllWorldPoints={bottomPanelHandlers.handleDeleteAllWorldPoints}
-        onEditWorldPointFromManager={openWorldPointEdit}
-        selectedWorldPoints={selectedPointEntities}
-        onDeleteImagePoint={bottomPanelHandlers.handleDeleteImagePoint}
-        currentViewpoint={currentViewpoint}
-        onStartPlacement={startPlacementMode}
-        onAddImagePoint={handlePlaceWorldPoint}
+        viewpoints={viewpointsMap}
       />
-
-      {dialog}
 
       <CalibrationSheetDialog
         isVisible={showCalibrationSheets}

@@ -7,8 +7,7 @@ import {
   OnMovePoint
 } from './types'
 import { renderWorldPoints } from './renderers/worldPointsRenderer'
-import { renderMarkers } from './renderers/markerRenderer'
-import { renderCircles } from './renderers/circleRenderer'
+import { renderEntityOutlines } from './renderers/entityOutlineRenderer'
 import { renderEdges } from './renderers/edgeRenderer'
 import { renderLines } from './renderers/imagePointsRenderer'
 import { renderVanishingLines } from './renderers/vanishingGeometryRenderer'
@@ -44,43 +43,6 @@ export const useImageViewerRenderer = ({
   draggedPointImageCoordsRef,
   onMovePoint
 }: UseImageViewerRendererParams) => {
-  const {
-    viewpoint,
-    worldPoints,
-    lines,
-    scale,
-    offset,
-    selectedPoints,
-    selectedLines,
-    selectedVanishingLines,
-    markers,
-    selectedMarkers,
-    circles,
-    selectedCircles,
-    constraintHighlightedPoints,
-    hoveredConstraintId: hoveredConstraintIdForEffect,
-    hoveredWorldPoint,
-    hoveredPoint,
-    hoveredLine,
-    isDraggingPoint,
-    draggedPoint,
-    isDragging,
-    panVelocity,
-    constructionPreview,
-    currentMousePos,
-    isPrecisionDrag,
-    isDragDropActive,
-    isPlacementModeActive,
-    isPointCreationActive,
-    isLoopTraceActive,
-    isVanishingLineActive,
-    isEdgeCornerActive,
-    isCurveClickActive,
-    isDraggingVanishingLine,
-    draggedVanishingLine,
-    visibility
-  } = renderState
-
   useEffect(() => {
     const canvas = canvasRef.current
     const ctx = canvas?.getContext('2d')
@@ -90,6 +52,7 @@ export const useImageViewerRenderer = ({
       return
     }
 
+    const { scale, offset } = renderState
     let animationId: number | undefined
 
     const render = () => {
@@ -104,42 +67,10 @@ export const useImageViewerRenderer = ({
       )
 
       const params: RenderParams = {
+        ...renderState,
         ctx,
         canvasEl: canvas,
         imageEl: img,
-        viewpoint,
-        worldPoints,
-        lines,
-        scale,
-        offset,
-        selectedPoints,
-        selectedLines,
-        selectedVanishingLines,
-        markers,
-        selectedMarkers,
-        circles,
-        selectedCircles,
-        constraintHighlightedPoints,
-        hoveredWorldPoint,
-        hoveredPoint,
-        hoveredLine,
-        isDraggingPoint,
-        draggedPoint,
-        isDragging,
-        panVelocity,
-        constructionPreview,
-        currentMousePos,
-        isPrecisionDrag,
-        isDragDropActive,
-        isPlacementModeActive,
-        isPointCreationActive,
-        isLoopTraceActive,
-        isVanishingLineActive,
-    isEdgeCornerActive,
-    isCurveClickActive,
-        isDraggingVanishingLine,
-        draggedVanishingLine,
-        visibility,
         canvasToImageCoords,
         imageToCanvasCoords,
         precisionCanvasPosRef,
@@ -153,9 +84,8 @@ export const useImageViewerRenderer = ({
       renderVanishingLines(params)
       renderCameraVanishingGeometry(params)
       renderWorldAxes(params)
-      renderMarkers(params)
       renderEdges(params)
-      renderCircles(params)
+      renderEntityOutlines(params)
       renderWorldPoints(params)
       renderReprojectionErrors(params)
       renderConstructionPreview(params)
@@ -177,45 +107,12 @@ export const useImageViewerRenderer = ({
     canvasRef,
     imageRef,
     imageLoaded,
-    viewpoint,
-    viewpoint.vanishingLines.size,
-    worldPoints,
-    lines,
-    scale,
-    offset,
-    selectedPoints,
-    selectedLines,
-    selectedVanishingLines,
-    markers,
-    selectedMarkers,
-    circles,
-    selectedCircles,
-    constraintHighlightedPoints,
-    hoveredConstraintIdForEffect,
-    hoveredWorldPoint,
-    hoveredPoint,
-    hoveredLine,
-    isDraggingPoint,
-    draggedPoint,
-    isDragging,
-    panVelocity,
-    constructionPreview,
-    currentMousePos,
-    isPrecisionDrag,
-    isDragDropActive,
-    isPlacementModeActive,
-    isPointCreationActive,
-    isLoopTraceActive,
-    isVanishingLineActive,
-    isEdgeCornerActive,
-    isCurveClickActive,
-    isDraggingVanishingLine,
-    draggedVanishingLine,
+    renderState,
+    renderState.viewpoint.vanishingLines.size,
     canvasToImageCoords,
     imageToCanvasCoords,
     precisionCanvasPosRef,
     draggedPointImageCoordsRef,
-    onMovePoint,
-    visibility
+    onMovePoint
   ])
 }

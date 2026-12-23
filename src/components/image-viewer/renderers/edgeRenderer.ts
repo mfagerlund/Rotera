@@ -4,7 +4,7 @@ import { projectCameraPointToPixel } from '../../../optimization/analytical/proj
 import { quatRotate } from '../../../optimization/analytical/quat-rotate'
 import { cameraPoseOf } from '../../../optimization/camera-pose'
 import { add, dot, magnitude, normalize, scale as times, subtract, type Vec3Array } from '../../../utils/vec3'
-import { SELECTED_COLOR, renderCurveClicks, renderCurveLabel, strokeOutline } from './curveDrawing'
+import { HOVER_COLOR, SELECTED_COLOR, namePlaceAbove, renderClicks, renderName, strokeOutline } from './curveDrawing'
 import { getAxisColorForDirection } from './imagePointsRenderer'
 import type { RenderParams } from './types'
 import { imageToCanvas, type Point2D } from './renderUtils'
@@ -46,8 +46,9 @@ export function projectInfiniteLine({ pointA, pointB }: Line, viewpoint: Viewpoi
 }
 
 /** Draws lines that are marked by clicks along their edge: the whole line, dashed, and the clicks. */
-export function renderEdges(params: RenderParams): void {
-  const { ctx, viewpoint, lines, selectedLines, scale, offset, visibility } = params
+export function renderEdges(
+  { ctx, viewpoint, lines, selectedLines, hoveredEntity, scale, offset, visibility }: RenderParams
+): void {
   if (!visibility.lines) return
 
   for (const line of lines.values()) {
@@ -57,11 +58,19 @@ export function renderEdges(params: RenderParams): void {
     const color = getAxisColorForDirection(line.direction) ?? line.color
     ctx.save()
     const solved = projectInfiniteLine(line, viewpoint).map(pixel => pixel && imageToCanvas(pixel[0], pixel[1], scale, offset))
-    const clicks = renderCurveClicks(params, line, color, isSelected)
+    const clicks = line.clicks.in(viewpoint).map(({ u, v }) => imageToCanvas(u, v, scale, offset))
+    renderClicks(ctx, clicks, color, isSelected)
     ctx.setLineDash(DASH)
-    strokeOutline(ctx, solved.some(Boolean) ? solved : clicks, isSelected ? SELECTED_COLOR : color, isSelected ? 3 : 1.5)
+    const isHovered = hoveredEntity === line
+    strokeOutline(
+      ctx,
+      solved.some(Boolean) ? solved : clicks,
+      isSelected ? SELECTED_COLOR : isHovered ? HOVER_COLOR : color,
+      isSelected || isHovered ? 3 : 1.5
+    )
     ctx.setLineDash([])
-    renderCurveLabel(ctx, line.getName(), clicks, color, isSelected)
+    const nameAt = namePlaceAbove(clicks)
+    if (nameAt) renderName(ctx, line.getName(), nameAt, color, isSelected)
     ctx.restore()
   }
 }

@@ -60,7 +60,6 @@ interface CreationToolsManagerProps {
   onCreatePoint: (imageId: string, u: number, v: number) => void
   onCreateLine: (pointA: WorldPoint, pointB: WorldPoint, constraints?: LineConstraints) => void
   onCreateConstraint?: (constraint: Constraint) => void
-  onCreatePlane: (definition: { name: string; points: WorldPoint[] }) => void
   onConstructionPreviewChange?: (preview: ConstructionPreview | null) => void
   onClearSelection?: () => void
   onSelectWorldPoint?: (worldPoint: WorldPoint) => void
@@ -96,7 +95,6 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
   onCreatePoint,
   onCreateLine,
   onCreateConstraint,
-  onCreatePlane,
   onConstructionPreviewChange,
   onClearSelection,
   onSelectWorldPoint,
@@ -134,10 +132,6 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
   )
   const selectedLines = useMemo(() =>
     selectedEntities.filter(e => e.getType() === 'line') as Line[],
-    [selectedEntities]
-  )
-  const selectedPlanes = useMemo(() =>
-    selectedEntities.filter(e => e.getType() === 'plane'),
     [selectedEntities]
   )
   const selectedVanishingLines = useMemo(() =>

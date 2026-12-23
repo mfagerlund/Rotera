@@ -35,12 +35,6 @@ export interface PointDragState {
   setDraggedPoint: (point: WorldPoint | null) => void
   dragStartPos: CanvasPoint
   setDragStartPos: (pos: CanvasPoint) => void
-  hoveredPoint: WorldPoint | null
-  setHoveredPoint: (point: WorldPoint | null) => void
-  hoveredLine: Line | null
-  setHoveredLine: (line: Line | null) => void
-  hoveredVanishingLine: VanishingLine | null
-  setHoveredVanishingLine: (line: VanishingLine | null) => void
   isDragOverTarget: boolean
   setIsDragOverTarget: (isOver: boolean) => void
   dragStartImageCoordsRef: MutableRefObject<ImageCoords | null>
@@ -96,9 +90,6 @@ export function useImageViewerState(): UseImageViewerStateReturn {
   const [isDraggingPoint, setIsDraggingPoint] = useState(false)
   const [draggedPoint, setDraggedPoint] = useState<WorldPoint | null>(null)
   const [dragStartPos, setDragStartPos] = useState<CanvasPoint>({ x: 0, y: 0 })
-  const [hoveredPoint, setHoveredPoint] = useState<WorldPoint | null>(null)
-  const [hoveredLine, setHoveredLine] = useState<Line | null>(null)
-  const [hoveredVanishingLine, setHoveredVanishingLine] = useState<VanishingLine | null>(null)
   const [isDragOverTarget, setIsDragOverTarget] = useState(false)
 
   const dragStartImageCoordsRef = useRef<ImageCoords | null>(null)
@@ -149,12 +140,6 @@ export function useImageViewerState(): UseImageViewerStateReturn {
       setDraggedPoint,
       dragStartPos,
       setDragStartPos,
-      hoveredPoint,
-      setHoveredPoint,
-      hoveredLine,
-      setHoveredLine,
-      hoveredVanishingLine,
-      setHoveredVanishingLine,
       isDragOverTarget,
       setIsDragOverTarget,
       dragStartImageCoordsRef,
