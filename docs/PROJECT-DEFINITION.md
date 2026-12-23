@@ -10,7 +10,7 @@ Rotera offers constraint-based reconstruction for VFX artists, architects, and h
 
 - Works reliably for real-world use cases (not just demos)
 - Polished UI - no rough edges, graceful error handling, professional feel
-- Feature-complete for its niche: multi-image, vanishing lines, distance/angle constraints, Blender export
+- Feature-complete for its niche: multi-image, edges along the axes, distance/angle constraints, Blender export
 - Self-explanatory enough that users don't need to ask the author for help
 
 ## Done
