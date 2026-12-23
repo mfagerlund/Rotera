@@ -19,6 +19,8 @@ The entity layer has been completely refactored and stabilized. Any changes to e
 - `ArucoMarker.ts` - printed number, measured size and four corner points
 - `Circle.ts` - center point, axis and size, with the clicks along its outline
 - `curve-click/` - `CurveClick` and `CurveClicks`, the clicks along a `Circle` or a `Line`
+- `edge/` - `Edge`, an edge marked in one image. Holds no data: a selectable view of a `Line`'s clicks or an
+  `ImagePoint`'s `cornerEdges`
 
 ## Recent Addition: Coordinate Inference System
 

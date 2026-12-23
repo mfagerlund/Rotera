@@ -12,6 +12,7 @@ import {
   faCamera,
   faCircleNotch,
   faDrawPolygon,
+  faGripLines,
   faLocationDot,
   faQrcode,
   faRoad,
@@ -23,6 +24,7 @@ import type { ArucoMarker } from '../../entities/aruco-marker'
 import type { Circle } from '../../entities/circle'
 import type { Constraint } from '../../entities/constraints'
 import type { CoplanarPointsConstraint } from '../../entities/constraints/coplanar-points-constraint'
+import { edgesOf, type Edge } from '../../entities/edge'
 import type { ImagePoint } from '../../entities/imagePoint'
 import type { Line } from '../../entities/line'
 import type { Project } from '../../entities/project'
@@ -49,6 +51,7 @@ interface EntityOfKind {
   point: WorldPoint
   imagePoint: ImagePoint
   line: Line
+  edge: Edge
   vanishingLine: VanishingLine
   arucoMarker: ArucoMarker
   circle: Circle
@@ -64,6 +67,7 @@ export interface EntityListContext {
   operations: DomainOperations
   editWorldPoint: (worldPoint: WorldPoint) => void
   editLine: (line: Line) => void
+  editEdge: (edge: Edge) => void
   editCircle: (circle: Circle) => void
   editCoplanarConstraint: (constraint: CoplanarPointsConstraint) => void
   markEdge: (line: Line) => void
@@ -101,6 +105,8 @@ export interface EntityKindDefinition<T extends ISelectable> {
   color?: (item: T) => string
   /** Absent for a kind whose name follows from what it is, which the list then shows as text. */
   rename?: (item: T, name: string) => void
+  /** What rename changes, when the entity's name says more than that */
+  givenName?: (item: T) => string
   /** The columns after the name */
   columns: EntityColumn<T>[]
   remove: (item: T, operations: DomainOperations) => void
@@ -263,6 +269,32 @@ export const ENTITY_KINDS: { readonly [K in EntityKind]: EntityKindDefinition<En
     width: 580,
     edit: (line, context) => context.editLine(line),
     Actions: LineEdgeButton
+  },
+  edge: {
+    label: 'Edges',
+    statusBarLabel: 'Edges',
+    icon: faGripLines,
+    noun: 'edge',
+    plural: 'edges',
+    items: edgesOf,
+    detail: (edges) => `${countOf(edges, edge => edge.line !== null)} along lines, ` +
+      `${countOf(edges, edge => edge.line === null)} at corners`,
+    // An edge goes by the name of the line or point it marks
+    rename: (edge, name) => { edge.owner.name = name },
+    givenName: (edge) => edge.owner.getName(),
+    columns: [
+      { header: 'Kind', render: (edge) => edge.line ? 'Line edge' : 'Corner' },
+      { header: 'Image', render: (edge) => edge.viewpoint.getName() },
+      {
+        header: 'Marks',
+        className: 'dir-cell',
+        render: ({ line, viewpoint }) => line ? `${line.clicks.in(viewpoint).length} clicks` : '2 strokes'
+      }
+    ],
+    remove: (edge, operations) => operations.deleteEdge(edge),
+    emptyMessage: 'No edges yet. Press G and click along an edge, or press E and stroke the two edges of a corner.',
+    width: 580,
+    edit: (edge, context) => context.editEdge(edge)
   },
   vanishingLine: {
     label: 'Vanishing Lines',

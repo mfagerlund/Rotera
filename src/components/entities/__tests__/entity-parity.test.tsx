@@ -2,11 +2,11 @@
  * Every entity type has the same design: a row in the Entities menu, a button in the bottom bar, and a list where it is
  * selected, renamed and deleted. A new selectable class fails here until it has all of that.
  */
-import React from 'react'
+import React, { useState } from 'react'
 import { readdirSync, readFileSync } from 'fs'
 import { join } from 'path'
 import { webcrypto } from 'crypto'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { createMarker } from '../../../calibration/apply-marker'
 import { createRectangle } from '../../../calibration/rectangle'
 import { CoplanarPointsConstraint } from '../../../entities/constraints/coplanar-points-constraint'
@@ -16,7 +16,9 @@ import { Project } from '../../../entities/project'
 import { VanishingLine } from '../../../entities/vanishing-line'
 import { Viewpoint } from '../../../entities/viewpoint'
 import { useDomainOperations } from '../../../hooks/useDomainOperations'
-import { EntitySelection } from '../../../types/selectable'
+import { useForgetDeleted } from '../../../hooks/useForgetDeleted'
+import { useSelection } from '../../../hooks/useSelection'
+import { EntitySelection, type ISelectable } from '../../../types/selectable'
 import { EntitiesMenu } from '../../main-layout/EntitiesMenu'
 import { EntityStatusBar } from '../../main-layout/EntityStatusBar'
 import { deleteEntities, describeDeletion } from '../deletion'
@@ -36,7 +38,9 @@ function buildProject() {
   const points = ['A', 'B', 'C', 'D'].map((name, i) => ops.createWorldPoint(name, [i, i * i, 0]))
   ops.addImagePointToWorldPoint(points[0], left, 10, 10)
   ops.addImagePointToWorldPoint(points[0], right, 20, 20)
-  project.addLine(Line.create('L', points[0], points[1]))
+  const line = Line.create('L', points[0], points[1])
+  project.addLine(line)
+  line.clicks.add(left, 30, 30)
   VanishingLine.create(left, 'x', { u: 0, v: 0 }, { u: 50, v: 5 })
   createMarker(project, 1, 5, 'floor')
   ops.createCircle(null)
@@ -112,6 +116,22 @@ describe.each(ENTITY_KIND_NAMES)('%s list', kind => {
     expect(listRows().filter(row => row.classList.contains('selected'))).toHaveLength(1)
   })
 
+  it('leaves the selection and the hover when it is deleted', () => {
+    const { project, ops } = buildProject()
+    const [item] = entityKind(kind).items(project)
+    const { result } = renderHook(() => {
+      const selected = useSelection()
+      const [hovered, setHovered] = useState<ISelectable | null>(item)
+      useForgetDeleted(project, selected.selection, hovered, selected.keepSelected, setHovered)
+      return { ...selected, hovered }
+    })
+    act(() => result.current.handleEntityClick(item, false, false))
+    expect(result.current.selection.items).toEqual([item])
+    act(() => deleteEntities([item], project, ops))
+    expect(result.current.selection.items).toEqual([])
+    expect(result.current.hovered).toBeNull()
+  })
+
   it('renames in the list, unless the name follows from other entities', () => {
     const { project } = buildProject()
     const [item] = entityKind(kind).items(project)
@@ -122,7 +142,7 @@ describe.each(ENTITY_KIND_NAMES)('%s list', kind => {
       return
     }
     fireEvent.change(input!, { target: { value: 'Renamed' } })
-    expect(item.getName()).toBe('Renamed')
+    expect(item.getName()).toBe(kind === 'edge' ? 'Renamed @ left' : 'Renamed')
   })
 
   it('deletes after a confirmation, and not without', async () => {

@@ -5,7 +5,7 @@ import type { Line } from '../entities/line'
 import type { Project } from '../entities/project'
 import type { Viewpoint } from '../entities/viewpoint'
 import type { WorldPoint } from '../entities/world-point'
-import { useCurveClicks, type CurveClickHandlers } from './useCurveClicks'
+import { MIN_STROKE_CANVAS, distanceTo, useCurveClicks, type CurveClickHandlers } from './useCurveClicks'
 import { useViewpointImageData } from './useViewpointImageData'
 
 /** The points a new line runs between; null makes a new one, which no image has to show. */
@@ -31,6 +31,7 @@ export interface EdgeTool extends Pick<UseEdgeToolParams, 'project' | 'viewpoint
 }
 
 const KEPT_AS_DRAWN = 'No clear edge along that stroke, so it stays where you drew it.'
+const TOO_SHORT_TO_FIT = 'That stroke covers too few pixels to find the edge, so it stays where you drew it.'
 
 /** Marks the visible part of a line whose ends may be hidden: clicks or strokes along it, in any image. */
 export function useEdgeTool({
@@ -51,12 +52,13 @@ export function useEdgeTool({
   }, [createEdge, ends, onSelect])
 
   const snapStroke = useCallback((from: CurveClick, to: CurveClick, scale: number) => {
-    if (Math.hypot(to.u - from.u, to.v - from.v) < MIN_STROKE_LENGTH) {
+    const length = distanceTo(from, to)
+    if (length * scale < MIN_STROKE_CANVAS) {
       to.curve.clicks.delete(to)
       return
     }
     const edge = imageData && fitEdgeToStroke(imageData, { from, to }, edgeSearchRadius(scale))
-    setMessage(edge ? null : KEPT_AS_DRAWN)
+    setMessage(edge ? null : length < MIN_STROKE_LENGTH ? TOO_SHORT_TO_FIT : KEPT_AS_DRAWN)
     if (!edge) return
     from.setPosition(edge.segment.from.u, edge.segment.from.v)
     to.setPosition(edge.segment.to.u, edge.segment.to.v)

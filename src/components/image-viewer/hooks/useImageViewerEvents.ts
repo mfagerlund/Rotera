@@ -1,8 +1,9 @@
 import { useCallback, RefObject } from 'react'
 import { edgeSearchRadius } from '../../../calibration/edge-line-fit'
-import type { CurveClickHandlers } from '../../../hooks/useCurveClicks'
+import { MIN_STROKE_CANVAS, type CurveClickHandlers } from '../../../hooks/useCurveClicks'
 import { WorldPoint } from '../../../entities/world-point'
 import { Line } from '../../../entities/line'
+import type { Edge } from '../../../entities/edge'
 import type { EdgeSegment } from '../../../entities/imagePoint'
 import type { VanishingLineAxis } from '../../../entities/vanishing-line'
 import type { ISelectable } from '../../../types/selectable'
@@ -40,15 +41,13 @@ export interface UseImageViewerEventsParams {
   onEntityHover: (entity: ISelectable | null) => void
   onPointRightClick?: (worldPoint: WorldPoint) => void
   onLineRightClick?: (lineEntity: Line) => void
+  onEdgeRightClick?: (edge: Edge) => void
   onEmptySpaceClick?: (shiftKey: boolean) => void
   onCreateVanishingLine?: (p1: { u: number; v: number }, p2: { u: number; v: number }) => void
   onEntityClick: (entity: ISelectable, ctrlKey: boolean, shiftKey: boolean) => void
   onMousePositionChange?: (position: { u: number; v: number } | null) => void
   onEscapePressed?: () => void
 }
-
-/** Movement, in canvas pixels, that makes a press a stroke. */
-const MIN_STROKE_CANVAS_LENGTH = 6
 
 export interface UseImageViewerEventsReturn {
   handleMouseDown: (event: React.MouseEvent) => void
@@ -83,6 +82,7 @@ export function useImageViewerEvents({
   onEntityHover,
   onPointRightClick,
   onLineRightClick,
+  onEdgeRightClick,
   onEmptySpaceClick,
   onCreateVanishingLine,
   onEntityClick,
@@ -136,7 +136,8 @@ export function useImageViewerEvents({
     onEmptySpaceClick,
     onCreatePoint,
     onPointRightClick,
-    onLineRightClick
+    onLineRightClick,
+    onEdgeRightClick
   })
 
   // Keyboard handlers
@@ -153,6 +154,13 @@ export function useImageViewerEvents({
     onMovePoint,
     onEscapePressed
   })
+
+  /** Where the edge tools mark the image: the precise position while Shift slows the pointer, else under the pointer. */
+  const edgePositionAt = useCallback((x: number, y: number) => {
+    const precise = pointDragState.draggedPointImageCoordsRef.current
+    const at = precise ? transform.imageToCanvasCoords(precise.u, precise.v) : { x, y }
+    return transform.canvasToImageCoords(at.x, at.y)
+  }, [pointDragState, transform])
 
   const handleMouseDown = useCallback((event: React.MouseEvent) => {
     const canvas = canvasRef.current
@@ -172,11 +180,11 @@ export function useImageViewerEvents({
       event.preventDefault()
     } else if (event.button === 0) {
       if (curveClickTool) {
-        const at = transform.canvasToImageCoords(x, y)
+        const at = edgePositionAt(x, y)
         if (at) curveClickTool.press(at, imageViewerState.scale)
       } else if (onEdgeStroke) {
         if (!vanishingLineDragState.edgeStrokeStart) {
-          vanishingLineDragState.setEdgeStrokeStart(transform.canvasToImageCoords(x, y))
+          vanishingLineDragState.setEdgeStrokeStart(edgePositionAt(x, y))
         }
       } else if (isVanishingLineActive && onCreateVanishingLine) {
         vanishingLineDrag.handleVanishingLineClick(x, y)
@@ -214,7 +222,8 @@ export function useImageViewerEvents({
     onCreatePoint,
     panAndZoom,
     vanishingLineDrag,
-    clickHandlers
+    clickHandlers,
+    edgePositionAt
   ])
 
   const handleMouseMove = useCallback((event: React.MouseEvent) => {
@@ -240,9 +249,9 @@ export function useImageViewerEvents({
     } else if (pointDragState.draggedPoint && onMovePoint) {
       pointDrag.updatePointDrag(x, y)
     } else {
-      const at = transform.canvasToImageCoords(x, y)
-      if (at) curveClickTool?.drag(at)
       pointDrag.handleHoverDuringPlacement(x, y)
+      const at = curveClickTool && edgePositionAt(x, y)
+      if (at) curveClickTool?.drag(at)
 
       onEntityHover(selectionManager.findNearbyEntity(x, y))
     }
@@ -261,24 +270,25 @@ export function useImageViewerEvents({
     onEntityHover,
     panAndZoom,
     pointDrag,
-    vanishingLineDrag
+    vanishingLineDrag,
+    edgePositionAt
   ])
 
   // Ends a stroke that was dragged, or whose second end was clicked; a click in place only starts one
   const finishEdgeStroke = useCallback((event: React.MouseEvent) => {
     const from = vanishingLineDragState.edgeStrokeStart
     const canvas = canvasRef.current
-    if (!onEdgeStroke || !from || !canvas || event.button !== 0) return
+    if (!onEdgeStroke || !from || !canvas || event.button !== 0 || dragState.isDragging) return
 
     const rect = canvas.getBoundingClientRect()
-    const to = transform.canvasToImageCoords(event.clientX - rect.left, event.clientY - rect.top)
+    const to = edgePositionAt(event.clientX - rect.left, event.clientY - rect.top)
     if (!to) return
     const { scale } = imageViewerState
-    if (Math.hypot(to.u - from.u, to.v - from.v) * scale < MIN_STROKE_CANVAS_LENGTH) return
+    if (Math.hypot(to.u - from.u, to.v - from.v) * scale < MIN_STROKE_CANVAS) return
 
     vanishingLineDragState.setEdgeStrokeStart(null)
     onEdgeStroke({ from, to }, edgeSearchRadius(scale))
-  }, [vanishingLineDragState, canvasRef, onEdgeStroke, transform, imageViewerState])
+  }, [vanishingLineDragState, canvasRef, onEdgeStroke, edgePositionAt, imageViewerState, dragState])
 
   const handleMouseUp = useCallback((event: React.MouseEvent) => {
     finishEdgeStroke(event)

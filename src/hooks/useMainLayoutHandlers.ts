@@ -2,6 +2,7 @@
 import { useCallback } from 'react'
 import { WorldPoint } from '../entities/world-point'
 import { Line as LineEntity } from '../entities/line'
+import { Edge } from '../entities/edge'
 import { ActiveTool } from './useMainLayoutState'
 import { ISelectable } from '../types/selectable'
 
@@ -91,6 +92,19 @@ export function useMainLayoutHandlers({
     handleEntityClick(line, ctrlKey, shiftKey)
   }, [editingLine, handleEntityClick, activeTool])
 
+  // Click on anything else in the image. A tool that works on lines takes the line behind the edge.
+  const handleImageEntityClick = useCallback((
+    entity: ISelectable,
+    ctrlKey: boolean,
+    shiftKey: boolean
+  ) => {
+    if (entity instanceof Edge && entity.line && (editingLine || activeTool !== 'select')) {
+      handleEnhancedLineClick(entity.line, ctrlKey, shiftKey)
+    } else {
+      handleEntityClick(entity, ctrlKey, shiftKey)
+    }
+  }, [editingLine, activeTool, handleEnhancedLineClick, handleEntityClick])
+
   // Empty space click handler
   const handleEmptySpaceClick = useCallback((shiftKey: boolean) => {
     // Don't clear selection when loop or orientationPaint tools are active
@@ -105,6 +119,7 @@ export function useMainLayoutHandlers({
   return {
     handleEnhancedPointClick,
     handleEnhancedLineClick,
+    handleImageEntityClick,
     handleEmptySpaceClick
   }
 }

@@ -6,6 +6,7 @@ import { EntityStatusBar } from '../EntityStatusBar'
 import { ENTITY_KIND_NAMES, entityKind } from '../../entities/entity-kinds'
 import { EntitySelection } from '../../../types/selectable'
 import { Project } from '../../../entities/project'
+import { edgesOf } from '../../../entities/edge'
 import { WorldPoint } from '../../../entities/world-point'
 import { Line } from '../../../entities/line'
 import { Viewpoint } from '../../../entities/viewpoint'
@@ -40,7 +41,10 @@ function buildProject(): Project {
     project.addViewpoint(viewpoint)
     addClick(project, ImagePoint.create(origin, viewpoint, 10, 10))
   })
-  addClick(project, ImagePoint.create(free, viewpoints[0], 20, 20))
+  const corner = ImagePoint.create(free, viewpoints[0], 20, 20)
+  corner.setPosition(20, 20, [{ from: { u: 30, v: 20 }, to: { u: 60, v: 20 } }, { from: { u: 20, v: 30 }, to: { u: 20, v: 60 } }])
+  addClick(project, corner)
+  Array.from(project.lines)[1].clicks.add(viewpoints[1], 30, 30)
   VanishingLine.create(viewpoints[0], 'x', { u: 0, v: 0 }, { u: 50, v: 5 })
   VanishingLine.create(viewpoints[1], 'z', { u: 0, v: 0 }, { u: 5, v: 50 })
 
@@ -63,6 +67,7 @@ describe('EntitiesMenu', () => {
       ['World Points', '1 locked, 2 fully constrained', '4'],
       ['Image Points', 'in 2 images', '3'],
       ['Lines', '1 with direction, 1 with length', '2'],
+      ['Edges', '1 along lines, 1 at corners', '2'],
       ['Vanishing Lines', 'X 1, Y 0, Z 1', '2'],
       ['Markers', '0 anchored', '0'],
       ['Circles', '0 with known diameter', '0'],
@@ -111,13 +116,13 @@ describe('EntityStatusBar', () => {
     render(
       <EntityStatusBar
         project={project}
-        selection={new EntitySelection(Array.from(project.worldPoints).slice(0, 2))}
+        selection={new EntitySelection([...Array.from(project.worldPoints).slice(0, 2), edgesOf(project)[0]])}
         mousePosition={null}
         onEntityPopupOpen={jest.fn()}
       />
     )
     expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
-      'WP4(2)', 'IP3', 'Lines2', 'VL2', 'Markers0', 'Circles0', 'Rects0', 'Coplanar1', 'Constraints1'
+      'WP4(2)', 'IP3', 'Lines2', 'Edges2(1)', 'VL2', 'Markers0', 'Circles0', 'Rects0', 'Coplanar1', 'Constraints1'
     ])
   })
 })

@@ -1,5 +1,7 @@
 import { useCallback } from 'react'
+import type { Edge } from '../../../entities/edge'
 import type { Line } from '../../../entities/line'
+import type { Viewpoint } from '../../../entities/viewpoint'
 import type { WorldPoint } from '../../../entities/world-point'
 import type { Circle } from '../../../entities/circle'
 import type { CoplanarPointsConstraint } from '../../../entities/constraints/coplanar-points-constraint'
@@ -12,6 +14,7 @@ interface UseBottomPanelHandlersProps {
   handleEntityClick: (entity: ISelectable, ctrlKey: boolean, shiftKey: boolean) => void
   setEditingCoplanarConstraint: (constraint: CoplanarPointsConstraint | null) => void
   setActiveTool: (tool: ActiveTool) => void
+  setCurrentViewpoint: (viewpoint: Viewpoint) => void
   closeWorldPointEdit: () => void
   worldViewRef: React.RefObject<WorldViewRef>
 }
@@ -21,6 +24,7 @@ export const useBottomPanelHandlers = ({
   handleEntityClick,
   setEditingCoplanarConstraint,
   setActiveTool,
+  setCurrentViewpoint,
   closeWorldPointEdit,
   worldViewRef,
 }: UseBottomPanelHandlersProps) => {
@@ -33,6 +37,12 @@ export const useBottomPanelHandlers = ({
     handleEntityClick(line, false, false)
     setActiveTool('edge')
   }, [handleEntityClick, setActiveTool])
+
+  const handleEditEdge = useCallback((edge: Edge) => {
+    setCurrentViewpoint(edge.viewpoint)
+    handleEntityClick(edge.owner, false, false)
+    setActiveTool(edge.line ? 'edge' : 'edgeCorner')
+  }, [handleEntityClick, setActiveTool, setCurrentViewpoint])
 
   const handleEditCircle = useCallback((circle: Circle) => {
     handleEntityClick(circle, false, false)
@@ -56,6 +66,7 @@ export const useBottomPanelHandlers = ({
     handleEditCoplanarConstraint,
     handleEditCircle,
     handleMarkEdge,
+    handleEditEdge,
     handleOptimizationComplete,
     handleDeleteWorldPoint
   }

@@ -4,6 +4,7 @@ export type SelectableType =
   | 'point'
   | 'imagePoint'
   | 'line'
+  | 'edge'
   | 'vanishingLine'
   | 'arucoMarker'
   | 'circle'

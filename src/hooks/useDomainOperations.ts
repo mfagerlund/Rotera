@@ -2,6 +2,7 @@ import { Project } from '../entities/project'
 import { WorldPoint } from '../entities/world-point'
 import type { ArucoMarker } from '../entities/aruco-marker'
 import { Circle } from '../entities/circle'
+import type { Edge } from '../entities/edge'
 import { Line, LineDirection } from '../entities/line'
 import type { Rectangle } from '../entities/rectangle'
 import { Viewpoint } from '../entities/viewpoint'
@@ -74,6 +75,7 @@ export interface DomainOperations {
   updateLine: (line: Line, updates: LineUpdates) => void
   /** Deletes the ends of a line marked by clicks too, when nothing else uses them. */
   deleteLine: (line: Line) => void
+  deleteEdge: (edge: Edge) => void
 
   // Vanishing Lines
   deleteVanishingLine: (vanishingLine: VanishingLine) => void
@@ -147,16 +149,17 @@ export function useDomainOperations(
     return point
   }
 
-  const isPartOfSomething = (point: WorldPoint): boolean =>
-    point.connectedLines.size > 0 || point.coincidentWithLines.size > 0 || point.referencingConstraints.size > 0 ||
+  const isPartOfSomething = (point: WorldPoint, besides: Line | null = null): boolean =>
+    Array.from(point.connectedLines).some(line => line !== besides) ||
+    point.coincidentWithLines.size > 0 || point.referencingConstraints.size > 0 ||
     Array.from(project?.circles ?? []).some(circle => circle.center === point) ||
     Array.from(project?.arucoMarkers ?? []).some(marker => marker.corners.includes(point))
 
+  const isUsedBesides = (point: WorldPoint, line: Line | null): boolean =>
+    point.imagePoints.size > 0 || point.lockedXyz.some(coordinate => coordinate !== null) || isPartOfSomething(point, line)
+
   const deleteHiddenPointIfUnused = (point: WorldPoint) => {
-    if (!project?.worldPoints.has(point)) return
-    const isUsed = point.imagePoints.size > 0 || point.lockedXyz.some(coordinate => coordinate !== null) ||
-      isPartOfSomething(point)
-    if (!isUsed) deleteWorldPoint(point)
+    if (project?.worldPoints.has(point) && !isUsedBesides(point, null)) deleteWorldPoint(point)
   }
 
   const createCenter = (circleName: string): WorldPoint => createHiddenPoint(`${circleName} center`)
@@ -311,6 +314,17 @@ export function useDomainOperations(
       deleteHiddenPointIfUnused(line.pointA)
       deleteHiddenPointIfUnused(line.pointB)
     }
+  }
+
+  const deleteEdge = ({ line, imagePoint, viewpoint }: Edge) => {
+    imagePoint?.setPosition(imagePoint.u, imagePoint.v)
+    if (!line) return
+    // A line that only its clicks place has nothing left to place it once the last of them go
+    const isOnlyPlacedHere = line.clicks.viewpoints.every(other => other === viewpoint) &&
+      line.coincidentPoints.size === 0 && line.referencingConstraints.size === 0 &&
+      (!isUsedBesides(line.pointA, line) || !isUsedBesides(line.pointB, line))
+    if (isOnlyPlacedHere) deleteLine(line)
+    else line.clicks.in(viewpoint).forEach(click => line.clicks.delete(click))
   }
 
   const deleteVanishingLine = (vanishingLine: VanishingLine) => {
@@ -507,6 +521,7 @@ export function useDomainOperations(
     createLine,
     updateLine,
     deleteLine,
+    deleteEdge,
     deleteVanishingLine,
     addImage,
     renameImage,

@@ -11,7 +11,7 @@ import { cameraPoseOf } from '../../optimization/camera-pose'
 import { projectCircle, solvedCircleShape } from '../../optimization/circle-geometry'
 import type { CanvasOffset } from './types'
 import { nameBox, namePlaceAbove } from './renderers/curveDrawing'
-import { imagePointToCanvas, imageToCanvas, pointToLineSegmentDistance, type Point2D } from './renderers/renderUtils'
+import { imagePointToCanvas, imageToCanvas, distanceToOutline, type Point2D } from './renderers/renderUtils'
 
 /** Straight pieces a circle is drawn with */
 const CIRCLE_PIECES = 96
@@ -97,9 +97,6 @@ export function outlineNamedAt(outlines: EntityOutline[], x: number, y: number):
 export function outlineAt(outlines: EntityOutline[], x: number, y: number): EntityOutline | null {
   return [...outlines].reverse().find(({ points, clicks }) =>
     clicks.some(click => Math.hypot(click.x - x, click.y - y) <= REACH) ||
-    points.some((to, i) => {
-      const from = points[i - 1]
-      return !!from && !!to && pointToLineSegmentDistance(x, y, from.x, from.y, to.x, to.y).distance <= REACH
-    })
+    distanceToOutline(x, y, points) <= REACH
   ) ?? null
 }

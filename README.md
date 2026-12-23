@@ -151,6 +151,11 @@ The floor line of a wall often has both its corners behind furniture, and a roof
 After a solve the whole infinite line is drawn over the image. The Lines list shows how many clicks each line has and in
 how many images, and its "Mark edge" button opens the tool.
 
+Click an edge in the photo to select it, and press Delete to remove it. The **Edges** list (bottom bar or Entities menu)
+has one row for each edge in each image, including the two strokes of a corner. It selects, renames, edits and deletes
+them. Deleting an edge removes its marks in that image only. A line goes with its last edge if nothing else places it; a
+corner point stays where it is.
+
 Clicks along an edge fix where the line runs, not where it ends. An end gets its place from what it shares with something
 else: the second wall that meets the first in the same corner point, a known length, or a coordinate. A line in space needs
 two images; in one image it needs an axis direction and one known point.

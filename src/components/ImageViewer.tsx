@@ -4,6 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faLocationDot } from '@fortawesome/free-solid-svg-icons'
 import { useImageViewerRenderer } from './image-viewer/useImageViewerRenderer'
 import { WorldPoint } from '../entities/world-point'
+import type { Edge } from '../entities/edge'
 import { Line as LineEntity } from '../entities/line'
 import type { ISelectable } from '../types/selectable'
 import { DEFAULT_VISIBILITY, DEFAULT_LOCKING } from '../types/visibility'
@@ -35,6 +36,7 @@ export interface ImageViewerProps extends ImageViewerPropsBase {
   onEntityHover: (entity: ISelectable | null) => void
   onPointRightClick?: (worldPoint: WorldPoint) => void
   onLineRightClick?: (lineEntity: LineEntity) => void
+  onEdgeRightClick?: (edge: Edge) => void
   onEmptySpaceClick?: (shiftKey: boolean) => void
   onZoomFit?: () => void
   onZoomSelection?: () => void
@@ -68,6 +70,7 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
   onEntityHover,
   onPointRightClick,
   onLineRightClick,
+  onEdgeRightClick,
   onEmptySpaceClick,
   onZoomFit,
   onZoomSelection,
@@ -152,6 +155,7 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
     onEntityHover,
     onPointRightClick,
     onLineRightClick,
+    onEdgeRightClick,
     onEmptySpaceClick,
     onCreateVanishingLine,
     onMousePositionChange,

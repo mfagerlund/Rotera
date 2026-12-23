@@ -7,6 +7,8 @@
 - After changing the solver, run `npm run robustness` (2 to 3 minutes, not part of jest). It moves clicks and removes
   or adds clicks, lines and constraints in every example and fixture, and lists each variant that no longer solves.
   Expect zero failures; options are at the top of `scripts/solve-robustness.ts`
+- After changing the edge tools, zoom, precision mode or selection in the photo, run `npm run edge-check` (headless, about
+  35 s). It places, selects and deletes edges at three views and compares with where the pointer was
 - This project should currently have NO backward compability and NO legacy code. Keep it CLEAN.
 - NEVER create multiple objects, classes, interfaces, or types that serve the same or similar purposes. Each concept gets ONE representation.
 - gogo means "Start executing and don't stop until finished. Beep when done."
@@ -28,6 +30,7 @@ A regression fixture is a pre-solve .rotera file used to test that `optimizeProj
 | IP | ImagePoint | `ImagePoint` |
 | VL | VanishingLine | `VanishingLine` |
 | VLP | VanishingLinePoint | `VanishingLinePoint` |
+| - | Edge marked in one image (view of a line's clicks or a corner's strokes) | `Edge` |
 | DC | DistanceConstraint | `DistanceConstraint` |
 | AC | AngleConstraint | `AngleConstraint` |
 | - | ArUco marker (one fixed placement) | `ArucoMarker` |
@@ -44,7 +47,7 @@ A regression fixture is a pre-solve .rotera file used to test that `optimizeProj
 
 **Current focus: Code organization and maintenance**
 
-**Test suite:** 608 passed, 2 skipped (PnP minimal systems only)
+**Test suite:** 634 passed, 2 skipped (PnP minimal systems only)
 
 ### Coordinate Inference System (✓ Implemented - Phase 0)
 

@@ -1,10 +1,11 @@
+import { Edge, edgesIn } from '../../../entities/edge'
 import type { Line } from '../../../entities/line'
 import type { Viewpoint } from '../../../entities/viewpoint'
 import { projectCameraPointToPixel } from '../../../optimization/analytical/project-point-plain'
 import { quatRotate } from '../../../optimization/analytical/quat-rotate'
 import { cameraPoseOf } from '../../../optimization/camera-pose'
 import { add, dot, magnitude, normalize, scale as times, subtract, type Vec3Array } from '../../../utils/vec3'
-import { HOVER_COLOR, SELECTED_COLOR, namePlaceAbove, renderClicks, renderName, strokeOutline } from './curveDrawing'
+import { CORNER_EDGE_COLOR, HOVER_COLOR, SELECTED_COLOR, namePlaceAbove, renderClicks, renderName, strokeOutline } from './curveDrawing'
 import { getAxisColorForDirection } from './imagePointsRenderer'
 import type { RenderParams } from './types'
 import { imageToCanvas, type Point2D } from './renderUtils'
@@ -45,29 +46,51 @@ export function projectInfiniteLine({ pointA, pointB }: Line, viewpoint: Viewpoi
   })
 }
 
-/** Draws lines that are marked by clicks along their edge: the whole line, dashed, and the clicks. */
-export function renderEdges(
-  { ctx, viewpoint, lines, selectedLines, hoveredEntity, scale, offset, visibility }: RenderParams
-): void {
+/** What the user placed, on the canvas: each click along a line, or the two strokes of a corner. */
+export function edgeMarks({ line, imagePoint, viewpoint }: Edge, scale: number, offset: Point2D): Point2D[][] {
+  if (line) return line.clicks.in(viewpoint).map(({ u, v }) => [imageToCanvas(u, v, scale, offset)])
+  return (imagePoint?.cornerEdges ?? []).map(({ from, to }) =>
+    [from, to].map(({ u, v }) => imageToCanvas(u, v, scale, offset)))
+}
+
+/** The line an edge marks, on the canvas: as solved, or through its clicks before a solve. Empty for a corner. */
+export function edgeOutline(edge: Edge, scale: number, offset: Point2D): Array<Point2D | null> {
+  if (!edge.line) return []
+  const solved = projectInfiniteLine(edge.line, edge.viewpoint)
+    .map(pixel => pixel && imageToCanvas(pixel[0], pixel[1], scale, offset))
+  return solved.some(Boolean) ? solved : edgeMarks(edge, scale, offset).flat()
+}
+
+function renderCorners({ ctx, viewpoint, scale, offset, selection, hoveredEntity }: RenderParams): void {
+  ctx.save()
+  for (const edge of edgesIn(viewpoint, [])) {
+    const isSelected = selection.has(edge)
+    const isHovered = hoveredEntity === edge
+    const color = isSelected ? SELECTED_COLOR : isHovered ? HOVER_COLOR : CORNER_EDGE_COLOR
+    const width = isSelected || isHovered ? 3 : 1.5
+    for (const stroke of edgeMarks(edge, scale, offset)) strokeOutline(ctx, stroke, color, width)
+  }
+  ctx.restore()
+}
+
+/** Draws the edges marked in this image: the strokes of corners, and for lines the clicks and the whole line, dashed. */
+export function renderEdges(params: RenderParams): void {
+  const { ctx, viewpoint, lines, selectedLines, selection, hoveredEntity, scale, offset, visibility } = params
+  if (visibility.worldPoints) renderCorners(params)
   if (!visibility.lines) return
 
   for (const line of lines.values()) {
-    const isSelected = selectedLines.includes(line)
+    const edge = Edge.ofLine(line, viewpoint)
+    const isSelected = selectedLines.includes(line) || selection.has(edge)
+    const isHovered = hoveredEntity === edge || hoveredEntity === line
     if (line.clicks.in(viewpoint).length === 0 && !(isSelected && line.clicks.size > 0)) continue
 
-    const color = getAxisColorForDirection(line.direction) ?? line.color
+    const color = isHovered ? HOVER_COLOR : getAxisColorForDirection(line.direction) ?? line.color
     ctx.save()
-    const solved = projectInfiniteLine(line, viewpoint).map(pixel => pixel && imageToCanvas(pixel[0], pixel[1], scale, offset))
-    const clicks = line.clicks.in(viewpoint).map(({ u, v }) => imageToCanvas(u, v, scale, offset))
+    const clicks = edgeMarks(edge, scale, offset).flat()
     renderClicks(ctx, clicks, color, isSelected)
     ctx.setLineDash(DASH)
-    const isHovered = hoveredEntity === line
-    strokeOutline(
-      ctx,
-      solved.some(Boolean) ? solved : clicks,
-      isSelected ? SELECTED_COLOR : isHovered ? HOVER_COLOR : color,
-      isSelected || isHovered ? 3 : 1.5
-    )
+    strokeOutline(ctx, edgeOutline(edge, scale, offset), isSelected ? SELECTED_COLOR : color, isSelected || isHovered ? 3 : 1.5)
     ctx.setLineDash([])
     const nameAt = namePlaceAbove(clicks)
     if (nameAt) renderName(ctx, line.getName(), nameAt, color, isSelected)

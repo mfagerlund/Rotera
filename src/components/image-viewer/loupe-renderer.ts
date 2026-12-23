@@ -1,9 +1,3 @@
-export interface LoupeConfig {
-  diameter?: number
-  zoom?: number
-  padding?: number
-}
-
 export interface LoupeRenderParams {
   ctx: CanvasRenderingContext2D
   canvasEl: HTMLCanvasElement
@@ -16,13 +10,17 @@ export interface LoupeRenderParams {
   offsetX: number
   offsetY: number
   precisionActive: boolean
-  config?: LoupeConfig
 }
 
-const DEFAULT_CONFIG: Required<LoupeConfig> = {
-  diameter: 160,
-  zoom: 3,
-  padding: 24
+const DIAMETER = 160
+const PADDING = 24
+
+// The magnifier always shows more detail than the photo around it, also when the photo is zoomed in.
+const MIN_ZOOM = 3
+const ZOOM_OVER_PHOTO = 2
+
+export function loupeZoom(viewScale: number): number {
+  return Math.max(MIN_ZOOM, viewScale * ZOOM_OVER_PHOTO)
 }
 
 export function renderLoupe(params: LoupeRenderParams): void {
@@ -37,11 +35,11 @@ export function renderLoupe(params: LoupeRenderParams): void {
     scale,
     offsetX,
     offsetY,
-    precisionActive,
-    config = {}
+    precisionActive
   } = params
 
-  const { diameter, zoom, padding } = { ...DEFAULT_CONFIG, ...config }
+  const diameter = DIAMETER
+  const padding = PADDING
   const radius = diameter / 2
 
   let centerX = anchorX + padding + radius
@@ -58,7 +56,7 @@ export function renderLoupe(params: LoupeRenderParams): void {
   centerX = Math.max(margin, Math.min(centerX, canvasEl.width - margin))
   centerY = Math.max(margin, Math.min(centerY, canvasEl.height - margin))
 
-  const sourceSize = diameter / zoom
+  const sourceSize = diameter / loupeZoom(scale)
   const maxSourceX = Math.max(0, imgEl.width - sourceSize)
   const maxSourceY = Math.max(0, imgEl.height - sourceSize)
 

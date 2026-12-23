@@ -2,6 +2,7 @@ import type { Point2D } from './renderUtils'
 
 export const SELECTED_COLOR = '#FFC107'
 export const HOVER_COLOR = '#42A5F5'
+export const CORNER_EDGE_COLOR = '#00e5ff'
 
 const NAME_HEIGHT = 18
 const NAME_CLEARANCE = 18

@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
-import { reaction } from 'mobx'
 import { observer } from 'mobx-react-lite'
 import { useEntityProject } from '../../hooks/useEntityProject'
 import { useDomainOperations } from '../../hooks/useDomainOperations'
@@ -9,6 +8,7 @@ import { useSelection, useSelectionKeyboard } from '../../hooks/useSelection'
 import { useConstraints } from '../../hooks/useConstraints'
 import { useMainLayoutState, type EntityPopupKey } from '../../hooks/useMainLayoutState'
 import { useMainLayoutHandlers } from '../../hooks/useMainLayoutHandlers'
+import { useForgetDeleted } from '../../hooks/useForgetDeleted'
 import { useMainLayoutKeyboard } from '../../hooks/useMainLayoutKeyboard'
 import { useLayoutState } from './hooks/useLayoutState'
 import { useBottomPanelHandlers } from './hooks/useBottomPanelHandlers'
@@ -18,6 +18,8 @@ import { Line as LineEntity, LineDirection } from '../../entities/line'
 import { WorldPoint } from '../../entities/world-point'
 import { VanishingLine } from '../../entities/vanishing-line'
 import type { Circle } from '../../entities/circle'
+import type { ISelectable } from '../../types/selectable'
+import { Edge } from '../../entities/edge'
 import { useCircleTool } from '../../hooks/useCircleTool'
 import { useEdgeTool } from '../../hooks/useEdgeTool'
 import { useRectangleTool } from '../../hooks/useRectangleTool'
@@ -346,19 +348,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     getSelectedByType
   } = useSelection()
 
-  // Whatever removes an entity, the selection and the hover let go of it
-  useEffect(() => {
-    if (!project) return
-    return reaction(
-      () => [...selection.items, ...(hoveredEntity ? [hoveredEntity] : [])].filter(entity => !isInProject(entity, project)),
-      gone => {
-        if (gone.length === 0) return
-        keepSelected(entity => isInProject(entity, project))
-        if (hoveredEntity && gone.includes(hoveredEntity)) setHoveredEntity(null)
-      },
-      { fireImmediately: true }
-    )
-  }, [project, selection, hoveredEntity, keepSelected, setHoveredEntity])
+  useForgetDeleted(project, selection, hoveredEntity, keepSelected, setHoveredEntity)
 
   const {
     getAvailableConstraints,
@@ -420,6 +410,8 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
   const selectedLineEntities = getSelectedByType<LineEntity>('line')
   const selectedPointEntities = getSelectedByType<WorldPoint>('point')
   const selectedCircles = getSelectedByType<Circle>('circle')
+  const selectedEdges = getSelectedByType<Edge>('edge')
+  const selectedEdge = selectedEdges.length === 1 ? selectedEdges[0] : null
   const hoveredWorldPoint = hoveredEntity instanceof WorldPoint ? hoveredEntity : null
   // Constraints and image points have no outline of their own: the image shows them on their points
   const constraintHighlightedPoints = useMemo(() => {
@@ -462,6 +454,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     handleEntityClick,
     setEditingCoplanarConstraint,
     setActiveTool,
+    setCurrentViewpoint,
     closeWorldPointEdit,
     worldViewRef,
   })
@@ -486,7 +479,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     }
   }, [project, triggerOptimization, setEntityPopup])
 
-  const { handleEnhancedPointClick, handleEnhancedLineClick, handleEmptySpaceClick } = useMainLayoutHandlers({
+  const { handleEnhancedPointClick, handleEnhancedLineClick, handleImageEntityClick, handleEmptySpaceClick } = useMainLayoutHandlers({
     activeTool,
     setActiveTool,
     selectedPointEntities,
@@ -568,7 +561,8 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
   const edgeCornerTool = useEdgeCornerTool({
     isActive: activeTool === 'edgeCorner',
     viewpoint: currentImage,
-    target: selectedPointEntities.length === 1 ? selectedPointEntities[0] : null,
+    target: selectedPointEntities.length === 1 ? selectedPointEntities[0]
+      : selectedEdge?.imagePoint ? selectedEdge.imagePoint.worldPoint as WorldPoint : null,
     onPlaceCorner: handlePlaceCorner
   })
 
@@ -586,7 +580,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     isActive: activeTool === 'edge',
     project,
     viewpoint: currentImage,
-    line: selectedLineEntities.length === 1 ? selectedLineEntities[0] : null,
+    line: selectedLineEntities.length === 1 ? selectedLineEntities[0] : selectedEdge?.line ?? null,
     points: selectedPointEntities,
     onSelect: (line) => line ? handleEntityClick(line, false, false) : clearSelection(),
     createEdge
@@ -690,7 +684,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
       onCreateVanishingLine={handleCreateVanishingLine}
       onPointClick={handleEnhancedPointClick}
       onLineClick={handleEnhancedLineClick}
-      onEntityClick={handleEntityClick}
+      onEntityClick={handleImageEntityClick}
       onEntityHover={setHoveredEntity}
       selection={selection}
       project={project}
@@ -702,6 +696,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
       locking={project?.viewSettings.locking || DEFAULT_VIEW_SETTINGS.locking}
       toolContext={toolContext}
       onLineRightClick={handleEditLineOpen}
+      onEdgeRightClick={bottomPanelHandlers.handleEditEdge}
       onEmptySpaceClick={handleEmptySpaceClick}
       onRequestAddImage={handleRequestAddImage}
       onMousePositionChange={handleMousePositionChange}
@@ -792,12 +787,19 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     )
   }
 
+  // An edge is a mark in one image, so selecting it in the list shows that image
+  const handleListSelect = (entity: ISelectable, ctrlKey: boolean, shiftKey: boolean) => {
+    if (entity instanceof Edge) setCurrentViewpoint(entity.viewpoint)
+    handleEntityClick(entity, ctrlKey, shiftKey)
+  }
+
   const listContext: EntityListContext = {
     project,
     currentViewpoint,
     operations,
     editWorldPoint: openWorldPointEdit,
     editLine: handleEditLineOpen,
+    editEdge: bottomPanelHandlers.handleEditEdge,
     editCircle: bottomPanelHandlers.handleEditCircle,
     editCoplanarConstraint: bottomPanelHandlers.handleEditCoplanarConstraint,
     markEdge: bottomPanelHandlers.handleMarkEdge,
@@ -937,7 +939,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
         onClosePopup={(popup) => setEntityPopup(popup, false)}
         listContext={listContext}
         selection={selection}
-        onSelect={handleEntityClick}
+        onSelect={handleListSelect}
         hoveredEntity={hoveredEntity}
         onHover={setHoveredEntity}
         optimizeTrigger={optimizeTrigger}

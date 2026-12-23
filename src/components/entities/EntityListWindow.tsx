@@ -38,7 +38,7 @@ const EntityRow: React.FC<EntityRowProps> = observer(({
 }) => {
   // A draggable row takes the caret from the name input in Firefox, so it can't be dragged from there
   const [isNaming, setIsNaming] = useState(false)
-  const { color, rename, columns, edit, Actions, rowProps } = entityKind(kind)
+  const { color, rename, givenName, columns, edit, Actions, rowProps } = entityKind(kind)
   const { className = '', draggable, ...ownProps } = rowProps?.(item, context) ?? {}
   const classes = [className, selection.has(item) && 'selected', hoveredEntity === item && 'hovered']
 
@@ -65,7 +65,7 @@ const EntityRow: React.FC<EntityRowProps> = observer(({
           <input
             className="name-input"
             aria-label={`Name of ${item.getName()}`}
-            value={item.getName()}
+            value={givenName ? givenName(item) : item.getName()}
             onChange={(e) => runInAction(() => rename(item, e.target.value))}
             onClick={(e) => e.stopPropagation()}
             onMouseEnter={() => setIsNaming(true)}

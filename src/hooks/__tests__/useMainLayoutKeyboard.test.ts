@@ -1,4 +1,5 @@
 import { act, fireEvent, renderHook } from '@testing-library/react'
+import { Edge } from '../../entities/edge'
 import { Line } from '../../entities/line'
 import { WorldPoint } from '../../entities/world-point'
 import { Project } from '../../entities/project'
@@ -165,6 +166,22 @@ describe('the Delete key', () => {
     expect(confirm.mock.calls[0][0]).toBe('Delete image point "P @ V1"?')
     expect(viewpoints.map(viewpoint => viewpoint.imagePoints.size)).toEqual([0, 1])
     expect(shown.worldPoints.has(point)).toBe(true)
+    expect(clearSelection).toHaveBeenCalled()
+  })
+
+  it('deletes a selected edge and leaves its line', async () => {
+    const { shown, point, viewpoints } = clickedPoint()
+    const other = WorldPoint.create('Q', { lockedXyz: [0, 0, 0] })
+    shown.addWorldPoint(other)
+    const line = Line.create('L', point, other)
+    shown.addLine(line)
+    viewpoints.forEach(viewpoint => line.clicks.add(viewpoint, 40, 40))
+    confirm.mockResolvedValue(true)
+    renderKeyboard('select', [], [], { project: shown, others: [Edge.ofLine(line, viewpoints[0])] })
+    await pressDelete()
+    expect(confirm.mock.calls[0][0]).toContain('"L @ V1"')
+    expect(line.clicks.viewpoints).toEqual([viewpoints[1]])
+    expect(shown.lines.has(line)).toBe(true)
     expect(clearSelection).toHaveBeenCalled()
   })
 

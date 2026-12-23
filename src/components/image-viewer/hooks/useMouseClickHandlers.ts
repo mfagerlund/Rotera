@@ -1,6 +1,7 @@
 import { useCallback, RefObject } from 'react'
 import { WorldPoint } from '../../../entities/world-point'
 import { Line } from '../../../entities/line'
+import type { Edge } from '../../../entities/edge'
 import { VanishingLine } from '../../../entities/vanishing-line'
 import { PointDragState, PrecisionDragState } from './useImageViewerState'
 import type { ISelectable } from '../../../types/selectable'
@@ -23,6 +24,7 @@ export interface UseMouseClickHandlersParams {
   onCreatePoint?: (u: number, v: number) => void
   onPointRightClick?: (worldPoint: WorldPoint) => void
   onLineRightClick?: (lineEntity: Line) => void
+  onEdgeRightClick?: (edge: Edge) => void
 }
 
 export interface UseMouseClickHandlersReturn {
@@ -45,7 +47,8 @@ export function useMouseClickHandlers({
   onEmptySpaceClick,
   onCreatePoint,
   onPointRightClick,
-  onLineRightClick
+  onLineRightClick,
+  onEdgeRightClick
 }: UseMouseClickHandlersParams): UseMouseClickHandlersReturn {
 
   const handleClick = useCallback((x: number, y: number, ctrlKey: boolean, shiftKey: boolean): VanishingLinePart | null => {
@@ -127,14 +130,17 @@ export function useMouseClickHandlers({
     const y = event.clientY - rect.top
 
     const nearbyPoint = selectionManager.findNearbyPoint(x, y)
+    const nearbyEdge = selectionManager.findNearbyEdge(x, y)
     const nearbyLine = selectionManager.findNearbyLine(x, y)
 
     if (nearbyPoint && onPointRightClick) {
       onPointRightClick(nearbyPoint)
+    } else if (nearbyEdge && onEdgeRightClick) {
+      onEdgeRightClick(nearbyEdge)
     } else if (nearbyLine && onLineRightClick) {
       onLineRightClick(nearbyLine)
     }
-  }, [canvasRef, selectionManager, onPointRightClick, onLineRightClick])
+  }, [canvasRef, selectionManager, onPointRightClick, onLineRightClick, onEdgeRightClick])
 
   return {
     handleClick,

@@ -227,7 +227,7 @@ function renderRectangle({ ctx, scale, offset }: RenderParams, { outline = [], s
   }
 }
 
-function renderCornerEdges({ ctx, scale, offset, currentMousePos }: RenderParams, preview: ConstructionPreview): void {
+function renderCornerEdges({ ctx, scale, offset, currentMousePos, draggedPointImageCoordsRef }: RenderParams, preview: ConstructionPreview): void {
   const toCanvas = ({ u, v }: ImageCoords) => ({ x: u * scale + offset.x, y: v * scale + offset.y })
 
   const strokeLine = (from: { x: number; y: number }, to: { x: number; y: number }, color: string, width: number, dash: number[]) => {
@@ -264,6 +264,7 @@ function renderCornerEdges({ ctx, scale, offset, currentMousePos }: RenderParams
   }
 
   if (preview.edgeStrokeStart && currentMousePos) {
-    strokeLine(toCanvas(preview.edgeStrokeStart), currentMousePos, '#ffffff', 1, [6, 6])
+    const precise = draggedPointImageCoordsRef.current
+    strokeLine(toCanvas(preview.edgeStrokeStart), precise ? toCanvas(precise) : currentMousePos, '#ffffff', 1, [6, 6])
   }
 }

@@ -124,6 +124,7 @@ Sometimes you see an edge but not its corners: a floor line behind a sofa, a roo
 - **Drag along the edge**; the stroke snaps to it. Two or more single clicks do the same
 - Do it in **at least two images**. In one image the line also needs an axis direction and one known point
 - Let edges that meet share an end point. The corner is found where they cross, even if no photo shows it
+- **Click an edge** in the photo to select it, press **Delete** to remove it, or use the **Edges** list in the bottom bar
 
 ![A line marked by a stroke along its edge](docs/screenshots/edge.webp)
 

@@ -79,3 +79,12 @@ export function pointToLineSegmentDistance(
 
   return { closestX, closestY, distance }
 }
+
+/** From a place to the nearest piece of an outline, where null leaves a gap. A single point is an outline too. */
+export function distanceToOutline(x: number, y: number, outline: ReadonlyArray<Point2D | null>): number {
+  return outline.reduce((nearest, to, i) => {
+    const from = outline[i - 1] ?? to
+    if (!from || !to) return nearest
+    return Math.min(nearest, pointToLineSegmentDistance(x, y, from.x, from.y, to.x, to.y).distance)
+  }, Infinity)
+}

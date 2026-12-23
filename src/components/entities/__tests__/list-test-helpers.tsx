@@ -13,6 +13,7 @@ export function listContext(project: Project): EntityListContext {
     operations: useDomainOperations(project, () => {}),
     editWorldPoint: jest.fn(),
     editLine: jest.fn(),
+    editEdge: jest.fn(),
     editCircle: jest.fn(),
     editCoplanarConstraint: jest.fn(),
     markEdge: jest.fn(),
