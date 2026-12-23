@@ -10,12 +10,12 @@
  * Usage: npx tsx scripts/edge-placement-check.ts [folder for screenshots]
  */
 import * as fs from 'fs'
-import type { Browser, Locator, Page } from 'playwright'
-import { VIEWPORT, boxOf, openExample, placeWindow, pointInPhoto, settle, showPhoto, showWorkspace, withBrowser, zoomAt } from './app-driver'
-import { HOVER_COLOR } from '../src/components/image-viewer/renderers/curveDrawing'
+import type { Browser, Page } from 'playwright'
+import {
+  VIEWPORT, boxOf, gone, hoverPixels, openExample, openList, placeWindow, pointInPhoto, settle, showPhoto, showWorkspace, under,
+  watchDrawing, withBrowser, zoomAt, type Spot, type Uv
+} from './app-driver'
 
-type Spot = [number, number]
-interface Uv { u: number; v: number }
 
 const PHOTO = 'house1'
 const CORNER = 'O'
@@ -25,33 +25,6 @@ const SHOTS = process.argv[2]
 const VIEWS = { '1x': [0, false], '4x': [16, false], '4x panned': [16, true] } as const
 
 const results: { where: string; what: string; off: number; limit: number }[] = []
-
-/** Notes where the photo was last drawn in the image view */
-async function watchDrawing(page: Page): Promise<void> {
-  await page.addInitScript(`
-    const draw = CanvasRenderingContext2D.prototype.drawImage
-    CanvasRenderingContext2D.prototype.drawImage = function (...args) {
-      if (args.length === 5 && this.canvas.closest('.image-viewer')) {
-        window.__photo = { x: args[1], y: args[2], scale: args[3] / args[0].naturalWidth }
-      }
-      return draw.apply(this, args)
-    }`)
-}
-
-/** The image position under a page position, from where the photo was drawn */
-async function under(page: Page, [x, y]: Spot): Promise<Uv & { scale: number }> {
-  return page.evaluate(([px, py]) => {
-    const photo = (window as unknown as { __photo: { x: number; y: number; scale: number } }).__photo
-    const canvas = document.querySelector<HTMLCanvasElement>('.image-viewer canvas')!
-    const box = canvas.getBoundingClientRect()
-    const perCss = canvas.width / box.width
-    return {
-      u: ((px - box.left) * perCss - photo.x) / photo.scale,
-      v: ((py - box.top) * perCss - photo.y) / photo.scale,
-      scale: photo.scale
-    }
-  }, [x, y])
-}
 
 interface PageProject {
   worldPoints: Set<{ imagePoints: Set<Uv & { cornerEdges?: { from: Uv; to: Uv }[] }> }>
@@ -72,23 +45,6 @@ async function placed(page: Page): Promise<{ point: Uv; edges: { from: Uv; to: U
       clicks: lines.length ? [...lines[lines.length - 1].clicks].map(({ u, v }) => ({ u, v })) : []
     }
   })
-}
-
-/** Waits until nothing matches, for at most three seconds; the check that follows counts what is left */
-async function gone(locator: Locator): Promise<void> {
-  await locator.first().waitFor({ state: 'detached', timeout: 3000 }).catch(() => undefined)
-}
-
-/** How many pixels of the image view have the colour of what is under the pointer */
-async function hoverPixels(page: Page): Promise<number> {
-  return page.evaluate(color => {
-    const canvas = document.querySelector<HTMLCanvasElement>('.image-viewer canvas')!
-    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
-    const [r, g, b] = [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16))
-    let count = 0
-    for (let i = 0; i < data.length; i += 4) if (data[i] === r && data[i + 1] === g && data[i + 2] === b) count++
-    return count
-  }, HOVER_COLOR)
 }
 
 const apart = (a: Uv | undefined, b: Uv) => a ? Math.hypot(a.u - b.u, a.v - b.v) : Infinity
@@ -221,9 +177,7 @@ async function checkView(browser: Browser, view: keyof typeof VIEWS, deviceScale
     // Both edges are selected and deleted like any other entity, from the photo and from their list
     await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
-    await page.locator('.btn-file-menu', { hasText: 'Entities' }).click()
-    await page.locator('.entities-menu-dropdown .file-menu-item', { hasText: 'Edges' }).click()
-    const list = await placeWindow(page, 690, 90)
+    const list = await openList(page, 'Edges', 690, 90)
     const rows = list.locator('.entity-table tbody tr')
     const isOnlySelected = async (kind: string) => {
       const selected = await list.locator('tr.selected').allTextContents()

@@ -1,3 +1,4 @@
+import { HOVER_COLOR } from './curveDrawing'
 import { RenderParams } from './types'
 import { imagePointToCanvas } from './renderUtils'
 import { getSnappedCanvasPosition } from './coincidentSnap'
@@ -52,7 +53,7 @@ export function renderWorldPoints(params: RenderParams): void {
     }
 
     if (isHovered && !isSelected && !isBeingDragged) {
-      ctx.strokeStyle = 'rgba(255, 193, 7, 0.8)'
+      ctx.strokeStyle = HOVER_COLOR
       ctx.lineWidth = 3
       ctx.setLineDash([2, 2])
       ctx.beginPath()
