@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Added
+- Every kind of entity works the same way: it lights up under the pointer, a click selects it in the photo and in its
+  list, and the list renames and deletes it. New for markers and circles is hover and click in the photo. New for
+  constraints and image points is selecting them in their list.
+- Rectangles have a list, and are selected, renamed, resized and deleted as a unit.
+- Ctrl and Shift select several rows in every list, and pointing at a row highlights the entity in the photo.
 - Edges can be selected, listed and deleted like points and lines. Click an edge in the photo (it lights up under the
   pointer), or open the Edges list from the bottom bar or the Entities menu to select, rename, edit or delete it. The
   Delete key removes the selected ones. The list holds every kind: clicks along a line (G), the two strokes of a
@@ -10,11 +15,14 @@
 
 ### Changed
 - Vanishing lines are now edges along an axis. The V tool draws them as before, and they are in the Edges list, where
-  they can be renamed and given another axis. The separate Vanishing Lines list is gone; how well the edges agree on
-  each vanishing point is shown in the Edges list.
+  they can be renamed and given another axis. The list opens with the V tool and shows above the edges how well they
+  agree on each vanishing point.
 - The project format is now version 6. `scripts/convert-project-format.ts` converts older files.
 
 ### Fixed
+- A deleted entity is no longer counted as selected in the bottom bar.
+- Clicking a point or line that lies on an edge along an axis no longer drags the edge along.
+- The Entities and File menus no longer run past the right edge of a window 1280 pixels wide.
 - The bottom bar fits a window 1280 pixels wide, and the page can no longer slide sideways.
 - The question asked before deleting with the Delete key is no longer drawn twice on top of itself.
 - The edge tools (E and G) place their marks as precisely as points: with Shift held or tapped, the mark lands where the

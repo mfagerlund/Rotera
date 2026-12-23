@@ -67,22 +67,19 @@ hover and Delete key then need no second version.
 | Capability | Edge | World point | Line | Vanishing line |
 |---|---|---|---|---|
 | Shown in the photo | yes | yes | yes | yes |
-| Highlight under the pointer | yes | yes | yes | no |
+| Highlight under the pointer | yes | yes | yes | yes |
 | Click to select in the photo | yes | yes | yes | yes |
 | Selection shown in the photo | yes | yes | yes | yes |
-| Selection shown in a list | yes | yes | yes | no |
-| Own list, from the bottom bar and the Entities menu, with count | yes | yes | yes | no: the menu row opens the quality window |
-| Select from the list | yes | yes | yes | no |
+| Selection shown in a list | yes | yes | yes | yes |
+| Own list, from the bottom bar and the Entities menu, with count | yes | yes | yes | yes |
+| Select from the list | yes | yes | yes | yes |
 | Rename | yes, renames its line or point | yes | yes | no, it has no name |
-| Delete from the list, with a question first | yes | yes | yes | no |
+| Delete from the list, with a question first | yes | yes | yes | yes |
 | Delete key | yes | yes | yes | yes |
 | Edit | yes, opens its tool | yes | yes | axis, and drag the ends |
 
-Vanishing lines are left as they are because the merge replaces them. Circles, markers and rectangles belong to
-`rotera-parity`, which had not been pushed when this was written.
-
-Deleting from a list does not clear the selection for any entity, so the bottom bar can keep counting a deleted item as
-selected until the next click.
+All entities share one list and one selection. [parity-report.md](parity-report.md) has the table for the other
+entities.
 
 ## Inbox entries applied
 

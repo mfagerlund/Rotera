@@ -9,6 +9,10 @@
   Expect zero failures; options are at the top of `scripts/solve-robustness.ts`
 - After changing the edge tools, zoom, precision mode or selection in the photo, run `npm run edge-check` (headless, about
   35 s). It places, selects and deletes edges at three views and compares with where the pointer was
+- After changing entity lists, selection, deletion or how entities are drawn, run `npm run entity-check` (headless, about
+  20 s). It hovers, selects, renames and deletes every kind of entity in the photo and in its list
+- Every kind of entity is defined once, in `src/components/entities/entity-kinds.tsx`. Menu, bottom bar, list, selection and
+  deletion come from there. Never build a separate list or selection for one kind
 - This project should currently have NO backward compability and NO legacy code. Keep it CLEAN.
 - NEVER create multiple objects, classes, interfaces, or types that serve the same or similar purposes. Each concept gets ONE representation.
 - gogo means "Start executing and don't stop until finished. Beep when done."

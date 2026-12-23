@@ -967,6 +967,41 @@ body {
   overflow: visible;
 }
 
+/* When the bar is full, the name of the image gives way and everything else keeps its size */
+.status-bar > * {
+  flex-shrink: 0;
+}
+
+.status-bar > .workspace-status {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.status-bar .workspace-status-section {
+  flex-shrink: 0;
+}
+
+.status-bar .workspace-status-section.image-status {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.image-status .status-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 1500px) {
+  .status-bar .workspace-status {
+    gap: 8px;
+    padding: 0;
+  }
+
+  .status-bar .workspace-status .status-label {
+    display: none;
+  }
+}
+
 .status-bar__unit {
   margin-left: auto;
   display: inline-flex;
@@ -3983,7 +4018,7 @@ body {
 .file-menu-dropdown {
   position: absolute;
   top: calc(100% + 4px);
-  left: 0;
+  right: 0;
   min-width: 260px;
   background: var(--surface-3);
   border: 1px solid var(--border);
@@ -4314,6 +4349,10 @@ body {
   margin-right: 6px;
   vertical-align: middle;
   border: 1px solid var(--border);
+}
+
+.entity-table .color-dot + .name-input {
+  width: calc(100% - 18px);
 }
 
 .entity-table .points-cell {

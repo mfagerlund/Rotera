@@ -81,7 +81,7 @@ export const StatusBar: React.FC<StatusBarProps> = observer(({
         title="Toggle component label overlay"
       >
         <span className="status-bar__toggle-indicator" aria-hidden="true" />
-        <span className="status-bar__toggle-label">Component labels</span>
+        <span className="status-bar__toggle-label">Labels</span>
       </button>
 
       
