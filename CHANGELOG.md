@@ -3,6 +3,13 @@
 ## Unreleased
 
 ### Fixed
+- The edge tools (E and G) place their marks as precisely as points: with Shift held or tapped, the mark lands where the
+  magnifier shows it. Before, a G click landed under the mouse pointer instead, up to 78 image pixels away, and an E
+  stroke ended there.
+- Zoomed in, a short stroke along an edge no longer loses its second click, and moving the view with Ctrl between the two
+  ends of an E stroke no longer ends the stroke.
+- The magnifier follows the zoom of the photo. It used to stay at three times, so zoomed in it showed less detail than
+  the photo around it.
 - Optimize All in the project browser saves each solved project, so the folder RMS (avg, min-max) and the
   cards still show the results after a reload. Before, the results lived only until the page was reloaded.
 - The pictures in the About window are no longer loaded again each time the main window updates.

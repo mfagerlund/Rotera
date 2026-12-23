@@ -20,6 +20,7 @@
     "test:services": "jest --testPathPattern=services",
     "test:hooks": "jest --testPathPattern=hooks",
     "docs:screenshots": "tsx scripts/docs-screenshots.ts",
+    "edge-check": "tsx scripts/edge-placement-check.ts",
     "robustness": "tsx scripts/solve-robustness.ts",
     "duplication": "jscpd src --reporters console --min-lines 5 --min-tokens 50 --ignore \"src/docstore/**,**/*.json,**/__tests__/**,**/*.test.ts,**/*.test.tsx\""
   },

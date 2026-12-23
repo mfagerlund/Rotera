@@ -66,7 +66,7 @@ export function useEdgeCornerTool({ isActive, viewpoint, target, onPlaceCorner }
       return
     }
     if (Math.hypot(stroke.to.u - stroke.from.u, stroke.to.v - stroke.from.v) < MIN_STROKE_LENGTH) {
-      setMessage('That stroke is too short.')
+      setMessage('That stroke is too short. Draw it along a longer part of the edge.')
       return
     }
     const edge = fitEdgeToStroke(imageData, stroke, searchRadius)

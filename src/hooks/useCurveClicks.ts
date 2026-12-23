@@ -13,8 +13,8 @@ export interface CurveClickHandlers {
 
 /** How far from a click, in screen pixels, the pointer still lands on it */
 export const GRAB_CANVAS = 10
-/** Screen pixels to drag away from a new click before it becomes a stroke */
-const STROKE_CANVAS = 6
+/** Screen pixels to drag before a press becomes a stroke */
+export const MIN_STROKE_CANVAS = 6
 
 interface UseCurveClicksParams {
   viewpoint: Viewpoint | null
@@ -59,7 +59,7 @@ export function useCurveClicks({ viewpoint, curve, createCurve, onStroke }: UseC
     const { click, scale, isNew, strokeFrom } = current
     if (!onStroke || !isNew || strokeFrom) {
       click.setPosition(to.u, to.v)
-    } else if (distanceTo(click, to) * scale >= STROKE_CANVAS) {
+    } else if (distanceTo(click, to) * scale >= MIN_STROKE_CANVAS) {
       current.strokeFrom = click
       current.click = click.curve.clicks.add(click.viewpoint, to.u, to.v)
     }
