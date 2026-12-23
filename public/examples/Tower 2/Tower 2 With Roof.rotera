@@ -1,5 +1,5 @@
 {
-  "formatVersion": 5,
+  "formatVersion": 6,
   "name": "Tower 2 With Roof",
   "worldPoints": [
     {
@@ -447,7 +447,8 @@
         -1.609823385706477e-14,
         0,
         0
-      ]
+      ],
+      "axisStrokes": []
     },
     {
       "id": "Viewpoint_15",
@@ -492,7 +493,8 @@
         -2.142730437526552e-13,
         0,
         0
-      ]
+      ],
+      "axisStrokes": []
     },
     {
       "id": "Viewpoint_16",
@@ -537,7 +539,8 @@
         -9.85878045867139e-14,
         0,
         0
-      ]
+      ],
+      "axisStrokes": []
     },
     {
       "id": "Viewpoint_17",
@@ -582,7 +585,8 @@
         -1.27675647831893e-14,
         0,
         0
-      ]
+      ],
+      "axisStrokes": []
     }
   ],
   "lines": [
@@ -1606,17 +1610,17 @@
       "worldPoints": true,
       "lines": true,
       "planes": true,
-      "vanishingLines": true,
       "vanishingPoints": true,
       "perspectiveGrid": false,
       "reprojectionErrors": false,
-      "cameraVanishingGeometry": true
+      "cameraVanishingGeometry": true,
+      "edges": true
     },
     "locking": {
       "worldPoints": false,
       "lines": false,
       "planes": false,
-      "vanishingLines": false
+      "edges": false
     },
     "isExpanded": false
   },

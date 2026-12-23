@@ -1,17 +1,18 @@
-import { VanishingLine, VanishingLineAxis } from '../../entities/vanishing-line'
+import type { AxisName } from '../../entities/circle'
+import type { EdgeSegment } from '../../entities/imagePoint/CornerEdges'
 import { Viewpoint } from '../../entities/viewpoint'
 import { WorldPoint } from '../../entities/world-point'
 import { Line, LineDirection } from '../../entities/line'
 import { log, logOnce } from '../optimization-logger'
 import { computeVPFromSVD } from './math-utils'
-import { VPLineData, VanishingPoint } from './types'
+import { VanishingPoint } from './types'
 
 /**
  * Maps Line direction constraints to vanishing point axes.
  * Only axis-aligned directions (x, y, z) map to a single vanishing point.
  * Plane-constrained directions (xy, xz, yz) don't map to a single axis.
  */
-function lineDirectionToVPAxis(direction: LineDirection): VanishingLineAxis | null {
+function lineDirectionToVPAxis(direction: LineDirection): AxisName | null {
   switch (direction) {
     case 'x': return 'x'
     case 'y': return 'y'
@@ -46,8 +47,8 @@ function findImagePointInViewpoint(
  */
 export function collectDirectionConstrainedLines(
   viewpoint: Viewpoint
-): { axis: VanishingLineAxis; p1: { u: number; v: number }; p2: { u: number; v: number } }[] {
-  const virtualLines: { axis: VanishingLineAxis; p1: { u: number; v: number }; p2: { u: number; v: number } }[] = []
+): (EdgeSegment & { axis: AxisName })[] {
+  const virtualLines: (EdgeSegment & { axis: AxisName })[] = []
   const processedLines = new Set<Line>()
 
   // Iterate through all imagePoints in this viewpoint
@@ -66,11 +67,11 @@ export function collectDirectionConstrainedLines(
       if (!axis) continue
 
       // Find image points for both endpoints
-      const p1 = findImagePointInViewpoint(line.pointA as WorldPoint, viewpoint)
-      const p2 = findImagePointInViewpoint(line.pointB as WorldPoint, viewpoint)
+      const from = findImagePointInViewpoint(line.pointA as WorldPoint, viewpoint)
+      const to = findImagePointInViewpoint(line.pointB as WorldPoint, viewpoint)
 
-      if (p1 && p2) {
-        virtualLines.push({ axis, p1, p2 })
+      if (from && to) {
+        virtualLines.push({ axis, from, to })
       }
     }
   }
@@ -83,15 +84,15 @@ export function collectDirectionConstrainedLines(
  * Uses direct intersection for 2 lines, SVD for 3+ lines.
  */
 export function computeVanishingPoint(
-  lines: Array<{ p1: { u: number; v: number }; p2: { u: number; v: number } }>
+  lines: EdgeSegment[]
 ): { u: number; v: number } | null {
   if (lines.length < 2) {
     return null
   }
 
   const homogeneousLines: Array<[number, number, number]> = lines.map(line => {
-    const p1 = [line.p1.u, line.p1.v, 1]
-    const p2 = [line.p2.u, line.p2.v, 1]
+    const p1 = [line.from.u, line.from.v, 1]
+    const p2 = [line.to.u, line.to.v, 1]
 
     const a = p1[1] * p2[2] - p1[2] * p2[1]
     const b = p1[2] * p2[0] - p1[0] * p2[2]

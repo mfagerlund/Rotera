@@ -1,5 +1,5 @@
 {
-  "formatVersion": 5,
+  "formatVersion": 6,
   "name": "Fansworth House",
   "worldPoints": [
     {
@@ -627,7 +627,8 @@
         1.343243517484682,
         0,
         0
-      ]
+      ],
+      "axisStrokes": []
     },
     {
       "id": "5d067432-87e9-468d-b21a-ecf1fdac5a81",
@@ -672,7 +673,8 @@
         0.30612948928760364,
         0,
         0
-      ]
+      ],
+      "axisStrokes": []
     }
   ],
   "lines": [
@@ -1512,17 +1514,17 @@
       "worldPoints": true,
       "lines": true,
       "planes": true,
-      "vanishingLines": true,
       "vanishingPoints": true,
       "perspectiveGrid": false,
       "reprojectionErrors": false,
-      "cameraVanishingGeometry": true
+      "cameraVanishingGeometry": true,
+      "edges": true
     },
     "locking": {
       "worldPoints": false,
       "lines": false,
       "planes": false,
-      "vanishingLines": false
+      "edges": false
     },
     "isExpanded": false
   },

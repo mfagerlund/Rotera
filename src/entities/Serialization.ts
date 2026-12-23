@@ -9,8 +9,6 @@ import { Circle } from './circle'
 import { SerializationContext } from './serialization/SerializationContext'
 import type { ProjectDto } from './project/ProjectDto'
 import { CURRENT_FORMAT_VERSION } from './project/ProjectDto'
-import type { VanishingLineDto } from './vanishing-line/VanishingLineDto'
-import { VanishingLine } from './vanishing-line/VanishingLine'
 import { DEFAULT_VIEW_SETTINGS } from '../types/visibility'
 
 /** Throws, with what to do about it, when a project is not in the format this version of the app reads. */
@@ -26,11 +24,6 @@ export class Serialization {
   static serialize(project: Project): string {
     const context = new SerializationContext()
 
-    const allVanishingLines: VanishingLine[] = []
-    for (const vp of project.viewpoints) {
-      allVanishingLines.push(...Array.from(vp.vanishingLines))
-    }
-
     const dto: ProjectDto = {
       formatVersion: CURRENT_FORMAT_VERSION,
       name: project.name,
@@ -41,7 +34,6 @@ export class Serialization {
       constraints: Array.from(project.constraints).map(c => c.serialize(context)),
       arucoMarkers: Array.from(project.arucoMarkers).map(marker => marker.serialize(context)),
       circles: Circle.inSerializationOrder(project.circles).map(circle => circle.serialize(context)),
-      vanishingLines: allVanishingLines.length > 0 ? allVanishingLines.map(vl => vl.serialize(context)) : undefined,
 
       showPointNames: project.showPointNames,
       autoSave: project.autoSave,
@@ -81,12 +73,9 @@ export class Serialization {
       (dto.worldPoints || []).map(wpDto => WorldPoint.deserialize(wpDto, context))
     )
 
-    const viewpointsArray = (dto.viewpoints || []).map(vpDto => Viewpoint.deserialize(vpDto, context))
-    const viewpoints = new Set(viewpointsArray)
-
-    ;(dto.vanishingLines || []).forEach((vlDto: VanishingLineDto) => {
-      VanishingLine.deserialize(vlDto, context)
-    })
+    const viewpoints = new Set(
+      (dto.viewpoints || []).map(vpDto => Viewpoint.deserialize(vpDto, context))
+    )
 
     const lines = new Set(
       (dto.lines || []).map(lineDto => Line.deserialize(lineDto, context))

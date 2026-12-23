@@ -19,7 +19,7 @@ import type { WorldPoint } from '../../entities/world-point/WorldPoint';
 import { Line } from '../../entities/line/Line';
 import type { ImagePoint } from '../../entities/imagePoint/ImagePoint';
 import { Constraint } from '../../entities/constraints/base-constraint';
-import type { VanishingLine, VanishingLineAxis } from '../../entities/vanishing-line';
+import type { AxisName } from '../../entities/circle';
 import { normalize } from '../../utils/vec3';
 import { computeVanishingPoint } from '../vanishing-points';
 import type { SolverResult, SolverOptions, SolveOptions } from './types';
@@ -632,9 +632,9 @@ export class ConstraintSystem {
       addReprojection(click, layout.getCurvePoint(click));
     }
 
-    // 5b. Add vanishing line providers for cameras with vanishing lines
+    // 5b. Add vanishing line providers for cameras with strokes along an axis
     for (const camera of this.cameras) {
-      if (!camera.vanishingLines || camera.vanishingLines.size === 0) continue;
+      if (camera.axisStrokes.size === 0) continue;
 
       const quatIndices = layout.getCameraQuatIndices(camera.name);
       const quatLocked: [number, number, number, number] = [...camera.rotation];
@@ -644,20 +644,18 @@ export class ConstraintSystem {
       const intrinsics = builder.getCameraIntrinsics(camera.name);
       if (!intrinsics) continue;
 
-      const axisDirs: Record<VanishingLineAxis, { x: number; y: number; z: number }> = {
+      const axisDirs: Record<AxisName, { x: number; y: number; z: number }> = {
         x: { x: 1, y: 0, z: 0 },
         y: { x: 0, y: 1, z: 0 },
         z: { x: 0, y: 0, z: 1 },
       };
 
       // Process each axis
-      (['x', 'y', 'z'] as VanishingLineAxis[]).forEach(axis => {
-        const linesForAxis = Array.from(camera.vanishingLines as Set<VanishingLine>).filter(
-          (l: VanishingLine) => l.axis === axis
-        );
-        if (linesForAxis.length < 2) return;
+      (['x', 'y', 'z'] as AxisName[]).forEach(axis => {
+        const segments = Array.from(camera.axisStrokes).filter(stroke => stroke.axis === axis).map(stroke => stroke.segment);
+        if (segments.length < 2) return;
 
-        const observedVP = computeVanishingPoint(linesForAxis);
+        const observedVP = computeVanishingPoint(segments);
         if (!observedVP) return;
 
         // Convert to normalized image coordinates

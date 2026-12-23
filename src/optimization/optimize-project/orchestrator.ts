@@ -400,7 +400,7 @@ export async function optimizeProject(
     }
     // A VP-initialised camera already has its focal length from its vanishing points.
     // A late-PnP camera only has the default guess, so it must be optimised even with VLs.
-    if (vp.vanishingLines.size > 0 && !camerasInitializedViaLatePnP.has(vp as Viewpoint)) {
+    if (vp.axisStrokes.size > 0 && !camerasInitializedViaLatePnP.has(vp as Viewpoint)) {
       return false;
     }
     if (hasSingleAxisConstraint) {

@@ -1,5 +1,5 @@
 {
-  "formatVersion": 5,
+  "formatVersion": 6,
   "name": "Tower 2",
   "worldPoints": [
     {
@@ -391,7 +391,8 @@
         -8.293365993949919e-14,
         0,
         0
-      ]
+      ],
+      "axisStrokes": []
     },
     {
       "id": "Viewpoint_13",
@@ -436,7 +437,8 @@
         -4.691802502065912e-13,
         0,
         0
-      ]
+      ],
+      "axisStrokes": []
     },
     {
       "id": "Viewpoint_14",
@@ -481,7 +483,8 @@
         3.255173908200959e-13,
         0,
         0
-      ]
+      ],
+      "axisStrokes": []
     },
     {
       "id": "Viewpoint_15",
@@ -526,7 +529,8 @@
         2.3581137043038325e-13,
         0,
         0
-      ]
+      ],
+      "axisStrokes": []
     }
   ],
   "lines": [
@@ -1403,17 +1407,17 @@
       "worldPoints": true,
       "lines": true,
       "planes": true,
-      "vanishingLines": true,
       "vanishingPoints": true,
       "perspectiveGrid": false,
       "reprojectionErrors": false,
-      "cameraVanishingGeometry": true
+      "cameraVanishingGeometry": true,
+      "edges": true
     },
     "locking": {
       "worldPoints": false,
       "lines": false,
       "planes": false,
-      "vanishingLines": false
+      "edges": false
     },
     "isExpanded": false
   },

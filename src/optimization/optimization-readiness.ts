@@ -162,7 +162,7 @@ export function checkOptimizationReadiness(project: Project): OptimizationReadin
     }
 
     // Check if any camera can use vanishing point initialization
-    // This includes both explicit VanishingLines AND direction-constrained Lines
+    // This includes both edges drawn along an axis AND direction-constrained Lines
     let anyCameraCanUseVanishingPoints = false
     if (!anyCameraCanUsePnP) {
       // Check if there's a scale reference from distance constraints
@@ -232,13 +232,13 @@ export function checkOptimizationReadiness(project: Project): OptimizationReadin
   }
 
   // Check for axis definition (vanishing lines or locked coordinates)
-  const hasVanishingLines = viewpointArray.some(vp => vp.vanishingLines.size > 0)
+  const hasAxisStrokes = viewpointArray.some(vp => vp.axisStrokes.size > 0)
   const hasAxisLockedPoints = pointArray.some(p => {
     const xyz = p.lockedXyz
     return xyz[0] !== null || xyz[1] !== null || xyz[2] !== null
   })
   const hasAxisCircle = circles.some(circle => typeof circle.normalAlong === 'string')
-  if (!hasVanishingLines && !hasAxisLockedPoints && !hasAxisCircle && viewpointArray.length > 0) {
+  if (!hasAxisStrokes && !hasAxisLockedPoints && !hasAxisCircle && viewpointArray.length > 0) {
     issues.push({
       type: 'warning',
       code: 'NO_AXIS',

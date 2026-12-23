@@ -38,7 +38,7 @@ describe('Single-Camera Behind-Points Regression', () => {
     expect(project.lines.size).toBeGreaterThan(5);
 
     const vp = Array.from(project.viewpoints)[0] as Viewpoint;
-    expect(vp.vanishingLines.size).toBeGreaterThan(0);
+    expect(vp.axisStrokes.size).toBeGreaterThan(0);
   });
 
   it('should not have world points behind camera after optimization', async () => {

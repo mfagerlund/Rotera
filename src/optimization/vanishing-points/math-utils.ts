@@ -8,6 +8,7 @@ import {
   solveLinearSystem3x3 as solveLinearSystem3x3Common
 } from '../math-utils-common'
 import { cross as vec3Cross } from '../../utils/vec3'
+import type { EdgeSegment } from '../../entities/imagePoint/CornerEdges'
 
 // Re-export common utilities
 export const normalize = normalizeCommon
@@ -135,10 +136,10 @@ export const solveLinearSystem3x3 = solveLinearSystem3x3Common
 /**
  * Compute SVD and return vanishing point from line equations
  */
-export function computeVPFromSVD(lines: Array<{ p1: { u: number; v: number }; p2: { u: number; v: number } }>): { u: number; v: number } | null {
+export function computeVPFromSVD(lines: EdgeSegment[]): { u: number; v: number } | null {
   const homogeneousLines: Array<[number, number, number]> = lines.map(line => {
-    const p1 = [line.p1.u, line.p1.v, 1]
-    const p2 = [line.p2.u, line.p2.v, 1]
+    const p1 = [line.from.u, line.from.v, 1]
+    const p2 = [line.to.u, line.to.v, 1]
 
     const a = p1[1] * p2[2] - p1[2] * p2[1]
     const b = p1[2] * p2[0] - p1[0] * p2[2]

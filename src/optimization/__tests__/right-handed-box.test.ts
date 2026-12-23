@@ -8,7 +8,7 @@ import { Project } from '../../entities/project';
 import { WorldPoint } from '../../entities/world-point';
 import { Viewpoint } from '../../entities/viewpoint';
 import { ImagePoint } from '../../entities/imagePoint';
-import { VanishingLine, type VanishingLineAxis } from '../../entities/vanishing-line';
+import type { AxisName } from '../../entities/circle';
 import { optimizeProject, OPTIMIZE_PROJECT_DEFAULTS } from '../optimize-project';
 import { projectPointToPixel, pixelToCameraRay, type PlainCameraIntrinsics } from '../analytical/project-point-plain';
 import { matrixToQuaternion } from '../math-utils-common';
@@ -31,7 +31,7 @@ const CORNERS: Record<string, Vec3> = {
 };
 
 // Two box edges per axis, each drawn as a vanishing line in every image.
-const VANISHING_EDGES: [VanishingLineAxis, string, string][] = [
+const VANISHING_EDGES: [AxisName, string, string][] = [
   ['x', 'O', 'X'], ['x', 'Y', 'XY'],
   ['y', 'O', 'Y'], ['y', 'X', 'XY'],
   ['z', 'O', 'Z'], ['z', 'X', 'XZ'],
@@ -93,7 +93,7 @@ function buildBox(locked: Record<string, Vec3>, cameraOrder: string[]): { projec
     for (const [axis, a, b] of VANISHING_EDGES) {
       const [ua, va] = pixel(CORNERS[a], position, rotation);
       const [ub, vb] = pixel(CORNERS[b], position, rotation);
-      VanishingLine.fromDto(`${cameraName}-${a}-${b}`, viewpoint, axis, { u: ua, v: va }, { u: ub, v: vb });
+      viewpoint.addAxisStroke(axis, { from: { u: ua, v: va }, to: { u: ub, v: vb } });
     }
   }
   return { project, points };

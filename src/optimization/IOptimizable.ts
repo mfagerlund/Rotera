@@ -5,6 +5,8 @@
  * for computing residuals and Jacobians.
  */
 
+import type { AxisStroke } from '../entities/edge';
+
 /**
  * Interface for camera entities that can participate in optimization.
  * Defines the camera parameters needed by the analytical solver.
@@ -22,9 +24,9 @@ export interface IOptimizableCamera {
   name: string;
 
   /**
-   * Set of vanishing lines associated with this camera.
+   * Strokes in the image along things that run along a world axis.
    */
-  vanishingLines: Set<any>;
+  axisStrokes: Set<AxisStroke>;
 
   // ============================================================================
   // Camera parameters for analytical Jacobian optimization

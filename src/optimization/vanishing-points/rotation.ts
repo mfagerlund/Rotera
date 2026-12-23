@@ -1,4 +1,4 @@
-import { VanishingLineAxis } from '../../entities/vanishing-line'
+import type { AxisName } from '../../entities/circle'
 import { logDebug } from '../optimization-logger'
 import { normalize, cross, matrixToQuaternion } from './math-utils'
 import { quaternionToMatrix } from '../math-utils-common'
@@ -20,14 +20,14 @@ export function computeRotationsFromVPs(
   principalPoint: { u: number; v: number }
 ): Array<[number, number, number, number]> | null {
   const availableAxes = Object.keys(vanishingPoints).filter(
-    axis => vanishingPoints[axis as VanishingLineAxis] !== undefined
-  ) as VanishingLineAxis[]
+    axis => vanishingPoints[axis as AxisName] !== undefined
+  ) as AxisName[]
 
   if (availableAxes.length < 2) {
     return null
   }
 
-  const directions: Partial<Record<VanishingLineAxis, number[]>> = {}
+  const directions: Partial<Record<AxisName, number[]>> = {}
 
   availableAxes.forEach(axis => {
     const vp = vanishingPoints[axis]!

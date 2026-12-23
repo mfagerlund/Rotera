@@ -7,7 +7,6 @@
 
 // Types
 export type {
-  VPLineData,
   VanishingPoint,
   LineQualityIssue,
   ValidationResult

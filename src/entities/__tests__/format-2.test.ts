@@ -9,6 +9,7 @@ import { convertToFormat2, type ConversionReport } from '../../../scripts/format
 import { convertToFormat3 } from '../../../scripts/format-3'
 import { convertToFormat4 } from '../../../scripts/format-4'
 import { convertToFormat5 } from '../../../scripts/format-5'
+import { convertToFormat6 } from '../../../scripts/format-6'
 import { projectToPixel } from '../../utils/projection'
 import { Serialization } from '../Serialization'
 import type { Project } from '../project'
@@ -51,7 +52,9 @@ function solvedDto(locks: [number | null, number | null, number | null][] = []):
     wp.addImagePoint(ip)
     project.addImagePoint(ip)
   })
-  return JSON.parse(Serialization.serialize(project)) as ProjectDto
+  // Without the view settings, which have other names in the old formats
+  const { viewSettings: _settings, ...dto } = JSON.parse(Serialization.serialize(project)) as ProjectDto
+  return dto
 }
 
 /** The same picture as the old camera stored it: the scene mirrored in world Y. */
@@ -71,7 +74,7 @@ function mirrorInY(dto: ProjectDto): ProjectDto {
 /** Format 0 or 1 all the way to the current format. */
 function convert(source: unknown): { project: ProjectDto; report: ConversionReport } {
   const { project, report } = convertToFormat2(source)
-  return { project: convertToFormat5(convertToFormat4(convertToFormat3(project).project)), report }
+  return { project: convertToFormat6(convertToFormat5(convertToFormat4(convertToFormat3(project).project))), report }
 }
 
 const open = (dto: ProjectDto): Project => Serialization.deserialize(JSON.stringify(dto))
@@ -89,13 +92,13 @@ describe('shipped examples', () => {
 })
 
 describe('old formats', () => {
-  it.each([undefined, 1, 2, 3, 4])('refuses format %s and names the converter', formatVersion => {
+  it.each([undefined, 1, 2, 3, 4, 5])('refuses format %s and names the converter', formatVersion => {
     const text = JSON.stringify({ ...solvedDto(), formatVersion })
     expect(() => Serialization.deserialize(text)).toThrow('convert-project-format.ts')
   })
 
   it('refuses a newer format', () => {
-    expect(() => Serialization.deserialize(JSON.stringify({ ...solvedDto(), formatVersion: 6 }))).toThrow('newer')
+    expect(() => Serialization.deserialize(JSON.stringify({ ...solvedDto(), formatVersion: 7 }))).toThrow('newer')
   })
 })
 
@@ -146,7 +149,7 @@ describe('convertToFormat2', () => {
     const { project, report } = convert(dto)
     expect(report.kind).toBe('unusable')
     expect(report.notes).toHaveLength(1)
-    expect(project).toEqual({ ...dto, formatVersion: 5 })
+    expect(project).toEqual({ ...dto, formatVersion: 6 })
   })
 
   it('renames the line directions of format 0', () => {

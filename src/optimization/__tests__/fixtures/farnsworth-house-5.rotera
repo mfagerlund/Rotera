@@ -1,5 +1,5 @@
 {
-  "formatVersion": 5,
+  "formatVersion": 6,
   "name": "Fansworth House",
   "worldPoints": [
     {
@@ -379,19 +379,96 @@
       "opacity": 1,
       "color": "#ffff00",
       "isPoseLocked": false,
-      "vanishingLineIds": [
-        "VanishingLine_14",
-        "VanishingLine_15",
-        "VanishingLine_16",
-        "VanishingLine_17",
-        "VanishingLine_18",
-        "VanishingLine_19",
-        "VanishingLine_20"
-      ],
       "lastResiduals": [
         -0.00005067567567373921,
         0,
         0
+      ],
+      "axisStrokes": [
+        {
+          "name": "X1",
+          "axis": "x",
+          "from": {
+            "u": 211.10411985018726,
+            "v": 247.6104868913858
+          },
+          "to": {
+            "u": 6.0164794007490645,
+            "v": 319.8082397003747
+          }
+        },
+        {
+          "name": "X2",
+          "axis": "x",
+          "from": {
+            "u": 211.48764044943815,
+            "v": 305.52209737827724
+          },
+          "to": {
+            "u": 6.352059925093635,
+            "v": 367.8921348314606
+          }
+        },
+        {
+          "name": "Z1",
+          "axis": "z",
+          "from": {
+            "u": 211.58352059925093,
+            "v": 246.79550561797757
+          },
+          "to": {
+            "u": 807.2868913857674,
+            "v": 527.1490636704117
+          }
+        },
+        {
+          "name": "Z2",
+          "axis": "z",
+          "from": {
+            "u": 221.02771535580513,
+            "v": 617.5161048689134
+          },
+          "to": {
+            "u": 791.8981273408237,
+            "v": 639.3767790262173
+          }
+        },
+        {
+          "name": "X3",
+          "axis": "x",
+          "from": {
+            "u": 221.31535580524337,
+            "v": 615.6464419475682
+          },
+          "to": {
+            "u": 1.0786516853932566,
+            "v": 633.6239700374533
+          }
+        },
+        {
+          "name": "Y1",
+          "axis": "y",
+          "from": {
+            "u": 730.8224719101124,
+            "v": 669.2434456928839
+          },
+          "to": {
+            "u": 724.2546816479402,
+            "v": 503.85018726591767
+          }
+        },
+        {
+          "name": "Y2",
+          "axis": "y",
+          "from": {
+            "u": 803.063065347019,
+            "v": 665.8276734082453
+          },
+          "to": {
+            "u": 797.320517735715,
+            "v": 528.3600509352518
+          }
+        }
       ]
     }
   ],
@@ -730,99 +807,6 @@
     }
   ],
   "constraints": [],
-  "vanishingLines": [
-    {
-      "id": "VanishingLine_14",
-      "viewpointId": "5d067432-87e9-468d-b21a-ecf1fdac5a81",
-      "axis": "x",
-      "p1": {
-        "u": 211.10411985018726,
-        "v": 247.6104868913858
-      },
-      "p2": {
-        "u": 6.0164794007490645,
-        "v": 319.8082397003747
-      }
-    },
-    {
-      "id": "VanishingLine_15",
-      "viewpointId": "5d067432-87e9-468d-b21a-ecf1fdac5a81",
-      "axis": "x",
-      "p1": {
-        "u": 211.48764044943815,
-        "v": 305.52209737827724
-      },
-      "p2": {
-        "u": 6.352059925093635,
-        "v": 367.8921348314606
-      }
-    },
-    {
-      "id": "VanishingLine_16",
-      "viewpointId": "5d067432-87e9-468d-b21a-ecf1fdac5a81",
-      "axis": "z",
-      "p1": {
-        "u": 211.58352059925093,
-        "v": 246.79550561797757
-      },
-      "p2": {
-        "u": 807.2868913857674,
-        "v": 527.1490636704117
-      }
-    },
-    {
-      "id": "VanishingLine_17",
-      "viewpointId": "5d067432-87e9-468d-b21a-ecf1fdac5a81",
-      "axis": "z",
-      "p1": {
-        "u": 221.02771535580513,
-        "v": 617.5161048689134
-      },
-      "p2": {
-        "u": 791.8981273408237,
-        "v": 639.3767790262173
-      }
-    },
-    {
-      "id": "VanishingLine_18",
-      "viewpointId": "5d067432-87e9-468d-b21a-ecf1fdac5a81",
-      "axis": "x",
-      "p1": {
-        "u": 221.31535580524337,
-        "v": 615.6464419475682
-      },
-      "p2": {
-        "u": 1.0786516853932566,
-        "v": 633.6239700374533
-      }
-    },
-    {
-      "id": "VanishingLine_19",
-      "viewpointId": "5d067432-87e9-468d-b21a-ecf1fdac5a81",
-      "axis": "y",
-      "p1": {
-        "u": 730.8224719101124,
-        "v": 669.2434456928839
-      },
-      "p2": {
-        "u": 724.2546816479402,
-        "v": 503.85018726591767
-      }
-    },
-    {
-      "id": "VanishingLine_20",
-      "viewpointId": "5d067432-87e9-468d-b21a-ecf1fdac5a81",
-      "axis": "y",
-      "p1": {
-        "u": 803.063065347019,
-        "v": 665.8276734082453
-      },
-      "p2": {
-        "u": 797.320517735715,
-        "v": 528.3600509352518
-      }
-    }
-  ],
   "showPointNames": true,
   "autoSave": true,
   "theme": "dark",
@@ -843,17 +827,17 @@
       "worldPoints": true,
       "lines": true,
       "planes": true,
-      "vanishingLines": true,
       "vanishingPoints": true,
       "perspectiveGrid": false,
       "reprojectionErrors": false,
-      "cameraVanishingGeometry": true
+      "cameraVanishingGeometry": true,
+      "edges": true
     },
     "locking": {
       "worldPoints": false,
       "lines": false,
       "planes": false,
-      "vanishingLines": false
+      "edges": false
     },
     "isExpanded": false
   },

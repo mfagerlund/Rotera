@@ -326,7 +326,7 @@ export class Project {
     clear(): void {
         // Clear nested collections first (in case UI holds stale references)
         for (const viewpoint of this.viewpoints) {
-            viewpoint.vanishingLines.clear()
+            viewpoint.axisStrokes.clear()
             viewpoint.imagePoints.clear()
         }
         for (const worldPoint of this.worldPoints) {

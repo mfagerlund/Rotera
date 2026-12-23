@@ -194,7 +194,7 @@ export function generateAllCandidates(
   // leaves two alignments to choose from. Without either, both would be the same start.
   const turnsToLines = Array.from(project.lines).some(line => ['x', 'y', 'z'].includes(line.direction)) &&
     !knownPointsSettleScene(project.worldPoints);
-  const hasAxisDirections = turnsToLines || viewpointArray.some(vp => vp.vanishingLines.size > 0);
+  const hasAxisDirections = turnsToLines || viewpointArray.some(vp => vp.axisStrokes.size > 0);
   const alignmentSigns = hasAxisDirections ? ['positive', 'negative'] as const : ['positive'] as const;
 
   // If we have multiple viable strategies, generate candidates per strategy

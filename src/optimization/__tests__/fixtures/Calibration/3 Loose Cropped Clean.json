@@ -1,5 +1,5 @@
 {
-  "formatVersion": 5,
+  "formatVersion": 6,
   "name": "3 Loose",
   "worldPoints": [
     {
@@ -179,7 +179,8 @@
       "opacity": 1,
       "color": "#ffff00",
       "isPoseLocked": false,
-      "lastResiduals": []
+      "lastResiduals": [],
+      "axisStrokes": []
     },
     {
       "id": "Viewpoint_9",
@@ -220,7 +221,8 @@
       "opacity": 1,
       "color": "#ffff00",
       "isPoseLocked": false,
-      "lastResiduals": []
+      "lastResiduals": [],
+      "axisStrokes": []
     },
     {
       "id": "Viewpoint_10",
@@ -261,7 +263,8 @@
       "opacity": 1,
       "color": "#ffff00",
       "isPoseLocked": false,
-      "lastResiduals": []
+      "lastResiduals": [],
+      "axisStrokes": []
     }
   ],
   "lines": [
@@ -720,17 +723,17 @@
       "worldPoints": true,
       "lines": true,
       "planes": true,
-      "vanishingLines": true,
       "vanishingPoints": true,
       "perspectiveGrid": false,
       "reprojectionErrors": false,
-      "cameraVanishingGeometry": true
+      "cameraVanishingGeometry": true,
+      "edges": true
     },
     "locking": {
       "worldPoints": false,
       "lines": false,
       "planes": false,
-      "vanishingLines": false
+      "edges": false
     },
     "isExpanded": false
   },

@@ -1,5 +1,5 @@
 {
-  "formatVersion": 5,
+  "formatVersion": 6,
   "name": "Crossing",
   "worldPoints": [
     {
@@ -362,7 +362,8 @@
       "isProcessed": false,
       "opacity": 1,
       "color": "#ffff00",
-      "isPoseLocked": false
+      "isPoseLocked": false,
+      "axisStrokes": []
     },
     {
       "id": "e60c72f9-ced1-485c-9bf1-3e020f4490a7",
@@ -402,7 +403,8 @@
       "isProcessed": false,
       "opacity": 1,
       "color": "#ffff00",
-      "isPoseLocked": false
+      "isPoseLocked": false,
+      "axisStrokes": []
     }
   ],
   "lines": [
@@ -1061,17 +1063,17 @@
       "worldPoints": true,
       "lines": true,
       "planes": true,
-      "vanishingLines": true,
       "vanishingPoints": true,
       "perspectiveGrid": false,
       "reprojectionErrors": false,
-      "cameraVanishingGeometry": true
+      "cameraVanishingGeometry": true,
+      "edges": true
     },
     "locking": {
       "worldPoints": false,
       "lines": false,
       "planes": false,
-      "vanishingLines": false
+      "edges": false
     },
     "isExpanded": false
   },

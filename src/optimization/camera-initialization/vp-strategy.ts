@@ -35,10 +35,10 @@ export function tryVPInitForCamera(
   // inferred) and gives better results. VP init with only 1 locked point and only virtual VLs
   // (from axis-aligned Lines) gives unreliable camera positions.
   // If camera has actual VLs, VP init should be used - it handles handedness correctly.
-  const hasActualVanishingLines = camera.getVanishingLineCount() > 0;
-  const skipVPForLatePnP = totalUninitializedCameras === 1 && lockedPointCount < 3 && !hasActualVanishingLines;
+  const hasAxisStrokes = camera.axisStrokes.size > 0;
+  const skipVPForLatePnP = totalUninitializedCameras === 1 && lockedPointCount < 3 && !hasAxisStrokes;
 
-  log(`[Init Path] skipVPForLatePnP=${skipVPForLatePnP} (uninit=${totalUninitializedCameras}, locked=${lockedPointCount}, hasVL=${hasActualVanishingLines})`);
+  log(`[Init Path] skipVPForLatePnP=${skipVPForLatePnP} (uninit=${totalUninitializedCameras}, locked=${lockedPointCount}, hasAxisStrokes=${hasAxisStrokes})`);
 
   if (skipVPForLatePnP) {
     return { success: false };

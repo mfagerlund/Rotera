@@ -139,7 +139,7 @@ function knownRms(solution: Solution, original: ProjectDto, changed: ProjectDto)
   const project = loadProjectFromJson(JSON.stringify({
     ...changed,
     worldPoints: changed.worldPoints.map((wp, i) => ({ ...wp, optimizedXyz: solved.worldPoints[i].optimizedXyz })),
-    viewpoints: changed.viewpoints.map((vp, i) => ({ ...solved.viewpoints[i], id: vp.id, vanishingLineIds: vp.vanishingLineIds })),
+    viewpoints: changed.viewpoints.map((vp, i) => ({ ...solved.viewpoints[i], id: vp.id, axisStrokes: vp.axisStrokes })),
   }))
   const squares: number[] = []
   for (const ip of project.imagePoints) {
@@ -359,17 +359,17 @@ function readProjects(): ProjectDoc[] {
   ]
   const seen = new Set<string>()
   return docs.filter(doc => {
-    const { worldPoints, viewpoints, lines, imagePoints, constraints, arucoMarkers, circles, vanishingLines } =
+    const { worldPoints, viewpoints, lines, imagePoints, constraints, arucoMarkers, circles } =
       JSON.parse(doc.content) as ProjectDto
     const key = JSON.stringify([
       worldPoints.map(wp => wp.lockedXyz),
-      viewpoints.map(vp => [vp.imageWidth, vp.imageHeight, vp.isPossiblyCropped, vp.isPoseLocked, vp.enabledInSolve]),
+      viewpoints.map(vp => [vp.imageWidth, vp.imageHeight, vp.isPossiblyCropped, vp.isPoseLocked, vp.enabledInSolve,
+        vp.axisStrokes.map(({ axis, from, to }) => [axis, from, to])]),
       lines.map(l => [l.direction, l.targetLength, l.pointAId, l.pointBId, l.clicks?.map(k => [k.u, k.v])]),
       imagePoints.map(ip => [ip.u, ip.v]),
       constraints.map(c => ({ ...c, id: '', name: '', lastResiduals: [] })),
       (arucoMarkers ?? []).map(m => m.size),
       (circles ?? []).map(c => [c.knownRadius, c.normalAxis, c.clicks.map(k => [k.u, k.v])]),
-      (vanishingLines ?? []).map(v => [v.p1, v.p2, v.axis]),
     ])
     return !seen.has(key) && seen.add(key)
   })

@@ -2,7 +2,7 @@ export interface VisibilitySettings {
   worldPoints: boolean
   lines: boolean
   planes: boolean
-  vanishingLines: boolean
+  edges: boolean
   vanishingPoints: boolean
   perspectiveGrid: boolean
   reprojectionErrors: boolean
@@ -13,7 +13,7 @@ export interface LockSettings {
   worldPoints: boolean
   lines: boolean
   planes: boolean
-  vanishingLines: boolean
+  edges: boolean
 }
 
 export interface ViewSettings {
@@ -26,7 +26,7 @@ export const DEFAULT_VISIBILITY: VisibilitySettings = {
   worldPoints: true,
   lines: true,
   planes: true,
-  vanishingLines: true,
+  edges: true,
   vanishingPoints: true,
   perspectiveGrid: false,
   reprojectionErrors: false,
@@ -37,7 +37,7 @@ export const DEFAULT_LOCKING: LockSettings = {
   worldPoints: false,
   lines: false,
   planes: false,
-  vanishingLines: false
+  edges: false
 }
 
 export const DEFAULT_VIEW_SETTINGS: ViewSettings = {

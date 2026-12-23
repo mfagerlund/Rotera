@@ -1,5 +1,5 @@
 {
-  "formatVersion": 5,
+  "formatVersion": 6,
   "name": "Minimal 1 Image",
   "worldPoints": [
     {
@@ -122,7 +122,8 @@
       "isProcessed": false,
       "opacity": 1,
       "color": "#ffff00",
-      "isPoseLocked": false
+      "isPoseLocked": false,
+      "axisStrokes": []
     }
   ],
   "lines": [
@@ -219,17 +220,17 @@
       "worldPoints": true,
       "lines": true,
       "planes": true,
-      "vanishingLines": true,
       "vanishingPoints": true,
       "perspectiveGrid": false,
       "reprojectionErrors": false,
-      "cameraVanishingGeometry": true
+      "cameraVanishingGeometry": true,
+      "edges": true
     },
     "locking": {
       "worldPoints": false,
       "lines": false,
       "planes": false,
-      "vanishingLines": false
+      "edges": false
     },
     "isExpanded": false
   },

@@ -1,10 +1,11 @@
-import { VanishingLineAxis } from '../../entities/vanishing-line'
+import type { AxisName } from '../../entities/circle'
+import type { EdgeSegment } from '../../entities/imagePoint/CornerEdges'
 import { Viewpoint } from '../../entities/viewpoint'
 import { WorldPoint } from '../../entities/world-point'
 import { logDebug } from '../optimization-logger'
 import { collectDirectionConstrainedLines } from './detection'
 import { computeVanishingPoint, computeAngleBetweenVPs } from './detection'
-import { VPLineData, ValidationResult, LineQualityIssue, VanishingPoint } from './types'
+import { ValidationResult, LineQualityIssue, VanishingPoint } from './types'
 
 /**
  * Validate vanishing points from a viewpoint
@@ -18,17 +19,15 @@ export function validateVanishingPoints(viewpoint: Viewpoint): ValidationResult 
     z?: VanishingPoint
   } = {}
 
-  // Use a generic type that works for both explicit VanishingLines and virtual lines from direction constraints
-  type VPLineData = { p1: { u: number; v: number }; p2: { u: number; v: number } }
-  const linesByAxis: Record<VanishingLineAxis, VPLineData[]> = {
+  const linesByAxis: Record<AxisName, EdgeSegment[]> = {
     x: [],
     y: [],
     z: []
   }
 
-  // 1. Collect explicit VanishingLines
-  Array.from(viewpoint.vanishingLines).forEach(line => {
-    linesByAxis[line.axis].push(line)
+  // 1. Collect the strokes drawn along an axis
+  viewpoint.axisStrokes.forEach(({ axis, segment }) => {
+    linesByAxis[axis].push(segment)
   })
 
   // 2. Collect direction-constrained Lines as virtual vanishing lines
@@ -43,7 +42,7 @@ export function validateVanishingPoints(viewpoint: Viewpoint): ValidationResult 
     logDebug(`[validateVanishingPoints] Added ${virtualLineCount} virtual VP lines from direction-constrained Lines`)
   }
 
-  const axes: VanishingLineAxis[] = ['x', 'y', 'z']
+  const axes: AxisName[] = ['x', 'y', 'z']
   axes.forEach(axis => {
     const axisLines = linesByAxis[axis]
     if (axisLines.length === 0) {
@@ -175,9 +174,9 @@ export function canInitializeWithVanishingPoints(
 /**
  * Compute line length in pixels
  */
-export function computeLineLength(line: VPLineData): number {
-  const dx = line.p2.u - line.p1.u
-  const dy = line.p2.v - line.p1.v
+export function computeLineLength(line: EdgeSegment): number {
+  const dx = line.to.u - line.from.u
+  const dy = line.to.v - line.from.v
   return Math.sqrt(dx * dx + dy * dy)
 }
 
@@ -185,13 +184,13 @@ export function computeLineLength(line: VPLineData): number {
  * Compute angle between two lines (in degrees)
  */
 export function computeAngleBetweenLines(
-  line1: VPLineData,
-  line2: VPLineData
+  line1: EdgeSegment,
+  line2: EdgeSegment
 ): number {
-  const dx1 = line1.p2.u - line1.p1.u
-  const dy1 = line1.p2.v - line1.p1.v
-  const dx2 = line2.p2.u - line2.p1.u
-  const dy2 = line2.p2.v - line2.p1.v
+  const dx1 = line1.to.u - line1.from.u
+  const dy1 = line1.to.v - line1.from.v
+  const dx2 = line2.to.u - line2.from.u
+  const dy2 = line2.to.v - line2.from.v
 
   const dot = dx1 * dx2 + dy1 * dy2
   const len1 = Math.sqrt(dx1 * dx1 + dy1 * dy1)
@@ -212,8 +211,8 @@ export function computeAngleBetweenLines(
  * Validate quality of a single vanishing line
  */
 export function validateLineQuality(
-  line: VPLineData,
-  allLinesForAxis: VPLineData[]
+  line: EdgeSegment,
+  allLinesForAxis: EdgeSegment[]
 ): LineQualityIssue[] {
   const issues: LineQualityIssue[] = []
 
@@ -253,7 +252,7 @@ export function validateLineQuality(
  * Validate distribution of lines for an axis
  */
 export function validateAxisLineDistribution(
-  lines: VPLineData[]
+  lines: EdgeSegment[]
 ): LineQualityIssue[] {
   const issues: LineQualityIssue[] = []
 
@@ -262,8 +261,8 @@ export function validateAxisLineDistribution(
   }
 
   const centerPoints = lines.map(line => ({
-    u: (line.p1.u + line.p2.u) / 2,
-    v: (line.p1.v + line.p2.v) / 2
+    u: (line.from.u + line.to.u) / 2,
+    v: (line.from.v + line.to.v) / 2
   }))
 
   const avgU = centerPoints.reduce((sum, p) => sum + p.u, 0) / centerPoints.length

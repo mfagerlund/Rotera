@@ -18,7 +18,6 @@ import { WorldPoint } from '../../entities/world-point';
 import { Viewpoint } from '../../entities/viewpoint';
 import { ImagePoint } from '../../entities/imagePoint';
 import { Line } from '../../entities/line';
-import { VanishingLine } from '../../entities/vanishing-line';
 import { optimizeProject } from '../optimize-project';
 import { projectPointToPixel, PlainCameraIntrinsics } from '../analytical/project-point-plain';
 
@@ -160,39 +159,39 @@ describe('GOLDEN-VP: Single Camera with Vanishing Point Initialization', () => {
     const wp4_proj = projectPoint(groundTruthPositions[3].xyz)!;
     const wp5_proj = projectPoint(groundTruthPositions[4].xyz)!;
 
-    VanishingLine.fromDto('VL_X_1', camera, 'x',
-      { u: wp1_proj[0], v: wp1_proj[1] },
-      { u: wp2_proj[0], v: wp2_proj[1] }
-    );
-    VanishingLine.fromDto('VL_X_2', camera, 'x',
-      { u: wp4_proj[0], v: wp4_proj[1] },
-      { u: wp5_proj[0], v: wp5_proj[1] }
-    );
+    camera.addAxisStroke('x', {
+      from: { u: wp1_proj[0], v: wp1_proj[1] },
+      to: { u: wp2_proj[0], v: wp2_proj[1] },
+    });
+    camera.addAxisStroke('x', {
+      from: { u: wp4_proj[0], v: wp4_proj[1] },
+      to: { u: wp5_proj[0], v: wp5_proj[1] },
+    });
 
     // Y-axis vanishing lines (vertical lines along Y)
-    VanishingLine.fromDto('VL_Y_1', camera, 'y',
-      { u: wp1_proj[0], v: wp1_proj[1] },
-      { u: wp4_proj[0], v: wp4_proj[1] }
-    );
-    VanishingLine.fromDto('VL_Y_2', camera, 'y',
-      { u: wp2_proj[0], v: wp2_proj[1] },
-      { u: wp5_proj[0], v: wp5_proj[1] }
-    );
+    camera.addAxisStroke('y', {
+      from: { u: wp1_proj[0], v: wp1_proj[1] },
+      to: { u: wp4_proj[0], v: wp4_proj[1] },
+    });
+    camera.addAxisStroke('y', {
+      from: { u: wp2_proj[0], v: wp2_proj[1] },
+      to: { u: wp5_proj[0], v: wp5_proj[1] },
+    });
 
     // Z-axis vanishing lines
     const wp3_proj = projectPoint(groundTruthPositions[2].xyz)!;
     const wp6_proj = projectPoint(groundTruthPositions[5].xyz)!;
 
-    VanishingLine.fromDto('VL_Z_1', camera, 'z',
-      { u: wp2_proj[0], v: wp2_proj[1] },
-      { u: wp3_proj[0], v: wp3_proj[1] }
-    );
-    VanishingLine.fromDto('VL_Z_2', camera, 'z',
-      { u: wp5_proj[0], v: wp5_proj[1] },
-      { u: wp6_proj[0], v: wp6_proj[1] }
-    );
+    camera.addAxisStroke('z', {
+      from: { u: wp2_proj[0], v: wp2_proj[1] },
+      to: { u: wp3_proj[0], v: wp3_proj[1] },
+    });
+    camera.addAxisStroke('z', {
+      from: { u: wp5_proj[0], v: wp5_proj[1] },
+      to: { u: wp6_proj[0], v: wp6_proj[1] },
+    });
 
-    console.log(`\nCreated ${camera.vanishingLines.size} vanishing lines`);
+    console.log(`\nCreated ${camera.axisStrokes.size} edges along an axis`);
 
     // Clear optimizedXyz from non-locked points to test reconstruction
     for (let i = 0; i < worldPoints.length; i++) {

@@ -1,5 +1,5 @@
 {
-  "formatVersion": 5,
+  "formatVersion": 6,
   "name": "3 Loose",
   "worldPoints": [
     {
@@ -259,7 +259,8 @@
         2.644529e-11,
         0,
         0.088269602
-      ]
+      ],
+      "axisStrokes": []
     },
     {
       "id": "Viewpoint_9",
@@ -304,7 +305,8 @@
         1.2994272e-11,
         0,
         0.24301808
-      ]
+      ],
+      "axisStrokes": []
     },
     {
       "id": "Viewpoint_10",
@@ -349,7 +351,8 @@
         1.4895196e-11,
         0,
         0.055856524
-      ]
+      ],
+      "axisStrokes": []
     }
   ],
   "lines": [
@@ -844,17 +847,17 @@
       "worldPoints": true,
       "lines": true,
       "planes": true,
-      "vanishingLines": true,
       "vanishingPoints": true,
       "perspectiveGrid": false,
       "reprojectionErrors": false,
-      "cameraVanishingGeometry": true
+      "cameraVanishingGeometry": true,
+      "edges": true
     },
     "locking": {
       "worldPoints": false,
       "lines": false,
       "planes": false,
-      "vanishingLines": false
+      "edges": false
     },
     "isExpanded": false
   },

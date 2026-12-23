@@ -1,4 +1,4 @@
-// Project thumbnail: the first image with its points, lines and vanishing lines drawn over it.
+// Project thumbnail: the first image with its points, lines and edges along an axis drawn over it.
 
 import type { Project } from '../../entities/project'
 import type { WorldPoint } from '../../entities/world-point'
@@ -44,7 +44,7 @@ export async function renderThumbnail(project: Project): Promise<HTMLCanvasEleme
     const b = seen.get(line.pointB)
     if (a && b) segment(a, b, line.color, 0.7, line.isConstruction ? [3, 2] : [])
   }
-  for (const vl of viewpoint.vanishingLines) segment(vl.p1, vl.p2, AXIS_COLORS[vl.axis], 0.8, [])
+  for (const { axis, segment: { from, to } } of viewpoint.axisStrokes) segment(from, to, AXIS_COLORS[axis], 0.8, [])
 
   ctx.globalAlpha = 1
   ctx.setLineDash([])

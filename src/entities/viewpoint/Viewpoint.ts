@@ -6,7 +6,9 @@ import {quaternionFromEuler, quaternionToEuler} from '../../utils/quaternion'
 import type { ISerializable } from '../serialization/ISerializable'
 import type { SerializationContext } from '../serialization/SerializationContext'
 import type { ViewpointDto } from './ViewpointDto'
-import type { VanishingLine } from '../vanishing-line'
+import { AxisStroke, hasAutomaticName, nextStrokeName } from '../edge/AxisStroke'
+import type { AxisName } from '../circle'
+import type { EdgeSegment } from '../imagePoint/CornerEdges'
 import type { ViewpointMetadata } from './ViewpointMetadata'
 import {makeAutoObservable} from 'mobx'
 import {generateId} from '../../utils/generateId'
@@ -59,7 +61,8 @@ export class Viewpoint implements ISelectable, IOptimizableCamera, IViewpoint, I
     opacity: number
     color: string
     imagePoints: Set<ImagePoint> = new Set()
-    vanishingLines: Set<VanishingLine> = new Set()
+    /** Strokes along things that run along a world axis; seen and selected as `Edge`s. */
+    axisStrokes: Set<AxisStroke> = new Set()
 
     private constructor(
         id: string,
@@ -365,16 +368,21 @@ export class Viewpoint implements ISelectable, IOptimizableCamera, IViewpoint, I
         return Array.from(this.imagePoints).filter(ip => ip.worldPoint === worldPoint)
     }
 
-    addVanishingLine(line: VanishingLine): void {
-        this.vanishingLines.add(line)
+    addAxisStroke(axis: AxisName, segment: EdgeSegment): AxisStroke {
+        const stroke = new AxisStroke(nextStrokeName(axis, this.axisStrokes), axis, segment)
+        this.axisStrokes.add(stroke)
+        return stroke
     }
 
-    removeVanishingLine(line: VanishingLine): void {
-        this.vanishingLines.delete(line)
+    /** Moves a stroke to another axis. A name given when it was drawn follows. */
+    setStrokeAxis(stroke: AxisStroke, axis: AxisName): void {
+        if (stroke.axis === axis) return
+        if (hasAutomaticName(stroke)) stroke.name = nextStrokeName(axis, this.axisStrokes)
+        stroke.axis = axis
     }
 
-    getVanishingLineCount(): number {
-        return this.vanishingLines.size
+    removeAxisStroke(stroke: AxisStroke): void {
+        this.axisStrokes.delete(stroke)
     }
 
     // ============================================================================
@@ -496,11 +504,6 @@ export class Viewpoint implements ISelectable, IOptimizableCamera, IViewpoint, I
         // Use our stable id and register with context
         context.registerEntity(this, this.id)
 
-        const vanishingLineIds = Array.from(this.vanishingLines).map(line => {
-            const lineId = context.getEntityId(line) || context.registerEntity(line)
-            return lineId
-        })
-
         return {
             id: this.id,
             name: this.name,
@@ -529,7 +532,7 @@ export class Viewpoint implements ISelectable, IOptimizableCamera, IViewpoint, I
             color: this.color,
             isPoseLocked: this.isPoseLocked,
             enabledInSolve: this.enabledInSolve === false ? false : undefined,  // Only serialize if false
-            vanishingLineIds: vanishingLineIds.length > 0 ? vanishingLineIds : undefined,
+            axisStrokes: Array.from(this.axisStrokes, stroke => stroke.serialize()),
             lastResiduals: this.lastResiduals.length > 0 ? [...this.lastResiduals] : undefined
         }
     }
@@ -576,6 +579,8 @@ export class Viewpoint implements ISelectable, IOptimizableCamera, IViewpoint, I
         if (dto.enabledInSolve === false) {
             viewpoint.enabledInSolve = false
         }
+
+        viewpoint.axisStrokes = new Set(dto.axisStrokes.map(AxisStroke.deserialize))
 
         return viewpoint
     }

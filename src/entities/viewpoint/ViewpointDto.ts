@@ -1,3 +1,4 @@
+import type { AxisStrokeDto } from '../edge'
 import type { BaseDto } from '../serialization/ISerializable'
 import type { ViewpointMetadata } from './ViewpointMetadata'
 
@@ -30,6 +31,6 @@ export interface ViewpointDto extends BaseDto {
   isPoseLocked?: boolean
   isPossiblyCropped?: boolean  // If true, principal point can be optimized. Defaults to false (PP locked to center)
   enabledInSolve?: boolean  // If false, this viewpoint is excluded from optimization. Defaults to true
-  vanishingLineIds?: string[]
+  axisStrokes: AxisStrokeDto[]
   lastResiduals?: number[]
 }
