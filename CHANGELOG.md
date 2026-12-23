@@ -2,7 +2,15 @@
 
 ## Unreleased
 
+### Added
+- Edges can be selected, listed and deleted like points and lines. Click an edge in the photo (it lights up under the
+  pointer), or open the Edges list from the bottom bar or the Entities menu to select, rename, edit or delete it. The
+  Delete key removes the selected ones. The list holds both kinds: clicks along a line (G) and the two strokes of a
+  corner (E).
+
 ### Fixed
+- The bottom bar fits a window 1280 pixels wide, and the page can no longer slide sideways.
+- The question asked before deleting with the Delete key is no longer drawn twice on top of itself.
 - The edge tools (E and G) place their marks as precisely as points: with Shift held or tapped, the mark lands where the
   magnifier shows it. Before, a G click landed under the mouse pointer instead, up to 78 image pixels away, and an E
   stroke ended there.

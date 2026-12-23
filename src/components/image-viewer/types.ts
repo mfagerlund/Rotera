@@ -44,6 +44,7 @@ export interface ConstructionPreview {
 }
 
 import { Line } from '../../entities/line'
+import type { Edge } from '../../entities/edge'
 import { VisibilitySettings, LockSettings } from '../../types/visibility'
 import { ToolContext } from '../../types/tool-context'
 
@@ -84,10 +85,12 @@ export interface ImageViewerRenderState {
   selectedMarkers: ArucoMarker[]
   circles: Set<Circle>
   selectedCircles: Circle[]
+  selectedEdges: Edge[]
   constraintHighlightedPoints: WorldPoint[]
   hoveredConstraintId: string | null
   hoveredWorldPoint: WorldPoint | null
   hoveredPoint: WorldPoint | null
+  hoveredEdge: Edge | null
   hoveredLine: Line | null
   isDraggingPoint: boolean
   draggedPoint: WorldPoint | null

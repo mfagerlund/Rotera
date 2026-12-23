@@ -21,6 +21,7 @@ const VIEWS = [
 const nothingNearby = {
   findNearbyPoint: () => undefined,
   findNearbyLine: () => null,
+  findNearbyEdge: () => null,
   findNearbyVanishingLine: () => null
 } as Partial<UseSelectionManagerReturn> as UseSelectionManagerReturn
 

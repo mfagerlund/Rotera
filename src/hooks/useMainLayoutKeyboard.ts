@@ -5,6 +5,7 @@ import { Line as LineEntity } from '../entities/line'
 import { VanishingLine } from '../entities/vanishing-line'
 import type { ArucoMarker } from '../entities/aruco-marker'
 import type { Circle } from '../entities/circle'
+import type { Edge } from '../entities/edge'
 import { Viewpoint } from '../entities/viewpoint'
 import { Plane } from '../entities/plane'
 import { Constraint } from '../entities/constraint'
@@ -37,6 +38,7 @@ interface UseMainLayoutKeyboardParams {
   deleteWorldPoint: (point: WorldPoint) => void
   deleteArucoMarker: (marker: ArucoMarker) => void
   deleteCircle: (circle: Circle) => void
+  deleteEdge: (edge: Edge) => void
   deleteImagePointFromViewpoint: (worldPoint: WorldPoint, viewpoint: Viewpoint) => boolean
   deleteVanishingLine: (vanishingLine: VanishingLine) => void
   clearSelection: () => void
@@ -64,6 +66,7 @@ export function useMainLayoutKeyboard({
   deleteWorldPoint,
   deleteArucoMarker,
   deleteCircle,
+  deleteEdge,
   deleteImagePointFromViewpoint,
   deleteVanishingLine,
   clearSelection,
@@ -101,8 +104,9 @@ export function useMainLayoutKeyboard({
         const selectedConstraints = getSelectedByType('constraint')
         const selectedMarkers = getSelectedByType<ArucoMarker>('arucoMarker')
         const selectedCircles = getSelectedByType<Circle>('circle')
+        const selectedEdges = getSelectedByType<Edge>('edge').filter(edge => edge.exists)
 
-        const totalSelected = selectedPoints.length + selectedLines.length + selectedPlanes.length + selectedVanishingLines.length + selectedConstraints.length + selectedMarkers.length + selectedCircles.length
+        const totalSelected = selectedPoints.length + selectedLines.length + selectedPlanes.length + selectedVanishingLines.length + selectedConstraints.length + selectedMarkers.length + selectedCircles.length + selectedEdges.length
 
         if (totalSelected === 0) return
 
@@ -126,11 +130,13 @@ export function useMainLayoutKeyboard({
         if (selectedConstraints.length > 0) parts.push(`${selectedConstraints.length} constraint${selectedConstraints.length > 1 ? 's' : ''}`)
         if (selectedMarkers.length > 0) parts.push(`${selectedMarkers.length} marker${selectedMarkers.length > 1 ? 's' : ''} with corner points in every image`)
         if (selectedCircles.length > 0) parts.push(`${selectedCircles.length} circle${selectedCircles.length > 1 ? 's' : ''} with clicks in every image`)
+        if (selectedEdges.length > 0) parts.push(`${selectedEdges.length} edge${selectedEdges.length > 1 ? 's' : ''}`)
 
         const message = `Delete ${parts.join(', ')}?`
 
         if (await confirm(message, { variant: 'danger', confirmLabel: 'Delete', cancelLabel: 'Cancel' })) {
           selectedConstraints.forEach(constraint => deleteConstraint(constraint as Constraint))
+          selectedEdges.forEach(edge => deleteEdge(edge))
           selectedLineEntities.forEach(line => deleteLine(line))
           selectedVanishingLineEntities.forEach(vl => deleteVanishingLine(vl))
           selectedMarkers.forEach(marker => deleteArucoMarker(marker))
@@ -238,6 +244,8 @@ export function useMainLayoutKeyboard({
     deleteLine,
     deleteWorldPoint,
     deleteArucoMarker,
+    deleteCircle,
+    deleteEdge,
     deleteImagePointFromViewpoint,
     deleteVanishingLine,
     clearSelection,

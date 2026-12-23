@@ -34,7 +34,10 @@ function buildProject(): Project {
     project.addViewpoint(viewpoint)
     viewpoint.addImagePoint(ImagePoint.create(origin, viewpoint, 10, 10))
   })
-  viewpoints[0].addImagePoint(ImagePoint.create(free, viewpoints[0], 20, 20))
+  const corner = ImagePoint.create(free, viewpoints[0], 20, 20)
+  corner.setPosition(20, 20, [{ from: { u: 0, v: 20 }, to: { u: 40, v: 20 } }, { from: { u: 20, v: 0 }, to: { u: 20, v: 40 } }])
+  viewpoints[0].addImagePoint(corner)
+  Array.from(project.lines)[1].clicks.add(viewpoints[1], 30, 30)
   VanishingLine.create(viewpoints[0], 'x', { u: 0, v: 0 }, { u: 50, v: 5 })
   VanishingLine.create(viewpoints[1], 'z', { u: 0, v: 0 }, { u: 5, v: 50 })
 
@@ -57,6 +60,7 @@ describe('EntitiesMenu', () => {
       ['World Points', '1 locked, 2 fully constrained', '4'],
       ['Image Points', 'in 2 images', '3'],
       ['Lines', '1 with direction, 1 with length', '2'],
+      ['Edges', '1 along lines, 1 at corners', '2'],
       ['Vanishing Lines', 'X 1, Y 0, Z 1', '2'],
       ['Markers', '0 anchored', '0'],
       ['Circles', '0 with known diameter', '0'],
@@ -104,13 +108,13 @@ describe('EntityStatusBar', () => {
     render(
       <EntityStatusBar
         project={buildProject()}
-        selectionStats={{ point: 2, line: 0, plane: 0, vanishingLine: 0, constraint: 0 }}
+        selectionStats={{ point: 2, line: 0, edge: 1, plane: 0, vanishingLine: 0, constraint: 0 }}
         mousePosition={null}
         onEntityPopupOpen={jest.fn()}
       />
     )
     expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
-      'WP4(2)', 'IP3', 'Lines2', 'Markers0', 'Circles0', 'Coplanar1', 'Constraints1'
+      'WP4(2)', 'IP3', 'Lines2', 'Edges2(1)', 'Markers0', 'Circles0', 'Coplanar1', 'Constraints1'
     ])
   })
 })

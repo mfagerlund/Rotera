@@ -3,6 +3,8 @@ import type { RenderParams } from './types'
 import { imageToCanvas, type Point2D } from './renderUtils'
 
 export const SELECTED_COLOR = '#FFC107'
+export const HOVERED_COLOR = '#42A5F5'
+export const CORNER_EDGE_COLOR = '#00e5ff'
 
 /** Leaves a gap where the curve passes behind the camera. */
 export function strokeOutline(

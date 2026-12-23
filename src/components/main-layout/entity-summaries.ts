@@ -3,6 +3,7 @@ import {
   faBullseye,
   faCircleNotch,
   faDrawPolygon,
+  faGripLines,
   faLocationDot,
   faQrcode,
   faRoad,
@@ -10,6 +11,7 @@ import {
   faSlash
 } from '@fortawesome/free-solid-svg-icons'
 import type { Project } from '../../entities/project'
+import { edgesOf } from '../../entities/edge'
 import type { EntityPopupKey } from '../../hooks/useMainLayoutState'
 
 export interface EntitySummary {
@@ -32,6 +34,7 @@ export function getEntitySummaries(project: Project): EntitySummary[] {
   const worldPoints = Array.from(project.worldPoints)
   const viewpoints = Array.from(project.viewpoints)
   const lines = Array.from(project.lines)
+  const edges = edgesOf(project)
   const vanishingLines = viewpoints.flatMap(vp => Array.from(vp.vanishingLines))
   const onAxis = (axis: 'x' | 'y' | 'z') => vanishingLines.filter(vl => vl.axis === axis).length
 
@@ -61,6 +64,15 @@ export function getEntitySummaries(project: Project): EntitySummary[] {
       count: lines.length,
       detail: `${lines.filter(line => line.isDirectionConstrained()).length} with direction, ` +
         `${lines.filter(line => line.isDistanceConstrained()).length} with length`
+    },
+    {
+      popup: 'showEdgesPopup',
+      label: 'Edges',
+      statusBarLabel: 'Edges',
+      icon: faGripLines,
+      count: edges.length,
+      detail: `${edges.filter(edge => edge.line).length} along lines, ` +
+        `${edges.filter(edge => edge.imagePoint).length} at corners`
     },
     {
       popup: 'showVPQualityWindow',

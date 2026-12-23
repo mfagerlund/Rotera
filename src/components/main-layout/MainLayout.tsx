@@ -17,6 +17,7 @@ import { Line as LineEntity, LineDirection } from '../../entities/line'
 import { WorldPoint } from '../../entities/world-point'
 import { VanishingLine } from '../../entities/vanishing-line'
 import type { Circle } from '../../entities/circle'
+import type { Edge } from '../../entities/edge'
 import { useCircleTool } from '../../hooks/useCircleTool'
 import { useEdgeTool } from '../../hooks/useEdgeTool'
 import { useRectangleTool } from '../../hooks/useRectangleTool'
@@ -184,6 +185,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     createEdge,
     addOtherEnd,
     deleteCircle,
+    deleteEdge,
     createLine,
     updateLine,
     deleteLine,
@@ -423,6 +425,8 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
   const selectedVanishingLineEntities = getSelectedByType<VanishingLine>('vanishingLine')
   const selectedMarkers = getSelectedByType<ArucoMarker>('arucoMarker')
   const selectedCircles = getSelectedByType<Circle>('circle')
+  const selectedEdges = getSelectedByType<Edge>('edge').filter(edge => edge.exists)
+  const selectedEdge = selectedEdges.length === 1 ? selectedEdges[0] : null
   const selectedConstraintEntities = getSelectedByType<Constraint>('constraint')
   const selectedCoplanarConstraints = selectedConstraintEntities.filter(
     (c): c is CoplanarPointsConstraint => c instanceof CoplanarPointsConstraint
@@ -432,7 +436,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     selectedCoplanarConstraints.forEach(c => c.points.forEach(p => points.add(p)))
     return Array.from(points)
   }, [selectedCoplanarConstraints])
-  const selectedEntities = [...selectedPointEntities, ...selectedLineEntities, ...selectedPlaneEntities, ...selectedVanishingLineEntities, ...selectedMarkers, ...selectedCircles] as ISelectable[]
+  const selectedEntities = [...selectedPointEntities, ...selectedLineEntities, ...selectedPlaneEntities, ...selectedVanishingLineEntities, ...selectedMarkers, ...selectedCircles, ...selectedEdges] as ISelectable[]
 
   const handleEditLineOpen = useCallback((line: LineEntity) => {
     setEditingLine(line)
@@ -473,12 +477,14 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     deleteWorldPoint,
     deleteArucoMarker,
     deleteCircle,
+    deleteEdge,
     deleteImagePointFromViewpoint,
     handleEntityClick: (entity: unknown, ctrlKey: boolean, shiftKey: boolean) => handleEntityClick(entity as ISelectable, ctrlKey, shiftKey),
     handleEditLineOpen,
     setEntityPopup,
     setEditingCoplanarConstraint,
     setActiveTool,
+    setCurrentViewpoint,
     closeWorldPointEdit,
     worldViewRef,
   })
@@ -514,6 +520,15 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     editingLine,
     setEditingLine
   })
+
+  // A tool or line editor that picks lines takes the line an edge marks; otherwise the edge itself is selected
+  const handleEdgeClick = useCallback((edge: Edge, ctrlKey: boolean, shiftKey: boolean) => {
+    if (edge.line && (activeTool !== 'select' || editingLine)) {
+      handleEnhancedLineClick(edge.line, ctrlKey, shiftKey)
+    } else {
+      handleEntityClick(edge, ctrlKey, shiftKey)
+    }
+  }, [activeTool, editingLine, handleEnhancedLineClick, handleEntityClick])
 
   const handleVanishingLineClick = useCallback((vanishingLine: VanishingLine, ctrlKey: boolean, shiftKey: boolean) => {
     handleEntityClick(vanishingLine, ctrlKey, shiftKey)
@@ -591,7 +606,8 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
   const edgeCornerTool = useEdgeCornerTool({
     isActive: activeTool === 'edgeCorner',
     viewpoint: currentImage,
-    target: selectedPointEntities.length === 1 ? selectedPointEntities[0] : null,
+    target: selectedPointEntities.length === 1 ? selectedPointEntities[0]
+      : selectedEdge?.imagePoint ? selectedEdge.imagePoint.worldPoint as WorldPoint : null,
     onPlaceCorner: handlePlaceCorner
   })
 
@@ -609,7 +625,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     isActive: activeTool === 'edge',
     project,
     viewpoint: currentImage,
-    line: selectedLineEntities.length === 1 ? selectedLineEntities[0] : null,
+    line: selectedLineEntities.length === 1 ? selectedLineEntities[0] : selectedEdge?.line ?? null,
     points: selectedPointEntities,
     onSelect: (line) => line ? handleEntityClick(line, false, false) : clearSelection(),
     createEdge
@@ -692,6 +708,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     deleteWorldPoint,
     deleteArucoMarker,
     deleteCircle,
+    deleteEdge,
     deleteImagePointFromViewpoint,
     deleteVanishingLine,
     clearSelection,
@@ -725,6 +742,9 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
       onCreateVanishingLine={handleCreateVanishingLine}
       onPointClick={handleEnhancedPointClick}
       onLineClick={handleEnhancedLineClick}
+      onEdgeClick={handleEdgeClick}
+      onEdgeRightClick={bottomPanelHandlers.handleEditEdge}
+      selectedEdges={selectedEdges}
       onVanishingLineClick={handleVanishingLineClick}
       selectedVanishingLines={selectedVanishingLineEntities}
       markers={project?.arucoMarkers ?? NO_MARKERS}
@@ -773,6 +793,9 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     linesMap,
     handleRequestAddImage,
     handleVanishingLineClick,
+    handleEdgeClick,
+    bottomPanelHandlers.handleEditEdge,
+    selectedEdges,
     selectedMarkers,
     selectedCircles,
     selectedVanishingLineEntities,
@@ -1011,6 +1034,11 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
         onDeleteCircle={deleteCircle}
         onDeleteAllCircles={bottomPanelHandlers.handleDeleteAllCircles}
         onSelectCircle={bottomPanelHandlers.handleSelectCircle}
+        selectedEdges={selectedEdges}
+        onEditEdge={bottomPanelHandlers.handleEditEdge}
+        onDeleteEdge={deleteEdge}
+        onDeleteAllEdges={bottomPanelHandlers.handleDeleteAllEdges}
+        onSelectEdge={bottomPanelHandlers.handleSelectEdge}
         hoveredCoplanarConstraint={hoveredCoplanarConstraint}
         project={project}
         onOptimizationStart={bottomPanelHandlers.handleOptimizationStart}
@@ -1033,7 +1061,6 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
         onAddImagePoint={handlePlaceWorldPoint}
       />
 
-      {dialog}
 
       <CalibrationSheetDialog
         isVisible={showCalibrationSheets}

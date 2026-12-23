@@ -61,6 +61,7 @@ export interface MainLayoutState {
 const CLOSED_ENTITY_POPUPS = {
   showWorldPointsPopup: false,
   showLinesPopup: false,
+  showEdgesPopup: false,
   showPlanesPopup: false,
   showImagePointsPopup: false,
   showConstraintsPopup: false,

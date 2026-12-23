@@ -4,6 +4,7 @@ import type { Line } from '../../../entities/line'
 import type { WorldPoint } from '../../../entities/world-point'
 import type { ArucoMarker } from '../../../entities/aruco-marker'
 import type { Circle } from '../../../entities/circle'
+import { edgesOf, type Edge } from '../../../entities/edge'
 import type { Viewpoint } from '../../../entities/viewpoint'
 import type { Constraint } from '../../../entities/constraints'
 import type { CoplanarPointsConstraint } from '../../../entities/constraints/coplanar-points-constraint'
@@ -18,12 +19,14 @@ interface UseBottomPanelHandlersProps {
   deleteWorldPoint: (worldPoint: WorldPoint) => void
   deleteArucoMarker: (marker: ArucoMarker) => void
   deleteCircle: (circle: Circle) => void
+  deleteEdge: (edge: Edge) => void
   deleteImagePointFromViewpoint: (worldPoint: WorldPoint, viewpoint: Viewpoint) => boolean
   handleEntityClick: (entity: unknown, ctrlKey: boolean, shiftKey: boolean) => void
   handleEditLineOpen: (line: Line) => void
   setEntityPopup: (popup: EntityPopupKey, value: boolean) => void
   setEditingCoplanarConstraint: (constraint: CoplanarPointsConstraint | null) => void
   setActiveTool: (tool: ActiveTool) => void
+  setCurrentViewpoint: (viewpoint: Viewpoint) => void
   closeWorldPointEdit: () => void
   worldViewRef: React.RefObject<WorldViewRef>
 }
@@ -35,12 +38,14 @@ export const useBottomPanelHandlers = ({
   deleteWorldPoint,
   deleteArucoMarker,
   deleteCircle,
+  deleteEdge,
   deleteImagePointFromViewpoint,
   handleEntityClick,
   handleEditLineOpen,
   setEntityPopup,
   setEditingCoplanarConstraint,
   setActiveTool,
+  setCurrentViewpoint,
   closeWorldPointEdit,
   worldViewRef,
 }: UseBottomPanelHandlersProps) => {
@@ -106,6 +111,22 @@ export const useBottomPanelHandlers = ({
     setActiveTool('edge')
   }, [handleEntityClick, setActiveTool])
 
+  const handleDeleteAllEdges = useCallback(() => {
+    if (!project) return
+    edgesOf(project).forEach(edge => deleteEdge(edge))
+  }, [project, deleteEdge])
+
+  const handleSelectEdge = useCallback((edge: Edge) => {
+    setCurrentViewpoint(edge.viewpoint)
+    handleEntityClick(edge, false, false)
+  }, [handleEntityClick, setCurrentViewpoint])
+
+  const handleEditEdge = useCallback((edge: Edge) => {
+    setCurrentViewpoint(edge.viewpoint)
+    handleEntityClick(edge.owner, false, false)
+    setActiveTool(edge.line ? 'edge' : 'edgeCorner')
+  }, [handleEntityClick, setActiveTool, setCurrentViewpoint])
+
   const handleEditCircle = useCallback((circle: Circle) => {
     handleEntityClick(circle, false, false)
     setActiveTool('circle')
@@ -162,6 +183,9 @@ export const useBottomPanelHandlers = ({
     handleSelectCircle,
     handleEditCircle,
     handleMarkEdge,
+    handleDeleteAllEdges,
+    handleSelectEdge,
+    handleEditEdge,
     handleOptimizationStart,
     handleOptimizationComplete,
     handleSelectWorldPoint,

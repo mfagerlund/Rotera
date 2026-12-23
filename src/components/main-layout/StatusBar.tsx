@@ -24,6 +24,7 @@ interface StatusBarProps {
   selectionStats: {
     point: number
     line: number
+    edge: number
     plane: number
     vanishingLine: number
     constraint: number

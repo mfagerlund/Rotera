@@ -1,6 +1,9 @@
-import { fireEvent, renderHook } from '@testing-library/react'
+import { fireEvent, renderHook, waitFor } from '@testing-library/react'
 import { Line } from '../../entities/line'
 import { WorldPoint } from '../../entities/world-point'
+import { Edge } from '../../entities/edge'
+import { Viewpoint } from '../../entities/viewpoint'
+import type { ISelectable, SelectableType } from '../../types/selectable'
 import { useMainLayoutKeyboard } from '../useMainLayoutKeyboard'
 import type { ActiveTool } from '../useMainLayoutState'
 
@@ -9,8 +12,11 @@ const [a, b, c, d] = ['A', 'B', 'C', 'D'].map(point)
 
 const setActiveTool = jest.fn<void, [ActiveTool]>()
 const setEditingCoplanarConstraint = jest.fn()
+const confirm = jest.fn(async (_message: string) => true)
+const deleteEdge = jest.fn()
+const deleteLine = jest.fn()
 
-function renderKeyboard(activeTool: ActiveTool, points: WorldPoint[] = [], lines: Line[] = []) {
+function renderKeyboard(activeTool: ActiveTool, points: WorldPoint[] = [], lines: Line[] = [], edges: Edge[] = []) {
   renderHook(() => useMainLayoutKeyboard({
     isConfirmDialogOpen: false,
     placementMode: { active: false, worldPoint: null },
@@ -21,13 +27,14 @@ function renderKeyboard(activeTool: ActiveTool, points: WorldPoint[] = [], lines
     selectedLineEntities: lines,
     selectedPlaneEntities: [],
     selectedVanishingLineEntities: [],
-    getSelectedByType: () => [],
-    confirm: jest.fn(),
+    getSelectedByType: <T extends ISelectable>(type: SelectableType) => (type === 'edge' ? edges : []) as ISelectable[] as T[],
+    confirm,
     deleteConstraint: jest.fn(),
-    deleteLine: jest.fn(),
+    deleteLine,
     deleteWorldPoint: jest.fn(),
     deleteArucoMarker: jest.fn(),
     deleteCircle: jest.fn(),
+    deleteEdge,
     deleteImagePointFromViewpoint: jest.fn(),
     deleteVanishingLine: jest.fn(),
     clearSelection: jest.fn(),
@@ -108,4 +115,16 @@ describe('P, the Coplanar tool', () => {
     expect(setActiveTool.mock.calls).toEqual([['select']])
     expect(setEditingCoplanarConstraint).toHaveBeenCalledWith(null)
   })
+})
+
+it('Delete asks, then deletes the selected edge and not its line', async () => {
+  const viewpoint = Viewpoint.create('V', 'v.jpg', '', 100, 100)
+  const line = Line.create('L', a, b)
+  line.clicks.add(viewpoint, 5, 5)
+  const edge = Edge.ofLine(line, viewpoint)
+  renderKeyboard('select', [], [], [edge])
+  fireEvent.keyDown(window, { key: 'Delete' })
+  await waitFor(() => expect(deleteEdge).toHaveBeenCalledWith(edge))
+  expect(confirm.mock.calls[0][0]).toBe('Delete 1 edge?')
+  expect(deleteLine).not.toHaveBeenCalled()
 })

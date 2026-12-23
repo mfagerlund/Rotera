@@ -9,6 +9,7 @@ interface EntityStatusBarProps {
   selectionStats: {
     point: number
     line: number
+    edge: number
     plane: number
     vanishingLine: number
     constraint: number
@@ -25,7 +26,8 @@ export const EntityStatusBar: React.FC<EntityStatusBarProps> = observer(({
 }) => {
   const selectedCounts: Partial<Record<EntityPopupKey, number>> = {
     showWorldPointsPopup: selectionStats.point,
-    showLinesPopup: selectionStats.line
+    showLinesPopup: selectionStats.line,
+    showEdgesPopup: selectionStats.edge
   }
 
   return (

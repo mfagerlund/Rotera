@@ -2,6 +2,7 @@ import { useState, useRef, MutableRefObject } from 'react'
 import { CanvasOffset, CanvasPoint, ImageCoords, PanVelocity } from '../types'
 import { WorldPoint } from '../../../entities/world-point'
 import { Line } from '../../../entities/line'
+import type { Edge } from '../../../entities/edge'
 import { VanishingLine } from '../../../entities/vanishing-line'
 
 export interface ImageViewerState {
@@ -37,6 +38,8 @@ export interface PointDragState {
   setDragStartPos: (pos: CanvasPoint) => void
   hoveredPoint: WorldPoint | null
   setHoveredPoint: (point: WorldPoint | null) => void
+  hoveredEdge: Edge | null
+  setHoveredEdge: (edge: Edge | null) => void
   hoveredLine: Line | null
   setHoveredLine: (line: Line | null) => void
   hoveredVanishingLine: VanishingLine | null
@@ -97,6 +100,7 @@ export function useImageViewerState(): UseImageViewerStateReturn {
   const [draggedPoint, setDraggedPoint] = useState<WorldPoint | null>(null)
   const [dragStartPos, setDragStartPos] = useState<CanvasPoint>({ x: 0, y: 0 })
   const [hoveredPoint, setHoveredPoint] = useState<WorldPoint | null>(null)
+  const [hoveredEdge, setHoveredEdge] = useState<Edge | null>(null)
   const [hoveredLine, setHoveredLine] = useState<Line | null>(null)
   const [hoveredVanishingLine, setHoveredVanishingLine] = useState<VanishingLine | null>(null)
   const [isDragOverTarget, setIsDragOverTarget] = useState(false)
@@ -151,6 +155,8 @@ export function useImageViewerState(): UseImageViewerStateReturn {
       setDragStartPos,
       hoveredPoint,
       setHoveredPoint,
+      hoveredEdge,
+      setHoveredEdge,
       hoveredLine,
       setHoveredLine,
       hoveredVanishingLine,

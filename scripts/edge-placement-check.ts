@@ -4,13 +4,15 @@
  * pixels per CSS pixel, with and without precision mode (Shift), and that wheel and pan keep working meanwhile.
  *
  * The expected place comes from where the canvas really drew the photo, not from the app's own transform.
+ * Then selects and deletes the placed edges, from the photo and from the Edges list.
  * Prints one line per check and fails when any is off. Takes under a minute.
  *
  * Usage: npx tsx scripts/edge-placement-check.ts [folder for screenshots]
  */
 import * as fs from 'fs'
-import type { Browser, Page } from 'playwright'
+import type { Browser, Locator, Page } from 'playwright'
 import { VIEWPORT, boxOf, openExample, placeWindow, pointInPhoto, settle, showPhoto, showWorkspace, withBrowser, zoomAt } from './app-driver'
+import { HOVERED_COLOR } from '../src/components/image-viewer/renderers/curveDrawing'
 
 type Spot = [number, number]
 interface Uv { u: number; v: number }
@@ -70,6 +72,23 @@ async function placed(page: Page): Promise<{ point: Uv; edges: { from: Uv; to: U
       clicks: lines.length ? [...lines[lines.length - 1].clicks].map(({ u, v }) => ({ u, v })) : []
     }
   })
+}
+
+/** Waits until nothing matches, for at most three seconds; the check that follows counts what is left */
+async function gone(locator: Locator): Promise<void> {
+  await locator.first().waitFor({ state: 'detached', timeout: 3000 }).catch(() => undefined)
+}
+
+/** How many pixels of the image view have the colour of what is under the pointer */
+async function hoverPixels(page: Page): Promise<number> {
+  return page.evaluate(color => {
+    const canvas = document.querySelector<HTMLCanvasElement>('.image-viewer canvas')!
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+    const [r, g, b] = [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16))
+    let count = 0
+    for (let i = 0; i < data.length; i += 4) if (data[i] === r && data[i + 1] === g && data[i + 2] === b) count++
+    return count
+  }, HOVERED_COLOR)
 }
 
 const apart = (a: Uv | undefined, b: Uv) => a ? Math.hypot(a.u - b.u, a.v - b.v) : Infinity
@@ -198,6 +217,45 @@ async function checkView(browser: Browser, view: keyof typeof VIEWS, deviceScale
     note('E corner', apart(done.point, await under(page, shifted(corner, 0, 25))), 6)
     note('wheel and pan while E is active', Math.abs((await under(page, corner)).scale / scale - 0.99), 0.02)
     await shot('E-placed')
+
+    // Both edges are selected and deleted like any other entity, from the photo and from their list
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await page.locator('.btn-file-menu', { hasText: 'Entities' }).click()
+    await page.locator('.entities-menu-dropdown .file-menu-item', { hasText: 'Edges' }).click()
+    const list = await placeWindow(page, 690, 90)
+    const rows = list.locator('.entity-table tbody tr')
+    const isOnlySelected = async (kind: string) => {
+      const selected = await list.locator('tr.selected').allTextContents()
+      return selected.length === 1 && selected[0].includes(kind)
+    }
+    const onLine = shifted(along(0, 120), 0, 25)
+    const onStroke = shifted(along(1, 70), 0, 25)
+    await moveMouse(shifted(corner, -60, -120))
+    await settle(page)
+    const plain = await hoverPixels(page)
+    await moveMouse(onLine)
+    await settle(page)
+    await shot('edge-hover')
+    note('edge not highlighted under the pointer', Number(await hoverPixels(page) <= plain), 0)
+    await page.mouse.click(...onLine)
+    await settle(page)
+    await shot('edge-selected')
+    note('line edge not selected by a click', Number(!await isOnlySelected('Line edge')), 0)
+    await page.mouse.click(...onStroke)
+    await settle(page)
+    note('corner not selected by a click', Number(!await isOnlySelected('Corner')), 0)
+    await rows.filter({ hasText: 'Line edge' }).getByText('Line edge').click()
+    await settle(page)
+    note('line edge not selected in the list', Number(!await isOnlySelected('Line edge')), 0)
+    await page.keyboard.press('Delete')
+    await page.locator('.confirm-popover').getByTitle('Delete').click()
+    await gone(rows.filter({ hasText: 'Line edge' }))
+    note('line edges left after the Delete key', await rows.filter({ hasText: 'Line edge' }).count(), 0)
+    await rows.filter({ hasText: 'Corner' }).getByTitle('Delete').click()
+    await page.locator('.confirm-popover').getByTitle('Yes').click()
+    await gone(rows.filter({ hasText: 'Corner' }))
+    note('corners left after delete in the list', await rows.count(), 0)
   } catch (error) {
     note(error instanceof Error ? error.message.split('\n')[0] : String(error), Infinity, 0)
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${view.replace(' ', '-')}-failed.png` })

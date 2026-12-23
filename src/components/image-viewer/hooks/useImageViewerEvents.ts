@@ -3,6 +3,7 @@ import { edgeSearchRadius } from '../../../calibration/edge-line-fit'
 import { MIN_STROKE_CANVAS, type CurveClickHandlers } from '../../../hooks/useCurveClicks'
 import { WorldPoint } from '../../../entities/world-point'
 import { Line } from '../../../entities/line'
+import type { Edge } from '../../../entities/edge'
 import type { EdgeSegment } from '../../../entities/imagePoint'
 import { VanishingLine, VanishingLineAxis } from '../../../entities/vanishing-line'
 import { ImageViewerState, DragState, PointDragState, PrecisionDragState, VanishingLineDragState } from './useImageViewerState'
@@ -34,11 +35,13 @@ export interface UseImageViewerEventsParams {
   currentVanishingLineAxis?: VanishingLineAxis
   onPointClick: (worldPoint: WorldPoint, ctrlKey: boolean, shiftKey: boolean) => void
   onLineClick?: (lineEntity: Line, ctrlKey: boolean, shiftKey: boolean) => void
+  onEdgeClick?: (edge: Edge, ctrlKey: boolean, shiftKey: boolean) => void
   onCreatePoint?: (u: number, v: number) => void
   onMovePoint?: (worldPoint: WorldPoint, u: number, v: number) => void
   onPointHover?: (worldPoint: WorldPoint | null) => void
   onPointRightClick?: (worldPoint: WorldPoint) => void
   onLineRightClick?: (lineEntity: Line) => void
+  onEdgeRightClick?: (edge: Edge) => void
   onEmptySpaceClick?: (shiftKey: boolean) => void
   onCreateVanishingLine?: (p1: { u: number; v: number }, p2: { u: number; v: number }) => void
   onVanishingLineClick?: (vanishingLine: VanishingLine, ctrlKey: boolean, shiftKey: boolean) => void
@@ -74,11 +77,13 @@ export function useImageViewerEvents({
   currentVanishingLineAxis,
   onPointClick,
   onLineClick,
+  onEdgeClick,
   onCreatePoint,
   onMovePoint,
   onPointHover,
   onPointRightClick,
   onLineRightClick,
+  onEdgeRightClick,
   onEmptySpaceClick,
   onCreateVanishingLine,
   onVanishingLineClick,
@@ -129,11 +134,13 @@ export function useImageViewerEvents({
     pointsOnlyMode: isLoopTraceActive,
     onPointClick,
     onLineClick,
+    onEdgeClick,
     onVanishingLineClick,
     onEmptySpaceClick,
     onCreatePoint,
     onPointRightClick,
-    onLineRightClick
+    onLineRightClick,
+    onEdgeRightClick
   })
 
   // Keyboard handlers
@@ -251,10 +258,12 @@ export function useImageViewerEvents({
       if (at) curveClickTool?.drag(at)
 
       const nearbyPoint = selectionManager.findNearbyPoint(x, y)
-      const nearbyLine = selectionManager.findNearbyLine(x, y)
+      const nearbyEdge = selectionManager.findNearbyEdge(x, y)
+      const nearbyLine = nearbyEdge ? null : selectionManager.findNearbyLine(x, y)
       const nearbyVanishingLine = selectionManager.findNearbyVanishingLine(x, y)
 
       pointDragState.setHoveredPoint(nearbyPoint || null)
+      pointDragState.setHoveredEdge(nearbyEdge)
       pointDragState.setHoveredLine(nearbyLine || null)
       pointDragState.setHoveredVanishingLine(nearbyVanishingLine || null)
 
@@ -310,6 +319,7 @@ export function useImageViewerEvents({
     curveClickTool?.release()
     panAndZoom.stopPan()
     pointDragState.setHoveredPoint(null)
+    pointDragState.setHoveredEdge(null)
     pointDragState.setHoveredLine(null)
     pointDragState.setHoveredVanishingLine(null)
 

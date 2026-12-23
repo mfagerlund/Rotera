@@ -8,6 +8,7 @@ import { Line as LineEntity } from '../entities/line'
 import { VanishingLine } from '../entities/vanishing-line'
 import type { ArucoMarker } from '../entities/aruco-marker'
 import type { Circle } from '../entities/circle'
+import type { Edge } from '../entities/edge'
 import { DEFAULT_VISIBILITY, DEFAULT_LOCKING } from '../types/visibility'
 import { SELECT_TOOL_CONTEXT } from '../types/tool-context'
 import { ImageViewerPropsBase, ImageViewerRenderState } from './image-viewer/types'
@@ -29,12 +30,14 @@ export interface ImageViewerRef {
 interface ImageViewerProps extends ImageViewerPropsBase {
   onPointClick: (worldPoint: WorldPoint, ctrlKey: boolean, shiftKey: boolean) => void
   onLineClick?: (lineEntity: LineEntity, ctrlKey: boolean, shiftKey: boolean) => void
+  onEdgeClick?: (edge: Edge, ctrlKey: boolean, shiftKey: boolean) => void
   onCreatePoint?: (u: number, v: number) => void
   onMovePoint?: (worldPoint: WorldPoint, u: number, v: number) => void
   onPlaceWorldPoint?: (worldPoint: WorldPoint, u: number, v: number) => void
   onPointHover?: (worldPoint: WorldPoint | null) => void
   onPointRightClick?: (worldPoint: WorldPoint) => void
   onLineRightClick?: (lineEntity: LineEntity) => void
+  onEdgeRightClick?: (edge: Edge) => void
   onEmptySpaceClick?: (shiftKey: boolean) => void
   onZoomFit?: () => void
   onZoomSelection?: () => void
@@ -47,6 +50,7 @@ interface ImageViewerProps extends ImageViewerPropsBase {
   selectedMarkers: ArucoMarker[]
   circles: Set<Circle>
   selectedCircles: Circle[]
+  selectedEdges: Edge[]
   onMousePositionChange?: (position: { u: number; v: number } | null) => void
   onEscapePressed?: () => void
 }
@@ -66,12 +70,14 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
   constructionPreview = null,
   onPointClick,
   onLineClick,
+  onEdgeClick,
   onCreatePoint,
   onMovePoint,
   onPlaceWorldPoint,
   onPointHover,
   onPointRightClick,
   onLineRightClick,
+  onEdgeRightClick,
   onEmptySpaceClick,
   onZoomFit,
   onZoomSelection,
@@ -88,6 +94,7 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
   selectedMarkers,
   circles,
   selectedCircles,
+  selectedEdges,
   visibility = DEFAULT_VISIBILITY,
   locking = DEFAULT_LOCKING,
   toolContext = SELECT_TOOL_CONTEXT,
@@ -154,11 +161,13 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
     currentVanishingLineAxis,
     onPointClick,
     onLineClick,
+    onEdgeClick,
     onCreatePoint,
     onMovePoint,
     onPointHover,
     onPointRightClick,
     onLineRightClick,
+    onEdgeRightClick,
     onEmptySpaceClick,
     onCreateVanishingLine,
     onVanishingLineClick,
@@ -198,11 +207,13 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
     selectedMarkers,
     circles,
     selectedCircles,
+    selectedEdges,
     constraintHighlightedPoints,
     hoveredConstraintId,
     hoveredWorldPoint,
     hoveredPoint: pointDragState.hoveredPoint,
     hoveredLine: pointDragState.hoveredLine,
+    hoveredEdge: pointDragState.hoveredEdge,
     isDraggingPoint: pointDragState.isDraggingPoint,
     draggedPoint: pointDragState.draggedPoint,
     isDragging: dragState.isDragging,
@@ -248,6 +259,7 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
     placementModeActive,
     pointDragState.draggedPoint,
     pointDragState.hoveredLine,
+    pointDragState.hoveredEdge,
     pointDragState.hoveredPoint,
     pointDragState.isDraggingPoint,
     precisionDragState.isDragDropActive,
@@ -260,6 +272,7 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
     selectedMarkers,
     circles,
     selectedCircles,
+    selectedEdges,
     vanishingLineDragState.draggedVanishingLine,
     vanishingLineDragState.isDraggingVanishingLine,
     vanishingLineDragState.vanishingLineStart,
@@ -294,7 +307,7 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
         isDraggingPoint={pointDragState.isDraggingPoint}
         hoveredVanishingLine={!!pointDragState.hoveredVanishingLine}
         hoveredPoint={pointDragState.hoveredPoint}
-        hoveredLine={!!pointDragState.hoveredLine}
+        hoveredLine={!!(pointDragState.hoveredLine || pointDragState.hoveredEdge)}
         placementModeActive={placementModeActive}
         isCtrlKeyPressed={dragState.isCtrlKeyPressed}
         isDragOverTarget={pointDragState.isDragOverTarget}

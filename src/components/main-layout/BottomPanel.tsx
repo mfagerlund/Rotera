@@ -18,6 +18,8 @@ import CoplanarConstraintsManager from '../CoplanarConstraintsManager'
 import ArucoMarkersManager from '../ArucoMarkersManager'
 import { CirclesManager } from '../CirclesManager'
 import type { Circle } from '../../entities/circle'
+import { EdgesManager } from '../EdgesManager'
+import type { Edge } from '../../entities/edge'
 import type { ArucoMarker } from '../../entities/aruco-marker'
 import WorldPointEditor from '../WorldPointEditor'
 import { VanishingPointQualityWindow } from '../VanishingPointQualityWindow'
@@ -81,6 +83,12 @@ interface BottomPanelProps {
   onDeleteCircle: (circle: Circle) => void
   onDeleteAllCircles: () => void
   onSelectCircle: (circle: Circle) => void
+
+  selectedEdges: Edge[]
+  onEditEdge: (edge: Edge) => void
+  onDeleteEdge: (edge: Edge) => void
+  onDeleteAllEdges: () => void
+  onSelectEdge: (edge: Edge) => void
   project: Project | null
   onOptimizationStart?: () => void
   onOptimizationComplete: (success: boolean, message: string) => void
@@ -150,6 +158,11 @@ export const BottomPanel: React.FC<BottomPanelProps> = observer(({
   onDeleteCircle,
   onDeleteAllCircles,
   onSelectCircle,
+  selectedEdges,
+  onEditEdge,
+  onDeleteEdge,
+  onDeleteAllEdges,
+  onSelectEdge,
   project,
   onOptimizationStart,
   onOptimizationComplete,
@@ -260,6 +273,19 @@ export const BottomPanel: React.FC<BottomPanelProps> = observer(({
           onDeleteMarker={onDeleteArucoMarker}
           onDeleteAllMarkers={onDeleteAllArucoMarkers}
           onSelectMarker={onSelectArucoMarker}
+        />
+      )}
+
+      {project && (
+        <EdgesManager
+          isOpen={entityPopups.showEdgesPopup}
+          onClose={() => onClosePopup('showEdgesPopup')}
+          project={project}
+          selectedEdges={selectedEdges}
+          onEditEdge={onEditEdge}
+          onDeleteEdge={onDeleteEdge}
+          onDeleteAllEdges={onDeleteAllEdges}
+          onSelectEdge={onSelectEdge}
         />
       )}
 

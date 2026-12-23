@@ -1,6 +1,7 @@
 import { MutableRefObject, RefObject } from 'react'
 import { WorldPoint } from '../../../entities/world-point'
 import { Line } from '../../../entities/line'
+import type { Edge } from '../../../entities/edge'
 import { VanishingLine } from '../../../entities/vanishing-line'
 import type { ArucoMarker } from '../../../entities/aruco-marker'
 import type { Circle } from '../../../entities/circle'
@@ -26,9 +27,11 @@ export interface RenderParams {
   selectedMarkers: ArucoMarker[]
   circles: Set<Circle>
   selectedCircles: Circle[]
+  selectedEdges: Edge[]
   constraintHighlightedPoints: WorldPoint[]
   hoveredWorldPoint: WorldPoint | null
   hoveredPoint: WorldPoint | null
+  hoveredEdge: Edge | null
   hoveredLine: Line | null
   isDraggingPoint: boolean
   draggedPoint: WorldPoint | null

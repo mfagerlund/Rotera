@@ -9,6 +9,7 @@ import type { ImageViewerPropsBase } from '../image-viewer/types'
 import { VanishingLine } from '../../entities/vanishing-line'
 import type { ArucoMarker } from '../../entities/aruco-marker'
 import type { Circle } from '../../entities/circle'
+import type { Edge } from '../../entities/edge'
 import { VisibilitySettings, LockSettings } from '../../types/visibility'
 import { ToolContext } from '../../types/tool-context'
 
@@ -33,12 +34,14 @@ interface ImageWorkspaceProps {
   constructionPreview: ConstructionPreview | null
   onPointClick: (worldPoint: WorldPoint, ctrlKey: boolean, shiftKey: boolean) => void
   onLineClick?: (line: LineEntity, ctrlKey: boolean, shiftKey: boolean) => void
+  onEdgeClick?: (edge: Edge, ctrlKey: boolean, shiftKey: boolean) => void
   onCreatePoint?: (u: number, v: number) => void
   onMovePoint?: (worldPoint: WorldPoint, u: number, v: number) => void
   onPlaceWorldPoint?: (worldPoint: WorldPoint, u: number, v: number) => void
   onPointHover?: (worldPoint: WorldPoint | null) => void
   onPointRightClick?: (worldPoint: WorldPoint) => void
   onLineRightClick?: (line: LineEntity) => void
+  onEdgeRightClick?: (edge: Edge) => void
   onEmptySpaceClick?: (shiftKey: boolean) => void
   onRequestAddImage?: () => void
   onCreateVanishingLine?: (p1: { u: number; v: number }, p2: { u: number; v: number }) => void
@@ -48,6 +51,7 @@ interface ImageWorkspaceProps {
   selectedMarkers: ArucoMarker[]
   circles: Set<Circle>
   selectedCircles: Circle[]
+  selectedEdges: Edge[]
   visibility?: VisibilitySettings
   locking?: LockSettings
   toolContext?: ToolContext
@@ -70,12 +74,14 @@ const ImageWorkspace: React.FC<ImageWorkspaceProps> = ({
   constructionPreview,
   onPointClick,
   onLineClick,
+  onEdgeClick,
   onCreatePoint,
   onMovePoint,
   onPlaceWorldPoint,
   onPointHover,
   onPointRightClick,
   onLineRightClick,
+  onEdgeRightClick,
   onEmptySpaceClick,
   onRequestAddImage,
   isPointCreationActive,
@@ -91,6 +97,7 @@ const ImageWorkspace: React.FC<ImageWorkspaceProps> = ({
   selectedMarkers,
   circles,
   selectedCircles,
+  selectedEdges,
   visibility,
   locking,
   toolContext,
@@ -145,12 +152,14 @@ const ImageWorkspace: React.FC<ImageWorkspaceProps> = ({
           constructionPreview={constructionPreview}
           onPointClick={onPointClick}
           onLineClick={onLineClick}
+          onEdgeClick={onEdgeClick}
           onCreatePoint={onCreatePoint}
           onMovePoint={onMovePoint}
           onPlaceWorldPoint={onPlaceWorldPoint}
           onPointHover={onPointHover}
           onPointRightClick={onPointRightClick}
           onLineRightClick={onLineRightClick}
+          onEdgeRightClick={onEdgeRightClick}
           onEmptySpaceClick={onEmptySpaceClick}
           isPointCreationActive={isPointCreationActive}
           isLoopTraceActive={isLoopTraceActive}
@@ -165,6 +174,7 @@ const ImageWorkspace: React.FC<ImageWorkspaceProps> = ({
           selectedMarkers={selectedMarkers}
           circles={circles}
           selectedCircles={selectedCircles}
+          selectedEdges={selectedEdges}
           visibility={visibility}
           locking={locking}
           toolContext={toolContext}
