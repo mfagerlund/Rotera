@@ -13,6 +13,7 @@ import {
   openProject,
   projectStats,
   removeFolder,
+  saveProject,
   type ProjectStats,
 } from '../../services/storage/project-storage'
 import { exportRoteraText, importRoteraText } from '../../services/storage/rotera-file'
@@ -337,6 +338,10 @@ export const useProjectBrowser = (confirm: Confirm) => {
           autoInitializeCameras: true,
           autoInitializeWorldPoints: true,
         })
+        // Keep the solve, as the editor does, so the cards and folder stats still show it after a reload
+        opened.project.lastRmsReprojectionError = result.rmsReprojectionError
+        opened.project.lastMedianReprojectionError = result.medianReprojectionError
+        await saveProject(opened.doc, opened.project)
         results.set(path, {
           error: result.residual,
           rmsReprojectionError: result.rmsReprojectionError,

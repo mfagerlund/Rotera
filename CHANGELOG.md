@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Fixed
+- Optimize All in the project browser saves each solved project, so the folder RMS (avg, min-max) and the
+  cards still show the results after a reload. Before, the results lived only until the page was reloaded.
 - The pictures in the About window are no longer loaded again each time the main window updates.
 - A marker or rectangle that nothing has placed yet no longer decides the first camera when circles can: the two could
   disagree about where the scene is, and the solve ended in a wrong place.
