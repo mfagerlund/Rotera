@@ -58,7 +58,7 @@ describe('createRectangle', () => {
 })
 
 describe('isWorldPlaced', () => {
-  it('needs a locked coordinate, an axis line or a vanishing line', () => {
+  it('needs a locked coordinate, an axis line or an edge along an axis', () => {
     const { project } = open()
     const a = WorldPoint.create('A', { lockedXyz: [null, null, null] })
     const b = WorldPoint.create('B', { lockedXyz: [null, null, null] })

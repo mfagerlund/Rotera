@@ -2,12 +2,13 @@ import { useRef } from 'react'
 import { act, renderHook } from '@testing-library/react'
 import { usePrecisionMode } from '../../../../hooks/usePrecisionMode'
 import type { CurveClickHandlers } from '../../../../hooks/useCurveClicks'
+import { Edge } from '../../../../entities/edge'
 import type { EdgeSegment } from '../../../../entities/imagePoint'
 import { Viewpoint } from '../../../../entities/viewpoint'
 import { useImageTransform } from '../useImageTransform'
 import { useImageViewerEvents } from '../useImageViewerEvents'
 import { useImageViewerState } from '../useImageViewerState'
-import type { UseSelectionManagerReturn } from '../useSelectionManager'
+import type { AxisEdgePart, UseSelectionManagerReturn } from '../useSelectionManager'
 
 jest.mock('../../../../services/storage/images', () => ({ loadImageUrl: async () => null }))
 
@@ -22,20 +23,26 @@ const nothingNearby = {
   findNearbyPoint: () => undefined,
   findNearbyLine: () => null,
   findNearbyEdge: () => null,
-  findNearbyVanishingLine: () => null
+  findNearbyEntity: () => null,
+  findNearbyAxisEdgePart: () => null
 } as Partial<UseSelectionManagerReturn> as UseSelectionManagerReturn
 
 interface Tools {
   onEdgeStroke?: (stroke: EdgeSegment, searchRadius: number) => void
   curveClickTool?: CurveClickHandlers
+  /** What of an edge along an axis is under the pointer */
+  underPointer?: AxisEdgePart
 }
 
 /** The image view's mouse handling over a 1000x500 photo, at a given zoom and pan */
-function renderEvents(view: typeof VIEWS[number], tools: Tools) {
+function renderEvents(view: typeof VIEWS[number], { underPointer, ...tools }: Tools) {
   const canvas = document.createElement('canvas')
   canvas.getBoundingClientRect = () => ({ ...RECT, width: 800, height: 600 }) as DOMRect
   const image = Viewpoint.create('photo', 'photo.jpg', 'hash', 1000, 500)
   const img = new Image(1000, 500)
+  const selectionManager: UseSelectionManagerReturn = underPointer
+    ? { ...nothingNearby, findNearbyEntity: () => underPointer.edge, findNearbyAxisEdgePart: () => underPointer }
+    : nothingNearby
   const noPoint = { active: false, worldPoint: null }
 
   const { result } = renderHook(() => {
@@ -59,14 +66,16 @@ function renderEvents(view: typeof VIEWS[number], tools: Tools) {
     const events = useImageViewerEvents({
       ...state,
       canvasRef,
-      selectionManager: nothingNearby,
+      selectionManager,
       transform,
       precisionMode: usePrecisionMode(transform.imageToCanvasCoords),
       placementMode: noPoint,
       isPointCreationActive: false,
       isLoopTraceActive: false,
-      isVanishingLineActive: false,
+      isAxisEdgeActive: false,
       onPointClick: () => {},
+      onEntityClick: () => {},
+      onEntityHover: () => {},
       ...tools
     })
     return { events, state }
@@ -92,7 +101,7 @@ function renderEvents(view: typeof VIEWS[number], tools: Tools) {
     move: (...position: Parameters<typeof at>) => act(() => result.current.events.handleMouseMove(at(...position))),
     up: (...position: Parameters<typeof at>) => act(() => result.current.events.handleMouseUp(at(...position))),
     holdShift: () => act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true })) }),
-    strokeStart: () => result.current.state.vanishingLineDragState.edgeStrokeStart
+    strokeStart: () => result.current.state.axisEdgeDragState.edgeStrokeStart
   }
 }
 
@@ -164,5 +173,26 @@ describe.each(VIEWS)('edge tools at $name', view => {
 
     expect(onEdgeStroke).not.toHaveBeenCalled()
     expect(mouse.strokeStart()).not.toBeNull()
+  })
+
+  test.each([
+    ['from', { from: { u: 220, v: 140 }, to: { u: 300, v: 150 } }],
+    ['to', { from: { u: 200, v: 130 }, to: { u: 320, v: 160 } }],
+    ['whole', { from: { u: 220, v: 140 }, to: { u: 320, v: 160 } }]
+  ] as const)('dragging an edge along an axis by its %s moves that', (part, moved) => {
+    const image = Viewpoint.create('photo', 'photo.jpg', 'hash', 1000, 500)
+    const stroke = image.addAxisStroke('x', { from: { u: 200, v: 130 }, to: { u: 300, v: 150 } })
+    const mouse = renderEvents(view, { underPointer: { edge: Edge.ofAxis(stroke, image), part } })
+
+    mouse.down(250, 140)
+    mouse.move(260, 145) // starts the drag
+    mouse.move(270, 150)
+    mouse.up(270, 150)
+    mouse.move(290, 190)
+
+    for (const end of ['from', 'to'] as const) {
+      expect(stroke.segment[end].u).toBeCloseTo(moved[end].u)
+      expect(stroke.segment[end].v).toBeCloseTo(moved[end].v)
+    }
   })
 })

@@ -1,26 +1,25 @@
-// Vanishing lines overlay for image thumbnails
+// Edges along an axis, drawn over image thumbnails
 
 import React from 'react'
 import { observer } from 'mobx-react-lite'
 import type { Viewpoint } from '../../entities/viewpoint'
 import type { ImageBounds } from './hooks/useImageBounds'
-import type { VanishingLine } from '../../entities/vanishing-line'
+import { AXIS_COLORS } from '../../constants/visualLanguage'
 
-interface VanishingLinesOverlayProps {
+interface AxisEdgesOverlayProps {
   image: Viewpoint
   imgRef: React.RefObject<HTMLImageElement>
   imgBounds: ImageBounds
 }
 
-export const VanishingLinesOverlay: React.FC<VanishingLinesOverlayProps> = observer(({
+export const AxisEdgesOverlay: React.FC<AxisEdgesOverlayProps> = observer(({
   image,
   imgRef,
   imgBounds
 }) => {
   if (imgBounds.width === 0 || imgBounds.height === 0) return null
 
-  const vanishingLines = Array.from(image.vanishingLines)
-  if (vanishingLines.length === 0) return null
+  if (image.axisStrokes.size === 0) return null
 
   const imgElement = imgRef.current
   const imgWidth = imgElement?.naturalWidth || image.imageWidth
@@ -32,19 +31,19 @@ export const VanishingLinesOverlay: React.FC<VanishingLinesOverlayProps> = obser
   })
 
   return (
-    <svg className="vanishing-lines-overlay">
-      {vanishingLines.map((vl: VanishingLine) => {
-        const p1 = toThumbnailCoords(vl.p1.u, vl.p1.v)
-        const p2 = toThumbnailCoords(vl.p2.u, vl.p2.v)
+    <svg className="axis-edges-overlay">
+      {Array.from(image.axisStrokes, (stroke, i) => {
+        const from = toThumbnailCoords(stroke.segment.from.u, stroke.segment.from.v)
+        const to = toThumbnailCoords(stroke.segment.to.u, stroke.segment.to.v)
 
         return (
           <line
-            key={vl.id}
-            x1={p1.x}
-            y1={p1.y}
-            x2={p2.x}
-            y2={p2.y}
-            stroke={vl.getColor()}
+            key={i}
+            x1={from.x}
+            y1={from.y}
+            x2={to.x}
+            y2={to.y}
+            stroke={AXIS_COLORS[stroke.axis]}
             strokeWidth={1}
             strokeOpacity={0.8}
             strokeDasharray="4,2,1,2"

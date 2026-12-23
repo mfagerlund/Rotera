@@ -1,64 +1,75 @@
 import { RenderParams, AXIS_COLORS } from './types'
-import { computeVanishingPoint, validateLineQuality, collectDirectionConstrainedLines, VPLineData } from '../../../optimization/vanishing-points'
-import { VanishingLine, VanishingLineAxis } from '../../../entities/vanishing-line'
+import { HOVER_COLOR, namePlaceAbove, renderName, strokeOutline } from './curveDrawing'
+import { computeVanishingPoint, validateLineQuality, collectDirectionConstrainedLines } from '../../../optimization/vanishing-points'
+import type { AxisName } from '../../../entities/circle'
+import { Edge } from '../../../entities/edge'
+import type { EdgeSegment } from '../../../entities/imagePoint'
 
-export function renderVanishingLines(params: RenderParams): void {
+export function renderAxisEdges(params: RenderParams): void {
   const {
     ctx,
     canvasEl,
     viewpoint,
     scale,
     offset,
-    selectedVanishingLines,
-    isDraggingVanishingLine,
-    draggedVanishingLine,
+    selection,
+    hoveredEntity,
+    isDraggingAxisEdge,
+    draggedAxisEdge,
     visibility
   } = params
 
-  if (!visibility.vanishingLines && !visibility.vanishingPoints) return
+  if (!visibility.edges && !visibility.vanishingPoints) return
 
-  // Collect explicit vanishing lines
-  const explicitLinesByAxis: Record<VanishingLineAxis, Array<VanishingLine>> = {
+  const explicitLinesByAxis: Record<AxisName, EdgeSegment[]> = {
     x: [],
     y: [],
     z: []
   }
 
-  Array.from(viewpoint.vanishingLines).forEach(vanishingLine => {
-    explicitLinesByAxis[vanishingLine.axis].push(vanishingLine)
+  viewpoint.axisStrokes.forEach(({ axis, segment }) => {
+    explicitLinesByAxis[axis].push(segment)
   })
 
   // Collect direction-constrained world lines as virtual VP lines
   const virtualLines = collectDirectionConstrainedLines(viewpoint)
 
   // Combined lines for VP computation and validation (includes virtual lines from x/y/z-constrained world lines)
-  const allLinesByAxis: Record<VanishingLineAxis, Array<VPLineData>> = {
+  const allLinesByAxis: Record<AxisName, Array<EdgeSegment>> = {
     x: [...explicitLinesByAxis.x],
     y: [...explicitLinesByAxis.y],
     z: [...explicitLinesByAxis.z]
   }
 
-  virtualLines.forEach(vl => {
-    allLinesByAxis[vl.axis].push(vl)
+  virtualLines.forEach(line => {
+    allLinesByAxis[line.axis].push(line)
   })
 
-  if (visibility.vanishingLines) {
-    Array.from(viewpoint.vanishingLines).forEach(vanishingLine => {
-      const x1 = vanishingLine.p1.u * scale + offset.x
-      const y1 = vanishingLine.p1.v * scale + offset.y
-      const x2 = vanishingLine.p2.u * scale + offset.x
-      const y2 = vanishingLine.p2.v * scale + offset.y
+  if (visibility.edges) {
+    viewpoint.axisStrokes.forEach(stroke => {
+      const edge = Edge.ofAxis(stroke, viewpoint)
+      const { from, to } = stroke.segment
+      const x1 = from.u * scale + offset.x
+      const y1 = from.v * scale + offset.y
+      const x2 = to.u * scale + offset.x
+      const y2 = to.v * scale + offset.y
 
-      const isSelected = selectedVanishingLines.some(vl => vl === vanishingLine)
-      const isBeingDragged = isDraggingVanishingLine && draggedVanishingLine === vanishingLine
+      const isSelected = selection.has(edge)
+      const isBeingDragged = isDraggingAxisEdge && draggedAxisEdge === edge
 
-      const axisColor = vanishingLine.getColor()
+      const axisColor = AXIS_COLORS[stroke.axis]
       const lineWidth = isSelected ? 4 : 3
       const endpointRadius = isSelected ? 6 : 4
 
-      // Dash-dot pattern to distinguish VLs from regular lines
+      // Dash-dot pattern to distinguish edges along an axis from lines
       const dashDotPattern = [10, 5, 2, 5]
       ctx.setLineDash(dashDotPattern)
+
+      if (hoveredEntity === edge && !isSelected) {
+        ctx.setLineDash([])
+        strokeOutline(ctx, [{ x: x1, y: y1 }, { x: x2, y: y2 }], HOVER_COLOR, lineWidth + 3)
+        ctx.setLineDash(dashDotPattern)
+      }
 
       // Draw selection highlight (glow effect) behind the line - solid for visibility
       if (isSelected) {
@@ -108,7 +119,7 @@ export function renderVanishingLines(params: RenderParams): void {
       ctx.arc(x2, y2, endpointRadius, 0, 2 * Math.PI)
       ctx.fill()
 
-      const qualityIssues = validateLineQuality(vanishingLine, allLinesByAxis[vanishingLine.axis])
+      const qualityIssues = validateLineQuality(stroke.segment, allLinesByAxis[stroke.axis])
       if (qualityIssues.length > 0) {
         const midX = (x1 + x2) / 2
         const midY = (y1 + y2) / 2
@@ -141,6 +152,9 @@ export function renderVanishingLines(params: RenderParams): void {
         ctx.textBaseline = 'middle'
         ctx.fillText('!', midX, midY)
       }
+
+      const nameAt = namePlaceAbove([{ x: x1, y: y1 }, { x: x2, y: y2 }])
+      if (nameAt && (isSelected || hoveredEntity === edge)) renderName(ctx, stroke.name, nameAt, axisColor, isSelected)
     })
   }
 
@@ -155,7 +169,7 @@ export function renderVanishingLines(params: RenderParams): void {
   const vanishingPointAccuracy: Record<string, number> = {}
 
   Object.keys(allLinesByAxis).forEach(axis => {
-    const lines = allLinesByAxis[axis as VanishingLineAxis]
+    const lines = allLinesByAxis[axis as AxisName]
     if (lines.length < 2) return
 
     const vp = computeVanishingPoint(lines)
@@ -170,8 +184,8 @@ export function renderVanishingLines(params: RenderParams): void {
         for (let i = 0; i < lines.length; i++) {
           const line = lines[i]
 
-          const lineDir_u = line.p2.u - line.p1.u
-          const lineDir_v = line.p2.v - line.p1.v
+          const lineDir_u = line.to.u - line.from.u
+          const lineDir_v = line.to.v - line.from.v
           const lineDirMag = Math.sqrt(lineDir_u * lineDir_u + lineDir_v * lineDir_v)
 
           if (lineDirMag < 1e-6) continue
@@ -179,8 +193,8 @@ export function renderVanishingLines(params: RenderParams): void {
           const lineDirNorm_u = lineDir_u / lineDirMag
           const lineDirNorm_v = lineDir_v / lineDirMag
 
-          const mid_u = (line.p1.u + line.p2.u) / 2
-          const mid_v = (line.p1.v + line.p2.v) / 2
+          const mid_u = (line.from.u + line.to.u) / 2
+          const mid_v = (line.from.v + line.to.v) / 2
 
           const vpToMid_u = mid_u - vpU
           const vpToMid_v = mid_v - vpV
@@ -356,8 +370,8 @@ export function renderVanishingLines(params: RenderParams): void {
       const vpZ = vanishingPoints['z']
 
       const drawPerspectiveGrid = (
-        linesA: Array<VPLineData>,
-        linesB: Array<VPLineData>,
+        linesA: Array<EdgeSegment>,
+        linesB: Array<EdgeSegment>,
         vpA: { u: number; v: number },
         vpB: { u: number; v: number },
         nx = 10,
@@ -368,10 +382,10 @@ export function renderVanishingLines(params: RenderParams): void {
         const vpA_pix = { x: vpA.u * scale + offset.x, y: vpA.v * scale + offset.y }
         const vpB_pix = { x: vpB.u * scale + offset.x, y: vpB.v * scale + offset.y }
 
-        const getAngleRange = (vp: { x: number; y: number }, lines: Array<VPLineData>) => {
+        const getAngleRange = (vp: { x: number; y: number }, lines: Array<EdgeSegment>) => {
           const angles = lines.map(L => {
-            const mid_u = (L.p1.u + L.p2.u) / 2
-            const mid_v = (L.p1.v + L.p2.v) / 2
+            const mid_u = (L.from.u + L.to.u) / 2
+            const mid_v = (L.from.v + L.to.v) / 2
             const mid_x = mid_u * scale + offset.x
             const mid_y = mid_v * scale + offset.y
             return Math.atan2(mid_y - vp.y, mid_x - vp.x)

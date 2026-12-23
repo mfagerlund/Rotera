@@ -2,7 +2,6 @@
 
 import type { WorldPoint } from '../../entities/world-point/WorldPoint'
 import type { Line } from '../../entities/line/Line'
-import type { Plane } from '../../entities/plane'
 import type { ISelectable } from '../../types/selectable'
 import type { Project } from '../../entities/project'
 import type { Viewpoint } from '../../entities/viewpoint'
@@ -10,10 +9,8 @@ import type { Viewpoint } from '../../entities/viewpoint'
 export interface WorldViewProps {
   project: Project
   selectedEntities: ISelectable[]
-  hoveredConstraintId?: string | null
   onPointClick: (worldPoint: WorldPoint, ctrlKey: boolean, shiftKey: boolean) => void
   onLineClick?: (line: Line, ctrlKey: boolean, shiftKey: boolean) => void
-  onPlaneClick?: (plane: Plane, ctrlKey: boolean, shiftKey: boolean) => void
   onCreatePoint?: (x: number, y: number, z: number) => void
   onMovePoint?: (point: WorldPoint, x: number, y: number, z: number) => void
   onLineHover?: (line: Line | null) => void

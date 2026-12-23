@@ -11,7 +11,7 @@ import type { ImageNavigationItemProps } from './types'
 import { useImageBounds } from './hooks/useImageBounds'
 import { useImageUrl } from '../../services/storage/images'
 import { LinesOverlay } from './LinesOverlay'
-import { VanishingLinesOverlay } from './VanishingLinesOverlay'
+import { AxisEdgesOverlay } from './AxisEdgesOverlay'
 import { WorldPointOverlay } from './WorldPointOverlay'
 
 export const ImageNavigationItem: React.FC<ImageNavigationItemProps> = observer(({
@@ -288,8 +288,8 @@ export const ImageNavigationItem: React.FC<ImageNavigationItemProps> = observer(
           imgBounds={imgBounds}
         />
 
-        {/* Vanishing lines overlay (renders behind points) */}
-        <VanishingLinesOverlay
+        {/* Edges along an axis (renders behind points) */}
+        <AxisEdgesOverlay
           image={image}
           imgRef={imgRef}
           imgBounds={imgBounds}

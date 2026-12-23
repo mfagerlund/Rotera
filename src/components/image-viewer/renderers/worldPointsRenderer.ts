@@ -1,3 +1,4 @@
+import { HOVER_COLOR } from './curveDrawing'
 import { RenderParams } from './types'
 import { imagePointToCanvas } from './renderUtils'
 import { getSnappedCanvasPosition } from './coincidentSnap'
@@ -11,8 +12,7 @@ export function renderWorldPoints(params: RenderParams): void {
     offset,
     selectedPoints,
     constraintHighlightedPoints,
-    hoveredPoint,
-    hoveredWorldPoint,
+    hoveredEntity,
     isDraggingPoint,
     draggedPoint,
     onMovePoint,
@@ -33,8 +33,7 @@ export function renderWorldPoints(params: RenderParams): void {
     const isSelected = selectedPoints.includes(wp)
     const isConstraintHighlighted = constraintHighlightedPoints.includes(wp)
     const isBeingDragged = isDraggingPoint && draggedPoint === wp
-    const isHovered = hoveredPoint === wp
-    const isGloballyHovered = hoveredWorldPoint === wp
+    const isHovered = hoveredEntity === wp
 
     // Draw constraint highlight ring (magenta/purple ring)
     if (isConstraintHighlighted && !isSelected) {
@@ -53,8 +52,8 @@ export function renderWorldPoints(params: RenderParams): void {
       ctx.stroke()
     }
 
-    if (isGloballyHovered && !isSelected && !isBeingDragged) {
-      ctx.strokeStyle = 'rgba(255, 193, 7, 0.8)'
+    if (isHovered && !isSelected && !isBeingDragged) {
+      ctx.strokeStyle = HOVER_COLOR
       ctx.lineWidth = 3
       ctx.setLineDash([2, 2])
       ctx.beginPath()

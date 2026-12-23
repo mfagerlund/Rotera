@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { observer } from 'mobx-react-lite'
 import { Project } from '../../entities/project'
 import { WorldPoint } from '../../entities/world-point'
-import { Line } from '../../entities/line'
+import type { ISelectable } from '../../types/selectable'
 import { Viewpoint } from '../../entities/viewpoint'
 import { ImagePoint } from '../../entities/imagePoint'
 import { CoplanarPointsConstraint } from '../../entities/constraints/coplanar-points-constraint'
@@ -33,15 +33,9 @@ interface OptimizationResultsProps {
   project: Project
   pnpResults: {camera: string, before: number, after: number, iterations: number}[]
   results: OptimizationResultData | null
-  onSelectWorldPoint?: (worldPoint: WorldPoint) => void
-  onSelectLine?: (line: Line) => void
-  onSelectCoplanarConstraint?: (constraint: CoplanarPointsConstraint) => void
-  onHoverWorldPoint?: (worldPoint: WorldPoint | null) => void
-  onHoverLine?: (line: Line | null) => void
-  onHoverCoplanarConstraint?: (constraint: CoplanarPointsConstraint | null) => void
-  isWorldPointSelected?: (worldPoint: WorldPoint) => boolean
-  isLineSelected?: (line: Line) => boolean
-  isCoplanarConstraintSelected?: (constraint: CoplanarPointsConstraint) => boolean
+  onSelect?: (entity: ISelectable) => void
+  onHover?: (entity: ISelectable | null) => void
+  isSelected?: (entity: ISelectable) => boolean
 }
 
 function formatNumber(value: number): string {
@@ -85,15 +79,9 @@ export const OptimizationResults: React.FC<OptimizationResultsProps> = observer(
   project,
   pnpResults,
   results,
-  onSelectWorldPoint,
-  onSelectLine,
-  onSelectCoplanarConstraint,
-  onHoverWorldPoint,
-  onHoverLine,
-  onHoverCoplanarConstraint,
-  isWorldPointSelected,
-  isLineSelected,
-  isCoplanarConstraintSelected
+  onSelect,
+  onHover,
+  isSelected
 }) => {
   const cropReason = results && (!results.converged || results.quality.stars < 4)
     ? describeCropInSolve(project.viewpoints)
@@ -345,15 +333,15 @@ export const OptimizationResults: React.FC<OptimizationResultsProps> = observer(
                             </thead>
                             <tbody>
                               {imagePointErrors.slice(0, 10).map(({ imagePoint, worldPointName, error, residuals }) => {
-                                const isSelected = isWorldPointSelected?.(imagePoint.worldPoint) ?? false
+                                const selected = isSelected?.(imagePoint.worldPoint) ?? false
                                 return (
                                 <tr
                                   key={getEntityKey(imagePoint)}
-                                  className={`${isSelected ? 'selected' : ''} ${error > 5 ? 'error-highlight' : ''}`}
+                                  className={`${selected ? 'selected' : ''} ${error > 5 ? 'error-highlight' : ''}`}
                                   style={{ cursor: 'pointer' }}
-                                  onClick={() => onSelectWorldPoint?.(imagePoint.worldPoint)}
-                                  onMouseEnter={() => onHoverWorldPoint?.(imagePoint.worldPoint)}
-                                  onMouseLeave={() => onHoverWorldPoint?.(null)}
+                                  onClick={() => onSelect?.(imagePoint.worldPoint)}
+                                  onMouseEnter={() => onHover?.(imagePoint.worldPoint)}
+                                  onMouseLeave={() => onHover?.(null)}
                                 >
                                   <td>{worldPointName}</td>
                                   <td style={{
@@ -403,14 +391,14 @@ export const OptimizationResults: React.FC<OptimizationResultsProps> = observer(
                       .filter(p => p.getOptimizationInfo().optimizedXyz !== undefined)
                       .map(point => {
                         const info = point.getOptimizationInfo()
-                        const isSelected = isWorldPointSelected?.(point) ?? false
+                        const selected = isSelected?.(point) ?? false
                         return (
                           <tr
                             key={getEntityKey(point)}
-                            className={isSelected ? 'selected' : ''}
-                            onClick={() => onSelectWorldPoint?.(point)}
-                            onMouseEnter={() => onHoverWorldPoint?.(point)}
-                            onMouseLeave={() => onHoverWorldPoint?.(null)}
+                            className={selected ? 'selected' : ''}
+                            onClick={() => onSelect?.(point)}
+                            onMouseEnter={() => onHover?.(point)}
+                            onMouseLeave={() => onHover?.(null)}
                             style={{ cursor: 'pointer' }}
                           >
                             <td>{point.getName()}</td>
@@ -446,14 +434,14 @@ export const OptimizationResults: React.FC<OptimizationResultsProps> = observer(
                     <tbody>
                       {Array.from(project.lines.values()).map(line => {
                         const info = line.getOptimizationInfo()
-                        const isSelected = isLineSelected?.(line) ?? false
+                        const selected = isSelected?.(line) ?? false
                         return (
                           <tr
                             key={getEntityKey(line)}
-                            className={isSelected ? 'selected' : ''}
-                            onClick={() => onSelectLine?.(line)}
-                            onMouseEnter={() => onHoverLine?.(line)}
-                            onMouseLeave={() => onHoverLine?.(null)}
+                            className={selected ? 'selected' : ''}
+                            onClick={() => onSelect?.(line)}
+                            onMouseEnter={() => onHover?.(line)}
+                            onMouseLeave={() => onHover?.(null)}
                             style={{ cursor: 'pointer' }}
                           >
                             <td>{line.getName()}</td>
@@ -518,14 +506,14 @@ export const OptimizationResults: React.FC<OptimizationResultsProps> = observer(
                       <tbody>
                         {coplanarConstraints.map(constraint => {
                           const info = constraint.getOptimizationInfo()
-                          const isSelected = isCoplanarConstraintSelected?.(constraint) ?? false
+                          const selected = isSelected?.(constraint) ?? false
                           return (
                             <tr
                               key={getEntityKey(constraint)}
-                              className={isSelected ? 'selected' : ''}
-                              onClick={() => onSelectCoplanarConstraint?.(constraint)}
-                              onMouseEnter={() => onHoverCoplanarConstraint?.(constraint)}
-                              onMouseLeave={() => onHoverCoplanarConstraint?.(null)}
+                              className={selected ? 'selected' : ''}
+                              onClick={() => onSelect?.(constraint)}
+                              onMouseEnter={() => onHover?.(constraint)}
+                              onMouseLeave={() => onHover?.(null)}
                               style={{ cursor: 'pointer' }}
                             >
                               <td>{constraint.getName()}</td>

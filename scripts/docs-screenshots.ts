@@ -23,7 +23,7 @@ const MODAL_SHOT = 'docs/artifacts/about-modal.png'
 const MAX_BYTES = 200 * 1024
 const BLENDER = process.env.BLENDER ?? 'C:/Program Files/Blender Foundation/Blender 5.0/blender.exe'
 
-type Overlay = 'vanishingLines' | 'vanishingPoints' | 'cameraVanishingGeometry' | 'planes'
+type Overlay = 'edges' | 'vanishingPoints' | 'cameraVanishingGeometry' | 'planes'
 
 // --- Driving the app -------------------------------------------------------------------------
 
@@ -236,7 +236,7 @@ const SHOTS: Record<string, (page: Page) => Promise<Rect>> = {
 async function openPhoto(page: Page, viewpointName: string, pointName: string): Promise<[number, number]> {
   await showWorkspace(page, 'image')
   await showPhoto(page, viewpointName)
-  await hideOverlays(page, 'vanishingPoints', 'cameraVanishingGeometry', 'vanishingLines')
+  await hideOverlays(page, 'vanishingPoints', 'cameraVanishingGeometry', 'edges')
   return pointInPhoto(page, viewpointName, pointName)
 }
 
@@ -285,7 +285,7 @@ function comparisonDiagram(): string {
     ${([[165, 140], [225, 160], [225, 230], [165, 210]] as Vec[]).slice(1, 3).map(p => ray(p, vanishing, single, '5 5')).join('')}
     ${camera(oneCamera, -30, single)}
     ${text(330, 104, 13, single, 'vanishing point')}<circle cx="${vanishing[0]}" cy="${vanishing[1]}" r="4" fill="${single}"/>
-    ${text(200, 308, 14, '#c3cad5', 'Vanishing lines give the camera')}
+    ${text(200, 308, 14, '#c3cad5', 'Edges along axes give the camera')}
     ${text(200, 330, 14, '#c3cad5', 'direction and focal length')}
     ${box(600, 170, '#8b95a5')}
     ${cameras.map(([at, , color]) => shared.map(p => ray(at, p, color)).join('')).join('')}

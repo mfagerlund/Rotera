@@ -2,6 +2,7 @@ import { renderHook } from '@testing-library/react'
 import { Edge } from '../../../../entities/edge'
 import { ImagePoint } from '../../../../entities/imagePoint'
 import { Line } from '../../../../entities/line'
+import { Project } from '../../../../entities/project'
 import { Viewpoint } from '../../../../entities/viewpoint'
 import { WorldPoint } from '../../../../entities/world-point'
 import { DEFAULT_VIEW_SETTINGS } from '../../../../types/visibility'
@@ -17,9 +18,11 @@ function scene(scale: number, offset: { x: number; y: number }, toolContext: Too
   const corner = ImagePoint.create(a, viewpoint, 50, 300)
   corner.setPosition(50, 300, [{ from: { u: 60, v: 300 }, to: { u: 120, v: 300 } }, { from: { u: 50, v: 310 }, to: { u: 50, v: 360 } }])
   viewpoint.addImagePoint(corner)
+  const project = Project.create('P')
   const { result } = renderHook(() => useSelectionManager({
     image: viewpoint, worldPoints: new Set([a, b]), lineEntities: new Map([['L', line]]), scale, offset,
-    visibility: DEFAULT_VIEW_SETTINGS.visibility, locking: DEFAULT_VIEW_SETTINGS.locking, toolContext
+    visibility: DEFAULT_VIEW_SETTINGS.visibility, locking: DEFAULT_VIEW_SETTINGS.locking, toolContext,
+    project, pointsOnly: false
   }))
   const at = (u: number, v: number, dx = 0, dy = 0) =>
     result.current.findNearbyEdge(u * scale + offset.x + dx, v * scale + offset.y + dy)

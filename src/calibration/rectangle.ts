@@ -1,12 +1,14 @@
 /**
  * A rectangle of known size, such as a sheet of paper: a macro that adds four corner points, the four edges with
- * their lengths, and the constraints that keep them a flat rectangle. The project stores nothing else about it.
+ * their lengths, and the constraints that keep them a flat rectangle. entities/rectangle recognises
+ * them as one rectangle again.
  */
 import { CoplanarPointsConstraint } from '../entities/constraints/coplanar-points-constraint'
 import { ParallelLinesConstraint } from '../entities/constraints/parallel-lines-constraint'
 import { PerpendicularLinesConstraint } from '../entities/constraints/perpendicular-lines-constraint'
 import { Line } from '../entities/line'
 import type { Project, WorldUnit } from '../entities/project'
+import { Rectangle } from '../entities/rectangle'
 import type { Viewpoint } from '../entities/viewpoint'
 import { WorldPoint } from '../entities/world-point'
 import { round6 } from '../utils/round6'
@@ -95,6 +97,6 @@ export function createRectangle(
   project.addConstraint(CoplanarPointsConstraint.create(`${name} flat`, points))
   project.addConstraint(ParallelLinesConstraint.create(`${name} top and bottom`, top, bottom))
   project.addConstraint(ParallelLinesConstraint.create(`${name} left and right`, left, right))
-  project.addConstraint(PerpendicularLinesConstraint.create(`${name} square corner`, top, left))
+  project.addConstraint(PerpendicularLinesConstraint.create(Rectangle.rightAngleName(name), top, left))
   return points
 }

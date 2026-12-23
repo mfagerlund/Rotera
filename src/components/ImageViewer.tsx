@@ -4,11 +4,9 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faLocationDot } from '@fortawesome/free-solid-svg-icons'
 import { useImageViewerRenderer } from './image-viewer/useImageViewerRenderer'
 import { WorldPoint } from '../entities/world-point'
-import { Line as LineEntity } from '../entities/line'
-import { VanishingLine } from '../entities/vanishing-line'
-import type { ArucoMarker } from '../entities/aruco-marker'
-import type { Circle } from '../entities/circle'
 import type { Edge } from '../entities/edge'
+import { Line as LineEntity } from '../entities/line'
+import type { ISelectable } from '../types/selectable'
 import { DEFAULT_VISIBILITY, DEFAULT_LOCKING } from '../types/visibility'
 import { SELECT_TOOL_CONTEXT } from '../types/tool-context'
 import { ImageViewerPropsBase, ImageViewerRenderState } from './image-viewer/types'
@@ -27,14 +25,15 @@ export interface ImageViewerRef {
   getMousePosition: () => { u: number; v: number } | null
 }
 
-interface ImageViewerProps extends ImageViewerPropsBase {
+export interface ImageViewerProps extends ImageViewerPropsBase {
   onPointClick: (worldPoint: WorldPoint, ctrlKey: boolean, shiftKey: boolean) => void
   onLineClick?: (lineEntity: LineEntity, ctrlKey: boolean, shiftKey: boolean) => void
-  onEdgeClick?: (edge: Edge, ctrlKey: boolean, shiftKey: boolean) => void
   onCreatePoint?: (u: number, v: number) => void
   onMovePoint?: (worldPoint: WorldPoint, u: number, v: number) => void
   onPlaceWorldPoint?: (worldPoint: WorldPoint, u: number, v: number) => void
-  onPointHover?: (worldPoint: WorldPoint | null) => void
+  /** A click on anything but a point or a line, which the active tool may use instead */
+  onEntityClick: (entity: ISelectable, ctrlKey: boolean, shiftKey: boolean) => void
+  onEntityHover: (entity: ISelectable | null) => void
   onPointRightClick?: (worldPoint: WorldPoint) => void
   onLineRightClick?: (lineEntity: LineEntity) => void
   onEdgeRightClick?: (edge: Edge) => void
@@ -43,38 +42,32 @@ interface ImageViewerProps extends ImageViewerPropsBase {
   onZoomSelection?: () => void
   onScaleChange?: (scale: number) => void
   isLoopTraceActive?: boolean
-  onCreateVanishingLine?: (p1: { u: number; v: number }, p2: { u: number; v: number }) => void
-  onVanishingLineClick?: (vanishingLine: VanishingLine, ctrlKey: boolean, shiftKey: boolean) => void
-  selectedVanishingLines?: VanishingLine[]
-  markers: Set<ArucoMarker>
-  selectedMarkers: ArucoMarker[]
-  circles: Set<Circle>
-  selectedCircles: Circle[]
-  selectedEdges: Edge[]
+  onCreateAxisEdge?: (from: { u: number; v: number }, to: { u: number; v: number }) => void
   onMousePositionChange?: (position: { u: number; v: number } | null) => void
   onEscapePressed?: () => void
 }
 
 export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>(({
   image,
+  project,
+  selection,
   worldPoints,
   lineEntities = new Map(),
   selectedPoints,
   selectedLines = [],
   constraintHighlightedPoints = [],
-  hoveredConstraintId,
-  hoveredWorldPoint = null,
+  hoveredEntity,
   placementMode = { active: false, worldPoint: null },
   isPointCreationActive = false,
   activeConstraintType = null,
   constructionPreview = null,
   onPointClick,
   onLineClick,
-  onEdgeClick,
   onCreatePoint,
   onMovePoint,
   onPlaceWorldPoint,
-  onPointHover,
+  onEntityClick,
+  onEntityHover,
   onPointRightClick,
   onLineRightClick,
   onEdgeRightClick,
@@ -83,18 +76,11 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
   onZoomSelection,
   onScaleChange,
   isLoopTraceActive = false,
-  isVanishingLineActive = false,
+  isAxisEdgeActive = false,
   onEdgeStroke,
   curveClickTool,
-  currentVanishingLineAxis,
-  onCreateVanishingLine,
-  onVanishingLineClick,
-  selectedVanishingLines = [],
-  markers,
-  selectedMarkers,
-  circles,
-  selectedCircles,
-  selectedEdges,
+  currentEdgeAxis,
+  onCreateAxisEdge,
   visibility = DEFAULT_VISIBILITY,
   locking = DEFAULT_LOCKING,
   toolContext = SELECT_TOOL_CONTEXT,
@@ -110,7 +96,7 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
     dragState,
     pointDragState,
     precisionDragState,
-    vanishingLineDragState
+    axisEdgeDragState
   } = useImageViewerState()
 
   const transform = useImageTransform({
@@ -130,6 +116,7 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
   })
 
   const selectionManager = useSelectionManager({
+    project,
     image,
     worldPoints,
     lineEntities,
@@ -137,7 +124,8 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
     offset: imageViewerState.offset,
     visibility,
     locking,
-    toolContext
+    toolContext,
+    pointsOnly: isLoopTraceActive
   })
 
   const precisionMode = usePrecisionMode(transform.imageToCanvasCoords)
@@ -148,29 +136,28 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
     dragState,
     pointDragState,
     precisionDragState,
-    vanishingLineDragState,
+    axisEdgeDragState,
     selectionManager,
     transform,
     precisionMode,
     placementMode,
     isPointCreationActive,
     isLoopTraceActive,
-    isVanishingLineActive,
+    isAxisEdgeActive,
     onEdgeStroke,
     curveClickTool,
-    currentVanishingLineAxis,
+    currentEdgeAxis,
     onPointClick,
     onLineClick,
-    onEdgeClick,
     onCreatePoint,
     onMovePoint,
-    onPointHover,
+    onEntityClick,
+    onEntityHover,
     onPointRightClick,
     onLineRightClick,
     onEdgeRightClick,
     onEmptySpaceClick,
-    onCreateVanishingLine,
-    onVanishingLineClick,
+    onCreateAxisEdge,
     onMousePositionChange,
     onEscapePressed
   })
@@ -188,13 +175,14 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
   const isCurveClickActive = !!curveClickTool
 
   // A stroke begun in one image, or before the tool was closed, must not continue later.
-  const { setEdgeStrokeStart } = vanishingLineDragState
+  const { setEdgeStrokeStart } = axisEdgeDragState
   useEffect(() => () => setEdgeStrokeStart(null), [isEdgeCornerActive, image, setEdgeStrokeStart])
 
-  const creationContextActive = placementModeActive || isPointCreationActive || isLoopTraceActive || isVanishingLineActive || isEdgeCornerActive || isCurveClickActive
+  const creationContextActive = placementModeActive || isPointCreationActive || isLoopTraceActive || isAxisEdgeActive || isEdgeCornerActive || isCurveClickActive
   const isPlacementInteractionActive = pointDragState.isDraggingPoint || precisionDragState.isDragDropActive || creationContextActive
 
   const renderState = useMemo<ImageViewerRenderState>(() => ({
+    project,
     viewpoint: image,
     worldPoints,
     lines: lineEntities,
@@ -202,29 +190,20 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
     offset: imageViewerState.offset,
     selectedPoints,
     selectedLines,
-    selectedVanishingLines,
-    markers,
-    selectedMarkers,
-    circles,
-    selectedCircles,
-    selectedEdges,
+    selection,
+    hoveredEntity,
     constraintHighlightedPoints,
-    hoveredConstraintId,
-    hoveredWorldPoint,
-    hoveredPoint: pointDragState.hoveredPoint,
-    hoveredLine: pointDragState.hoveredLine,
-    hoveredEdge: pointDragState.hoveredEdge,
     isDraggingPoint: pointDragState.isDraggingPoint,
     draggedPoint: pointDragState.draggedPoint,
     isDragging: dragState.isDragging,
     panVelocity: imageViewerState.panVelocity,
-    constructionPreview: isVanishingLineActive && vanishingLineDragState.vanishingLineStart ? {
-      type: 'vanishing-line',
-      vanishingLineStart: vanishingLineDragState.vanishingLineStart,
-      vanishingLineAxis: currentVanishingLineAxis
+    constructionPreview: isAxisEdgeActive && axisEdgeDragState.axisEdgeStart ? {
+      type: 'axis-edge',
+      axisEdgeStart: axisEdgeDragState.axisEdgeStart,
+      edgeAxis: currentEdgeAxis
     } : isEdgeCornerActive && constructionPreview ? {
       ...constructionPreview,
-      edgeStrokeStart: vanishingLineDragState.edgeStrokeStart
+      edgeStrokeStart: axisEdgeDragState.edgeStrokeStart
     } : constructionPreview,
     currentMousePos: imageViewerState.currentMousePos,
     isPrecisionDrag: precisionDragState.isPrecisionDrag,
@@ -232,19 +211,19 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
     isPlacementModeActive: placementModeActive,
     isPointCreationActive,
     isLoopTraceActive,
-    isVanishingLineActive,
+    isAxisEdgeActive,
     isEdgeCornerActive,
     isCurveClickActive,
-    currentVanishingLineAxis,
-    isDraggingVanishingLine: vanishingLineDragState.isDraggingVanishingLine,
-    draggedVanishingLine: vanishingLineDragState.draggedVanishingLine,
+    currentEdgeAxis,
+    isDraggingAxisEdge: axisEdgeDragState.isDraggingAxisEdge,
+    draggedAxisEdge: axisEdgeDragState.draggedAxisEdge,
     visibility
   }), [
     constructionPreview,
-    currentVanishingLineAxis,
+    currentEdgeAxis,
     dragState.isDragging,
-    hoveredConstraintId,
-    hoveredWorldPoint,
+    hoveredEntity,
+    project,
     image,
     imageViewerState.currentMousePos,
     imageViewerState.offset,
@@ -252,31 +231,23 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
     imageViewerState.scale,
     isLoopTraceActive,
     isPointCreationActive,
-    isVanishingLineActive,
+    isAxisEdgeActive,
     isEdgeCornerActive,
     isCurveClickActive,
     lineEntities,
     placementModeActive,
     pointDragState.draggedPoint,
-    pointDragState.hoveredLine,
-    pointDragState.hoveredEdge,
-    pointDragState.hoveredPoint,
     pointDragState.isDraggingPoint,
     precisionDragState.isDragDropActive,
     precisionDragState.isPrecisionDrag,
     constraintHighlightedPoints,
     selectedLines,
     selectedPoints,
-    selectedVanishingLines,
-    markers,
-    selectedMarkers,
-    circles,
-    selectedCircles,
-    selectedEdges,
-    vanishingLineDragState.draggedVanishingLine,
-    vanishingLineDragState.isDraggingVanishingLine,
-    vanishingLineDragState.vanishingLineStart,
-    vanishingLineDragState.edgeStrokeStart,
+    selection,
+    axisEdgeDragState.draggedAxisEdge,
+    axisEdgeDragState.isDraggingAxisEdge,
+    axisEdgeDragState.axisEdgeStart,
+    axisEdgeDragState.edgeStrokeStart,
     visibility,
     worldPoints
   ])
@@ -303,11 +274,9 @@ export const ImageViewer = observer(forwardRef<ImageViewerRef, ImageViewerProps>
         canvasRef={canvasRef}
         worldPoints={worldPoints}
         isDragging={dragState.isDragging}
-        isDraggingVanishingLine={vanishingLineDragState.isDraggingVanishingLine}
+        isDraggingAxisEdge={axisEdgeDragState.isDraggingAxisEdge}
         isDraggingPoint={pointDragState.isDraggingPoint}
-        hoveredVanishingLine={!!pointDragState.hoveredVanishingLine}
-        hoveredPoint={pointDragState.hoveredPoint}
-        hoveredLine={!!(pointDragState.hoveredLine || pointDragState.hoveredEdge)}
+        hoveredEntity={hoveredEntity}
         placementModeActive={placementModeActive}
         isCtrlKeyPressed={dragState.isCtrlKeyPressed}
         isDragOverTarget={pointDragState.isDragOverTarget}

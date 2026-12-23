@@ -77,18 +77,18 @@ export function renderConstructionPreview(params: RenderParams): void {
     return
   }
 
-  if (constructionPreview.type === 'vanishing-line') {
-    if (!currentMousePos || !constructionPreview.vanishingLineStart) {
+  if (constructionPreview.type === 'axis-edge') {
+    if (!currentMousePos || !constructionPreview.axisEdgeStart) {
       return
     }
 
-    const start = constructionPreview.vanishingLineStart
+    const start = constructionPreview.axisEdgeStart
     const x1 = start.u * scale + offset.x
     const y1 = start.v * scale + offset.y
     const x2 = currentMousePos.x
     const y2 = currentMousePos.y
 
-    const axis = constructionPreview.vanishingLineAxis || 'x'
+    const axis = constructionPreview.edgeAxis || 'x'
     const color = axis === 'x' ? '#ff0000' : axis === 'y' ? '#00ff00' : '#0000ff'
 
     ctx.lineWidth = 1

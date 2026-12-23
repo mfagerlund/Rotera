@@ -6,6 +6,7 @@ import { VisibilityPanel } from '../VisibilityPanel'
 import { EntityStatusBar } from './EntityStatusBar'
 import { WORLD_UNITS, type Project, type WorldUnit } from '../../entities/project'
 import type { EntityPopupKey } from '../../hooks/useMainLayoutState'
+import type { EntitySelection } from '../../types/selectable'
 import type { VisibilitySettings, LockSettings } from '../../types/visibility'
 
 interface StatusBarProps {
@@ -21,14 +22,7 @@ interface StatusBarProps {
     optimizationStatus: string
   }
   project: Project
-  selectionStats: {
-    point: number
-    line: number
-    edge: number
-    plane: number
-    vanishingLine: number
-    constraint: number
-  }
+  selection: EntitySelection
   mousePosition: { u: number; v: number } | null
   showComponentNames: boolean
   onEntityPopupOpen: (popupName: EntityPopupKey) => void
@@ -42,7 +36,7 @@ export const StatusBar: React.FC<StatusBarProps> = observer(({
   imageInfo,
   worldInfo,
   project,
-  selectionStats,
+  selection,
   mousePosition,
   showComponentNames,
   onEntityPopupOpen,
@@ -60,7 +54,7 @@ export const StatusBar: React.FC<StatusBarProps> = observer(({
 
       <EntityStatusBar
         project={project}
-        selectionStats={selectionStats}
+        selection={selection}
         mousePosition={mousePosition}
         onEntityPopupOpen={onEntityPopupOpen}
       />

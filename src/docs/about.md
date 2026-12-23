@@ -126,6 +126,8 @@ Sometimes you see an edge but not its corners: a floor line behind a sofa, a roo
 - Let edges that meet share an end point. The corner is found where they cross, even if no photo shows it
 - **Click an edge** in the photo to select it, press **Delete** to remove it, or use the **Edges** list in the bottom bar
 
+An edge that runs along X, Y or Z also tells how the camera was turned, even when nothing else is known about it. Press **V**, pick the axis and click the two ends of the visible part. Two or more edges per axis, for two of the axes, let the solver work out the direction and focal length of the camera. They are in the **Edges** list too, where you can change the axis.
+
 ![A line marked by a stroke along its edge](docs/screenshots/edge.webp)
 
 ### Viewpoint List
@@ -270,7 +272,7 @@ Export your project as a `.rotera` file and import it into Blender using the add
 | **G** | Edge tool |
 | **O** | Loop tool |
 | **E** | Corner tool |
-| **V** | Vanishing line tool |
+| **V** | Edge along an axis |
 | **D** | Orient tool |
 | **P** | Coplanar tool, with four or more points selected |
 | **+** / **-** / **0** | Zoom in, zoom out, fit the image |

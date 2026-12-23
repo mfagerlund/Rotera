@@ -7,9 +7,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faBolt, faGear, faStop, faClipboard, faSlidersH } from '@fortawesome/free-solid-svg-icons'
 import { Project } from '../entities/project'
 import FloatingWindow, { HeaderButton } from './FloatingWindow'
-import { WorldPoint } from '../entities/world-point'
-import { Line } from '../entities/line'
-import { CoplanarPointsConstraint } from '../entities/constraints/coplanar-points-constraint'
+import type { ISelectable } from '../types/selectable'
 import { optimizationLogs } from '../optimization/optimize-project'
 import { OptimizationStatus } from './OptimizationPanel/OptimizationStatus'
 import { OptimizationSettings } from './OptimizationPanel/OptimizationSettings'
@@ -21,23 +19,13 @@ interface OptimizationPanelProps {
   onClose: () => void
   project: Project
   onOptimizationComplete: (success: boolean, message: string) => void
-  onSelectWorldPoint?: (worldPoint: WorldPoint) => void
-  onSelectLine?: (line: Line) => void
-  onSelectCoplanarConstraint?: (constraint: CoplanarPointsConstraint) => void
-  onHoverWorldPoint?: (worldPoint: WorldPoint | null) => void
-  onHoverLine?: (line: Line | null) => void
-  onHoverCoplanarConstraint?: (constraint: CoplanarPointsConstraint | null) => void
-  isWorldPointSelected?: (worldPoint: WorldPoint) => boolean
-  isLineSelected?: (line: Line) => boolean
-  isCoplanarConstraintSelected?: (constraint: CoplanarPointsConstraint) => boolean
-  hoveredWorldPoint?: WorldPoint | null
-  hoveredCoplanarConstraint?: CoplanarPointsConstraint | null
+  onSelect?: (entity: ISelectable) => void
+  onHover?: (entity: ISelectable | null) => void
+  isSelected?: (entity: ISelectable) => boolean
   /** If true, automatically start optimization when panel opens */
   autoStart?: boolean
   /** Counter that triggers optimization when incremented (used by toolbar button) */
   optimizeTrigger?: number
-  /** Called when optimization starts (before any changes) */
-  onOptimizationStart?: () => void
 }
 
 export const OptimizationPanel: React.FC<OptimizationPanelProps> = observer(({
@@ -45,20 +33,11 @@ export const OptimizationPanel: React.FC<OptimizationPanelProps> = observer(({
   onClose,
   project,
   onOptimizationComplete,
-  onSelectWorldPoint,
-  onSelectLine,
-  onSelectCoplanarConstraint,
-  onHoverWorldPoint,
-  onHoverLine,
-  onHoverCoplanarConstraint,
-  isWorldPointSelected,
-  isLineSelected,
-  isCoplanarConstraintSelected,
-  hoveredWorldPoint,
-  hoveredCoplanarConstraint,
+  onSelect,
+  onHover,
+  isSelected,
   autoStart = false,
-  optimizeTrigger,
-  onOptimizationStart
+  optimizeTrigger
 }) => {
   const {
     isOptimizing,
@@ -82,8 +61,7 @@ export const OptimizationPanel: React.FC<OptimizationPanelProps> = observer(({
     isOpen,
     autoStart,
     optimizeTrigger,
-    onOptimizationComplete,
-    onOptimizationStart
+    onOptimizationComplete
   })
 
   const headerButtons: HeaderButton[] = useMemo(() => [
@@ -159,15 +137,9 @@ export const OptimizationPanel: React.FC<OptimizationPanelProps> = observer(({
         project={project}
         pnpResults={pnpResults}
         results={results}
-        onSelectWorldPoint={onSelectWorldPoint}
-        onSelectLine={onSelectLine}
-        onSelectCoplanarConstraint={onSelectCoplanarConstraint}
-        onHoverWorldPoint={onHoverWorldPoint}
-        onHoverLine={onHoverLine}
-        onHoverCoplanarConstraint={onHoverCoplanarConstraint}
-        isWorldPointSelected={isWorldPointSelected}
-        isLineSelected={isLineSelected}
-        isCoplanarConstraintSelected={isCoplanarConstraintSelected}
+        onSelect={onSelect}
+        onHover={onHover}
+        isSelected={isSelected}
       />
     </div>
     </FloatingWindow>

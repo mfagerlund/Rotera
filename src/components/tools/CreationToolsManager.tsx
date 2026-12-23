@@ -9,7 +9,7 @@ import LineCreationTool from './LineCreationTool'
 import LoopTraceTool from './LoopTraceTool'
 import OrientationPaintTool from './OrientationPaintTool'
 import CoplanarCreationTool from './CoplanarCreationTool'
-import VanishingLineTool from './VanishingLineTool'
+import AxisEdgeTool from './AxisEdgeTool'
 import { MarkerDetectionDialog } from '../MarkerDetectionDialog'
 import { getProject } from '../../store/project-store'
 import EdgeCornerTool from './EdgeCornerTool'
@@ -25,7 +25,6 @@ import FloatingWindow from '../FloatingWindow'
 import { Line, LineDirection } from '../../entities/line'
 import { WorldPoint } from '../../entities/world-point'
 import { Viewpoint } from '../../entities/viewpoint'
-import { VanishingLine } from '../../entities/vanishing-line'
 import { ConstructionPreview } from '../image-viewer/types'
 import type { ISelectable } from '../../types/selectable'
 import { getEntityKey } from '../../utils/entityKeys'
@@ -51,8 +50,8 @@ interface CreationToolsManagerProps {
   circleTool: CircleToolState
   edgeTool: EdgeToolState
   rectangleTool: RectangleToolState
-  currentVanishingLineAxis?: 'x' | 'y' | 'z'
-  onVanishingLineAxisChange?: (axis: 'x' | 'y' | 'z') => void
+  currentEdgeAxis?: 'x' | 'y' | 'z'
+  onEdgeAxisChange?: (axis: 'x' | 'y' | 'z') => void
   orientationPaintDirection?: LineDirection
   onOrientationPaintDirectionChange?: (direction: LineDirection) => void
   allWorldPoints: WorldPoint[]
@@ -60,7 +59,6 @@ interface CreationToolsManagerProps {
   onCreatePoint: (imageId: string, u: number, v: number) => void
   onCreateLine: (pointA: WorldPoint, pointB: WorldPoint, constraints?: LineConstraints) => void
   onCreateConstraint?: (constraint: Constraint) => void
-  onCreatePlane: (definition: { name: string; points: WorldPoint[] }) => void
   onConstructionPreviewChange?: (preview: ConstructionPreview | null) => void
   onClearSelection?: () => void
   onSelectWorldPoint?: (worldPoint: WorldPoint) => void
@@ -87,8 +85,8 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
   circleTool,
   edgeTool,
   rectangleTool,
-  currentVanishingLineAxis = 'x',
-  onVanishingLineAxisChange,
+  currentEdgeAxis = 'x',
+  onEdgeAxisChange,
   orientationPaintDirection = 'free',
   onOrientationPaintDirectionChange,
   allWorldPoints,
@@ -96,7 +94,6 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
   onCreatePoint,
   onCreateLine,
   onCreateConstraint,
-  onCreatePlane,
   onConstructionPreviewChange,
   onClearSelection,
   onSelectWorldPoint,
@@ -134,14 +131,6 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
   )
   const selectedLines = useMemo(() =>
     selectedEntities.filter(e => e.getType() === 'line') as Line[],
-    [selectedEntities]
-  )
-  const selectedPlanes = useMemo(() =>
-    selectedEntities.filter(e => e.getType() === 'plane'),
-    [selectedEntities]
-  )
-  const selectedVanishingLines = useMemo(() =>
-    selectedEntities.filter(e => e.getType() === 'vanishingLine') as VanishingLine[],
     [selectedEntities]
   )
 
@@ -193,10 +182,6 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
 
   const openRightHandGuide = useCallback(() => setIsRightHandGuideOpen(true), [])
   const closeRightHandGuide = useCallback(() => setIsRightHandGuideOpen(false), [])
-
-  const handleSelectedVLAxisChange = useCallback((axis: 'x' | 'y' | 'z') => {
-    selectedVanishingLines.forEach(vl => vl.setAxis(axis))
-  }, [selectedVanishingLines])
 
   const handleToolCancel = useCallback(() => {
     if (activeTool === 'loop' && onClearSelection) {
@@ -364,12 +349,12 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
         </button>
 
         <button
-          className={`tool-button ${activeTool === 'vanishing' ? 'active' : ''}`}
-          onClick={() => handleToolActivation('vanishing')}
-          title="Draw vanishing lines for camera initialization (V)"
+          className={`tool-button ${activeTool === 'axisEdge' ? 'active' : ''}`}
+          onClick={() => handleToolActivation('axisEdge')}
+          title="Draw edges along a world axis, to orient the camera (V)"
         >
           <span className="tool-icon"><FontAwesomeIcon icon={faDraftingCompass} /></span>
-          {!isCollapsed && <span className="tool-label">Vanishing</span>}
+          {!isCollapsed && <span className="tool-label">Axis edge</span>}
           {!isCollapsed && <span className="tool-shortcut">V</span>}
         </button>
 
@@ -608,21 +593,21 @@ export const CreationToolsManager: React.FC<CreationToolsManagerProps> = observe
         <RectangleTool tool={rectangleTool} />
       </FloatingWindow>
 
-      {/* Floating Vanishing Line Tool */}
+      {/* Floating Axis Edge Tool */}
       <FloatingWindow
-        title="Vanishing Lines"
-        isOpen={activeTool === 'vanishing'}
+        title="Edge along an Axis"
+        isOpen={activeTool === 'axisEdge'}
         onClose={handleToolCancel}
-        storageKey="vanishing-line-tool"
+        storageKey="axis-edge-tool"
         showOkCancel={false}
         minWidth={100}
         minHeight={40}
       >
-        <VanishingLineTool
-          isActive={activeTool === 'vanishing'}
+        <AxisEdgeTool
+          isActive={activeTool === 'axisEdge'}
           onCancel={handleToolCancel}
-          selectedAxis={currentVanishingLineAxis}
-          onAxisChange={onVanishingLineAxisChange || (() => {})}
+          selectedAxis={currentEdgeAxis}
+          onAxisChange={onEdgeAxisChange || (() => {})}
           onShowGuide={openRightHandGuide}
         />
       </FloatingWindow>

@@ -8,8 +8,8 @@ import type { WorldPoint } from '../world-point'
 import { AxisStroke } from './AxisStroke'
 
 /**
- * What an edge is stored on: a line with clicks along it, an image point placed where two strokes cross, or a stroke along a
- * world axis, which belongs to no line or point.
+ * What an edge is stored on: a line with clicks along it, an image point placed where two strokes cross, or a stroke
+ * along a world axis, which belongs to no line or point.
  */
 type EdgeSource = Line | ImagePoint | AxisStroke
 
@@ -17,8 +17,8 @@ const edgesBySource = new WeakMap<EdgeSource, WeakMap<Viewpoint, Edge>>()
 
 /**
  * An edge marked in one image, as the user sees and selects it. It holds no data of its own: the clicks stay on the
- * line, the two strokes of a corner on the image point and a stroke along an axis on the image. There is one Edge per source and image, so it can be
- * compared by reference.
+ * line, the two strokes of a corner on the image point and a stroke along an axis on the image. There is one Edge per
+ * source and image, so it can be compared by reference.
  */
 export class Edge implements ISelectable {
   private selected = false

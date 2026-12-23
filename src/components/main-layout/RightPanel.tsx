@@ -26,11 +26,6 @@ interface LineConstraints {
 }
 
 // Plane creation options
-interface PlaneDefinition {
-  name: string
-  points: WorldPoint[]
-}
-
 // Line update parameters
 interface LineUpdateParams {
   name?: string
@@ -60,7 +55,6 @@ interface RightPanelProps {
   onCreatePoint: (imageId: string, u: number, v: number) => void
   onCreateLine: (pointA: WorldPoint, pointB: WorldPoint, lineConstraints?: LineConstraints) => void
   onCreateConstraint: (constraint: Constraint) => void
-  onCreatePlane: (definition: PlaneDefinition) => void
   onConstructionPreviewChange: (preview: ConstructionPreview | null) => void
   onClearSelection: () => void
   onSelectWorldPoint: (worldPoint: WorldPoint) => void
@@ -78,8 +72,8 @@ interface RightPanelProps {
   circleTool: CircleTool
   edgeTool: EdgeTool
   rectangleTool: RectangleTool
-  currentVanishingLineAxis: 'x' | 'y' | 'z'
-  onVanishingLineAxisChange: (axis: 'x' | 'y' | 'z') => void
+  currentEdgeAxis: 'x' | 'y' | 'z'
+  onEdgeAxisChange: (axis: 'x' | 'y' | 'z') => void
   orientationPaintDirection: LineDirection
   onOrientationPaintDirectionChange: (direction: LineDirection) => void
   activeConstraintType: string | null
@@ -101,7 +95,6 @@ export const RightPanel: React.FC<RightPanelProps> = observer(({
   onCreatePoint,
   onCreateLine,
   onCreateConstraint,
-  onCreatePlane,
   onConstructionPreviewChange,
   onClearSelection,
   onSelectWorldPoint,
@@ -119,8 +112,8 @@ export const RightPanel: React.FC<RightPanelProps> = observer(({
   circleTool,
   edgeTool,
   rectangleTool,
-  currentVanishingLineAxis,
-  onVanishingLineAxisChange,
+  currentEdgeAxis,
+  onEdgeAxisChange,
   orientationPaintDirection,
   onOrientationPaintDirectionChange,
   activeConstraintType,
@@ -143,7 +136,6 @@ export const RightPanel: React.FC<RightPanelProps> = observer(({
         onCreatePoint={onCreatePoint}
         onCreateLine={onCreateLine}
         onCreateConstraint={onCreateConstraint}
-        onCreatePlane={onCreatePlane}
         onConstructionPreviewChange={onConstructionPreviewChange}
         onClearSelection={onClearSelection}
         onSelectWorldPoint={onSelectWorldPoint}
@@ -162,8 +154,8 @@ export const RightPanel: React.FC<RightPanelProps> = observer(({
         circleTool={circleTool}
         edgeTool={edgeTool}
         rectangleTool={rectangleTool}
-        currentVanishingLineAxis={currentVanishingLineAxis}
-        onVanishingLineAxisChange={onVanishingLineAxisChange}
+        currentEdgeAxis={currentEdgeAxis}
+        onEdgeAxisChange={onEdgeAxisChange}
         orientationPaintDirection={orientationPaintDirection}
         onOrientationPaintDirectionChange={onOrientationPaintDirectionChange}
       />

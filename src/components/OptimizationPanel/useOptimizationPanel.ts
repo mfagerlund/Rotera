@@ -98,7 +98,6 @@ interface UseOptimizationPanelProps {
   autoStart: boolean
   optimizeTrigger?: number
   onOptimizationComplete: (success: boolean, message: string) => void
-  onOptimizationStart?: () => void
 }
 
 export function useOptimizationPanel({
@@ -106,8 +105,7 @@ export function useOptimizationPanel({
   isOpen,
   autoStart,
   optimizeTrigger,
-  onOptimizationComplete,
-  onOptimizationStart
+  onOptimizationComplete
 }: UseOptimizationPanelProps) {
   const [isOptimizing, setIsOptimizing] = useState(false)
   const [settings, setSettings] = useState<OptimizationSettings>(() => ({
@@ -145,7 +143,6 @@ export function useOptimizationPanel({
   const handleOptimize = useCallback(async () => {
     if (!canOptimize()) return
 
-    onOptimizationStart?.()
 
     // Track last log message for display
     let lastLogMessage = 'Initializing cameras and world points...'
@@ -269,7 +266,7 @@ export function useOptimizationPanel({
       setIsOptimizing(false)
       setStatusMessage(null)
     }
-  }, [canOptimize, project, settings, clientSolver, onOptimizationComplete, onOptimizationStart])
+  }, [canOptimize, project, settings, clientSolver, onOptimizationComplete])
 
   const handleStop = useCallback(() => {
     cancelOptimization()
@@ -280,7 +277,6 @@ export function useOptimizationPanel({
   const handleFineTune = useCallback(async () => {
     if (!canOptimize()) return
 
-    onOptimizationStart?.()
 
     flushSync(() => {
       setIsOptimizing(true)
@@ -364,7 +360,7 @@ export function useOptimizationPanel({
       setIsOptimizing(false)
       setStatusMessage(null)
     }
-  }, [canOptimize, project, settings, onOptimizationComplete, onOptimizationStart])
+  }, [canOptimize, project, settings, onOptimizationComplete])
 
   useEffect(() => {
     if (isOpen && autoStart && !hasAutoStartedRef.current && stats.canOptimize && !isOptimizing) {

@@ -22,7 +22,7 @@ export const ENTITY_COLORS: EntityColor = {
   warning: '#FF9800',        // Amber - high residual/warning
   violated: '#F44336',       // Red - violated/unsolved constraints
   worldGeometry: '#2196F3',  // Blue - world geometry reprojected in images
-  imageGuides: '#FF5722',    // Orange - image-only guides (vanishing lines)
+  imageGuides: '#FF5722',    // Orange - image-only guides (edges along an axis)
   construction: '#9E9E9E',   // Gray - construction geometry
   selection: '#FFC107'       // Yellow/Gold - selected entities
 }

@@ -1,11 +1,14 @@
 /** Drives the app in a headless browser, on a dev server of its own. No window is ever opened. */
 import { chromium, type Browser, type Locator, type Page } from 'playwright'
 import { createServer } from 'vite'
+import { HOVER_COLOR } from '../src/components/image-viewer/renderers/curveDrawing'
 
 const EXAMPLE = 'Tower 2 With Roof'
 const PORT = 5291
 export const VIEWPORT = { width: 1280, height: 800 }
 
+export type Spot = [number, number]
+export interface Uv { u: number; v: number }
 type Workspace = 'image' | 'world' | 'split'
 export interface Rect { x: number; y: number; width: number; height: number }
 /** Imports the example into an empty profile and opens it with a narrow image list */
@@ -94,6 +97,57 @@ export async function placeWindow(page: Page, x: number, y: number): Promise<Loc
   await drag(page, [header.x + 60, header.y + 10], [x + header.x - box.x + 60, y + header.y - box.y + 10])
   await settle(page)
   return floating
+}
+
+/** Opens an entity list from the Entities menu, with its top left corner at the given page position */
+export async function openList(page: Page, label: string, x: number, y: number): Promise<Locator> {
+  await page.locator('.btn-file-menu', { hasText: 'Entities' }).click()
+  await page.locator('.entities-menu-dropdown .file-menu-item').filter({ has: page.getByText(label, { exact: true }) }).click()
+  return placeWindow(page, x, y)
+}
+
+/** Notes where the photo was last drawn in the image view */
+export async function watchDrawing(page: Page): Promise<void> {
+  await page.addInitScript(`
+    const draw = CanvasRenderingContext2D.prototype.drawImage
+    CanvasRenderingContext2D.prototype.drawImage = function (...args) {
+      if (args.length === 5 && this.canvas.closest('.image-viewer')) {
+        window.__photo = { x: args[1], y: args[2], scale: args[3] / args[0].naturalWidth }
+      }
+      return draw.apply(this, args)
+    }`)
+}
+
+/** The image position under a page position, from where the photo was drawn */
+export async function under(page: Page, [x, y]: Spot): Promise<Uv & { scale: number }> {
+  return page.evaluate(([px, py]) => {
+    const photo = (window as unknown as { __photo: { x: number; y: number; scale: number } }).__photo
+    const canvas = document.querySelector<HTMLCanvasElement>('.image-viewer canvas')!
+    const box = canvas.getBoundingClientRect()
+    const perCss = canvas.width / box.width
+    return {
+      u: ((px - box.left) * perCss - photo.x) / photo.scale,
+      v: ((py - box.top) * perCss - photo.y) / photo.scale,
+      scale: photo.scale
+    }
+  }, [x, y])
+}
+
+/** Waits until nothing matches, for at most three seconds; the check that follows counts what is left */
+export async function gone(locator: Locator): Promise<void> {
+  await locator.first().waitFor({ state: 'detached', timeout: 3000 }).catch(() => undefined)
+}
+
+/** How many pixels of the image view have the colour of what is under the pointer */
+export async function hoverPixels(page: Page): Promise<number> {
+  return page.evaluate(color => {
+    const canvas = document.querySelector<HTMLCanvasElement>('.image-viewer canvas')!
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+    const [r, g, b] = [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16))
+    let count = 0
+    for (let i = 0; i < data.length; i += 4) if (data[i] === r && data[i + 1] === g && data[i + 2] === b) count++
+    return count
+  }, HOVER_COLOR)
 }
 
 /** Lets animations and canvas redraws finish */

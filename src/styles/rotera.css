@@ -1832,7 +1832,7 @@ body {
 }
 
 .lines-overlay,
-.vanishing-lines-overlay {
+.axis-edges-overlay {
   position: absolute;
   top: 0;
   left: 0;
@@ -4279,7 +4279,8 @@ body {
   vertical-align: middle;
 }
 
-.entity-table tr:hover {
+.entity-table tr:hover,
+.entity-table tr.hovered {
   background: var(--surface-2);
 }
 
@@ -4288,7 +4289,8 @@ body {
   color: var(--primary-text);
 }
 
-.entity-table tr.selected:hover {
+.entity-table tr.selected:hover,
+.entity-table tr.selected.hovered {
   background: var(--primary-hover);
 }
 

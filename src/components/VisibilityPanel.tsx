@@ -29,7 +29,7 @@ export const VisibilityPanel: React.FC<VisibilityPanelProps> = observer(({
     { key: 'worldPoints', label: 'World Points', supportsLocking: true },
     { key: 'lines', label: 'Lines', supportsLocking: true },
     { key: 'planes', label: 'Planes', supportsLocking: true },
-    { key: 'vanishingLines', label: 'Vanishing Lines', supportsLocking: true },
+    { key: 'edges', label: 'Edges along Axes', supportsLocking: true },
     { key: 'vanishingPoints', label: 'Vanishing Points', supportsLocking: false },
     { key: 'perspectiveGrid', label: 'Perspective Grid', supportsLocking: false },
     { key: 'reprojectionErrors', label: 'Reprojection Errors', supportsLocking: false },

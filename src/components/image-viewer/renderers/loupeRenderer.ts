@@ -18,10 +18,10 @@ export function renderLoupeHelper(params: RenderParams): void {
     isPlacementModeActive,
     isPointCreationActive,
     isLoopTraceActive,
-    isVanishingLineActive,
+    isAxisEdgeActive,
     isEdgeCornerActive,
     isCurveClickActive,
-    isDraggingVanishingLine
+    isDraggingAxisEdge
   } = params
 
   const isPlacementInteractionActive =
@@ -30,10 +30,10 @@ export function renderLoupeHelper(params: RenderParams): void {
     isPlacementModeActive ||
     isPointCreationActive ||
     isLoopTraceActive ||
-    isVanishingLineActive ||
+    isAxisEdgeActive ||
     isEdgeCornerActive ||
     isCurveClickActive ||
-    isDraggingVanishingLine
+    isDraggingAxisEdge
 
   if (!isPlacementInteractionActive) {
     return

@@ -1,10 +1,11 @@
 import type { EdgeSegment } from '../../entities/imagePoint'
 import { Viewpoint } from '../../entities/viewpoint'
 import { WorldPoint } from '../../entities/world-point'
-import type { ArucoMarker } from '../../entities/aruco-marker'
+import type { Project } from '../../entities/project'
 import type { CurveClickHandlers } from '../../hooks/useCurveClicks'
-import type { Circle } from '../../entities/circle'
-import { VanishingLine, VanishingLineAxis } from '../../entities/vanishing-line'
+import type { EntitySelection, ISelectable } from '../../types/selectable'
+import type { AxisName } from '../../entities/circle'
+import type { Edge } from '../../entities/edge'
 
 export interface CanvasPoint {
   x: number
@@ -21,7 +22,7 @@ export type CanvasOffset = CanvasPoint
 export type PanVelocity = CanvasPoint
 
 export interface ConstructionPreview {
-  type: 'line' | 'loop-chain' | 'vanishing-line' | 'corner-edges' | 'rectangle'
+  type: 'line' | 'loop-chain' | 'axis-edge' | 'corner-edges' | 'rectangle'
   pointA?: WorldPoint
   pointB?: WorldPoint
   showToCursor?: boolean
@@ -31,9 +32,9 @@ export interface ConstructionPreview {
     pointB: WorldPoint
     status: 'new' | 'exists' | 'building'
   }>
-  // For vanishing-line type
-  vanishingLineStart?: ImageCoords
-  vanishingLineAxis?: VanishingLineAxis
+  // For axis-edge type
+  axisEdgeStart?: ImageCoords
+  edgeAxis?: AxisName
   // For corner-edges type
   edges?: EdgeSegment[]
   corner?: ImageCoords | null
@@ -44,35 +45,37 @@ export interface ConstructionPreview {
 }
 
 import { Line } from '../../entities/line'
-import type { Edge } from '../../entities/edge'
 import { VisibilitySettings, LockSettings } from '../../types/visibility'
 import { ToolContext } from '../../types/tool-context'
 
 export interface ImageViewerPropsBase {
   image: Viewpoint
+  project: Project | null
+  /** Everything selected, of every kind */
+  selection: EntitySelection
+  hoveredEntity: ISelectable | null
   worldPoints: Set<WorldPoint>
   lineEntities?: Map<string, Line>
   selectedPoints: WorldPoint[]
   selectedLines?: Line[]
   constraintHighlightedPoints?: WorldPoint[]
-  hoveredConstraintId: string | null
-  hoveredWorldPoint?: WorldPoint | null
   placementMode?: { active: boolean; worldPoint: WorldPoint | null }
   isPointCreationActive?: boolean
   activeConstraintType?: string | null
   constructionPreview?: ConstructionPreview | null
-  isVanishingLineActive?: boolean
+  isAxisEdgeActive?: boolean
   /** Set while the corner tool is active: a stroke along an edge, and how far from it to look for the edge. */
   onEdgeStroke?: (stroke: EdgeSegment, searchRadius: number) => void
   /** Set while clicks go to a curve */
   curveClickTool?: CurveClickHandlers
-  currentVanishingLineAxis?: VanishingLineAxis
+  currentEdgeAxis?: AxisName
   visibility?: VisibilitySettings
   locking?: LockSettings
   toolContext?: ToolContext
 }
 
 export interface ImageViewerRenderState {
+  project: Project | null
   viewpoint: Viewpoint
   worldPoints: Set<WorldPoint>
   lines: Map<string, Line>
@@ -80,18 +83,9 @@ export interface ImageViewerRenderState {
   offset: CanvasOffset
   selectedPoints: WorldPoint[]
   selectedLines: Line[]
-  selectedVanishingLines: VanishingLine[]
-  markers: Set<ArucoMarker>
-  selectedMarkers: ArucoMarker[]
-  circles: Set<Circle>
-  selectedCircles: Circle[]
-  selectedEdges: Edge[]
+  selection: EntitySelection
+  hoveredEntity: ISelectable | null
   constraintHighlightedPoints: WorldPoint[]
-  hoveredConstraintId: string | null
-  hoveredWorldPoint: WorldPoint | null
-  hoveredPoint: WorldPoint | null
-  hoveredEdge: Edge | null
-  hoveredLine: Line | null
   isDraggingPoint: boolean
   draggedPoint: WorldPoint | null
   isDragging: boolean
@@ -103,12 +97,12 @@ export interface ImageViewerRenderState {
   isPlacementModeActive: boolean
   isPointCreationActive: boolean
   isLoopTraceActive: boolean
-  isVanishingLineActive: boolean
+  isAxisEdgeActive: boolean
   isEdgeCornerActive: boolean
   isCurveClickActive: boolean
-  currentVanishingLineAxis: VanishingLineAxis | undefined
-  isDraggingVanishingLine: boolean
-  draggedVanishingLine: VanishingLine | null
+  currentEdgeAxis: AxisName | undefined
+  isDraggingAxisEdge: boolean
+  draggedAxisEdge: Edge | null
   visibility: VisibilitySettings
 }
 

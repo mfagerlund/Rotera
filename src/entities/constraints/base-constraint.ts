@@ -15,11 +15,6 @@ export function getPointCoordinates(point: WorldPoint): [number, number, number]
   return point.optimizedXyz
 }
 
-// Forward declaration for Plane
-export interface IPlane extends ISelectable {
-  getName(): string
-}
-
 export type ConstraintStatus = 'satisfied' | 'violated' | 'warning' | 'disabled'
 
 export interface ConstraintEvaluation {

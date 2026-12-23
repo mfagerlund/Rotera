@@ -1,5 +1,6 @@
 // Coplanar points constraint
 
+import type { SelectableType } from '../../types/selectable'
 import type { EntityValidationResult } from '../../validation/validator'
 import * as vec3 from '../../utils/vec3'
 import { ValidationHelpers } from '../../validation/validator'
@@ -172,6 +173,10 @@ export class CoplanarPointsConstraint extends Constraint {
       tolerance: this.tolerance,
       lastResiduals: this.lastResiduals.length > 0 ? [...this.lastResiduals] : undefined
     }
+  }
+
+  getType(): SelectableType {
+    return 'coplanarConstraint'
   }
 
   static deserialize(dto: CoplanarPointsConstraintDto, context: SerializationContext): CoplanarPointsConstraint {

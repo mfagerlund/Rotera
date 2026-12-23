@@ -3,7 +3,6 @@ import { CanvasOffset, CanvasPoint, ImageCoords, PanVelocity } from '../types'
 import { WorldPoint } from '../../../entities/world-point'
 import { Line } from '../../../entities/line'
 import type { Edge } from '../../../entities/edge'
-import { VanishingLine } from '../../../entities/vanishing-line'
 
 export interface ImageViewerState {
   scale: number
@@ -36,14 +35,6 @@ export interface PointDragState {
   setDraggedPoint: (point: WorldPoint | null) => void
   dragStartPos: CanvasPoint
   setDragStartPos: (pos: CanvasPoint) => void
-  hoveredPoint: WorldPoint | null
-  setHoveredPoint: (point: WorldPoint | null) => void
-  hoveredEdge: Edge | null
-  setHoveredEdge: (edge: Edge | null) => void
-  hoveredLine: Line | null
-  setHoveredLine: (line: Line | null) => void
-  hoveredVanishingLine: VanishingLine | null
-  setHoveredVanishingLine: (line: VanishingLine | null) => void
   isDragOverTarget: boolean
   setIsDragOverTarget: (isOver: boolean) => void
   dragStartImageCoordsRef: MutableRefObject<ImageCoords | null>
@@ -61,19 +52,18 @@ export interface PrecisionDragState {
   setIsDragDropActive: (isActive: boolean) => void
 }
 
-export interface VanishingLineDragState {
-  vanishingLineStart: ImageCoords | null
-  setVanishingLineStart: (start: ImageCoords | null) => void
+export interface AxisEdgeDragState {
+  axisEdgeStart: ImageCoords | null
+  setAxisEdgeStart: (start: ImageCoords | null) => void
   edgeStrokeStart: ImageCoords | null
   setEdgeStrokeStart: (start: ImageCoords | null) => void
-  isDraggingVanishingLine: boolean
-  setIsDraggingVanishingLine: (dragging: boolean) => void
-  draggedVanishingLine: VanishingLine | null
-  setDraggedVanishingLine: (line: VanishingLine | null) => void
-  vanishingLineDragMode: 'whole' | 'p1' | 'p2' | null
-  setVanishingLineDragMode: (mode: 'whole' | 'p1' | 'p2' | null) => void
-  vanishingLineDragStartRef: MutableRefObject<{ p1: ImageCoords; p2: ImageCoords; mouseU: number; mouseV: number } | null>
-  vanishingLineAccumulatedDeltaRef: MutableRefObject<{ u: number; v: number }>
+  isDraggingAxisEdge: boolean
+  setIsDraggingAxisEdge: (dragging: boolean) => void
+  draggedAxisEdge: Edge | null
+  setDraggedAxisEdge: (edge: Edge | null) => void
+  axisEdgeDragMode: 'whole' | 'from' | 'to' | null
+  setAxisEdgeDragMode: (mode: 'whole' | 'from' | 'to' | null) => void
+  axisEdgeDragStartRef: MutableRefObject<{ from: ImageCoords; to: ImageCoords; mouseU: number; mouseV: number } | null>
 }
 
 export interface UseImageViewerStateReturn {
@@ -81,7 +71,7 @@ export interface UseImageViewerStateReturn {
   dragState: DragState
   pointDragState: PointDragState
   precisionDragState: PrecisionDragState
-  vanishingLineDragState: VanishingLineDragState
+  axisEdgeDragState: AxisEdgeDragState
 }
 
 export function useImageViewerState(): UseImageViewerStateReturn {
@@ -99,10 +89,6 @@ export function useImageViewerState(): UseImageViewerStateReturn {
   const [isDraggingPoint, setIsDraggingPoint] = useState(false)
   const [draggedPoint, setDraggedPoint] = useState<WorldPoint | null>(null)
   const [dragStartPos, setDragStartPos] = useState<CanvasPoint>({ x: 0, y: 0 })
-  const [hoveredPoint, setHoveredPoint] = useState<WorldPoint | null>(null)
-  const [hoveredEdge, setHoveredEdge] = useState<Edge | null>(null)
-  const [hoveredLine, setHoveredLine] = useState<Line | null>(null)
-  const [hoveredVanishingLine, setHoveredVanishingLine] = useState<VanishingLine | null>(null)
   const [isDragOverTarget, setIsDragOverTarget] = useState(false)
 
   const dragStartImageCoordsRef = useRef<ImageCoords | null>(null)
@@ -114,14 +100,13 @@ export function useImageViewerState(): UseImageViewerStateReturn {
   const [isPrecisionToggleActive, setIsPrecisionToggleActive] = useState(false)
   const [isDragDropActive, setIsDragDropActive] = useState(false)
 
-  const [vanishingLineStart, setVanishingLineStart] = useState<ImageCoords | null>(null)
+  const [axisEdgeStart, setAxisEdgeStart] = useState<ImageCoords | null>(null)
   const [edgeStrokeStart, setEdgeStrokeStart] = useState<ImageCoords | null>(null)
-  const [isDraggingVanishingLine, setIsDraggingVanishingLine] = useState(false)
-  const [draggedVanishingLine, setDraggedVanishingLine] = useState<VanishingLine | null>(null)
-  const [vanishingLineDragMode, setVanishingLineDragMode] = useState<'whole' | 'p1' | 'p2' | null>(null)
+  const [isDraggingAxisEdge, setIsDraggingAxisEdge] = useState(false)
+  const [draggedAxisEdge, setDraggedAxisEdge] = useState<Edge | null>(null)
+  const [axisEdgeDragMode, setAxisEdgeDragMode] = useState<'whole' | 'from' | 'to' | null>(null)
 
-  const vanishingLineDragStartRef = useRef<{ p1: ImageCoords; p2: ImageCoords; mouseU: number; mouseV: number } | null>(null)
-  const vanishingLineAccumulatedDeltaRef = useRef<{ u: number; v: number }>({ u: 0, v: 0 })
+  const axisEdgeDragStartRef = useRef<{ from: ImageCoords; to: ImageCoords; mouseU: number; mouseV: number } | null>(null)
 
   return {
     imageViewerState: {
@@ -153,14 +138,6 @@ export function useImageViewerState(): UseImageViewerStateReturn {
       setDraggedPoint,
       dragStartPos,
       setDragStartPos,
-      hoveredPoint,
-      setHoveredPoint,
-      hoveredEdge,
-      setHoveredEdge,
-      hoveredLine,
-      setHoveredLine,
-      hoveredVanishingLine,
-      setHoveredVanishingLine,
       isDragOverTarget,
       setIsDragOverTarget,
       dragStartImageCoordsRef,
@@ -176,19 +153,18 @@ export function useImageViewerState(): UseImageViewerStateReturn {
       isDragDropActive,
       setIsDragDropActive
     },
-    vanishingLineDragState: {
-      vanishingLineStart,
-      setVanishingLineStart,
+    axisEdgeDragState: {
+      axisEdgeStart,
+      setAxisEdgeStart,
       edgeStrokeStart,
       setEdgeStrokeStart,
-      isDraggingVanishingLine,
-      setIsDraggingVanishingLine,
-      draggedVanishingLine,
-      setDraggedVanishingLine,
-      vanishingLineDragMode,
-      setVanishingLineDragMode,
-      vanishingLineDragStartRef,
-      vanishingLineAccumulatedDeltaRef
+      isDraggingAxisEdge,
+      setIsDraggingAxisEdge,
+      draggedAxisEdge,
+      setDraggedAxisEdge,
+      axisEdgeDragMode,
+      setAxisEdgeDragMode,
+      axisEdgeDragStartRef
     }
   }
 }

@@ -1,10 +1,10 @@
 import React from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { CirclesManager } from '../../CirclesManager'
 import { CircleTool } from '../../tools/CircleTool'
 import { Project } from '../../../entities/project'
 import { Viewpoint } from '../../../entities/viewpoint'
 import { useDomainOperations } from '../../../hooks/useDomainOperations'
+import { listRows, renderList } from './list-test-helpers'
 
 function cylinder() {
   const project = Project.create('P')
@@ -19,26 +19,13 @@ function cylinder() {
 
 function openList() {
   const made = cylinder()
-  const onSelectCircle = jest.fn()
-  render(
-    <CirclesManager
-      isOpen
-      onClose={jest.fn()}
-      project={made.project}
-      selectedCircles={[]}
-      onEditCircle={jest.fn()}
-      onDeleteCircle={jest.fn()}
-      onDeleteAllCircles={jest.fn()}
-      onSelectCircle={onSelectCircle}
-    />
-  )
-  return { ...made, onSelectCircle }
+  return { ...made, onSelect: renderList('circle', made.project).onSelect }
 }
 
 const diameters = () => screen.getAllByRole('spinbutton') as HTMLInputElement[]
-const rows = () => Array.from(document.querySelectorAll('tbody tr'), row => row.textContent)
+const rows = () => listRows().map(row => row.textContent)
 
-describe('CirclesManager', () => {
+describe('circle list', () => {
   it('lists the clicks and the axis, and follows new clicks', () => {
     const { first, viewpoint } = openList()
     expect(rows()[0]).toContain('C1 axis0 in 0Unsolved')
@@ -47,7 +34,7 @@ describe('CirclesManager', () => {
   })
 
   it('takes one diameter for both ends, and forgets it when emptied', () => {
-    const { first, second, onSelectCircle } = openList()
+    const { first, second, onSelect } = openList()
     fireEvent.change(diameters()[1], { target: { value: '66' } })
     fireEvent.blur(diameters()[1])
     expect(first.knownRadius).toBe(33)
@@ -56,7 +43,7 @@ describe('CirclesManager', () => {
     fireEvent.change(diameters()[0], { target: { value: '' } })
     fireEvent.blur(diameters()[0])
     expect(first.knownRadius).toBeNull()
-    expect(onSelectCircle).not.toHaveBeenCalled()
+    expect(onSelect).not.toHaveBeenCalled()
   })
 })
 

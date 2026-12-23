@@ -5,8 +5,14 @@
 ### Added
 - Edges can be selected, listed and deleted like points and lines. Click an edge in the photo (it lights up under the
   pointer), or open the Edges list from the bottom bar or the Entities menu to select, rename, edit or delete it. The
-  Delete key removes the selected ones. The list holds both kinds: clicks along a line (G) and the two strokes of a
-  corner (E).
+  Delete key removes the selected ones. The list holds every kind: clicks along a line (G), the two strokes of a
+  corner (E) and edges along an axis (V).
+
+### Changed
+- Vanishing lines are now edges along an axis. The V tool draws them as before, and they are in the Edges list, where
+  they can be renamed and given another axis. The separate Vanishing Lines list is gone; how well the edges agree on
+  each vanishing point is shown in the Edges list.
+- The project format is now version 6. `scripts/convert-project-format.ts` converts older files.
 
 ### Fixed
 - The bottom bar fits a window 1280 pixels wide, and the page can no longer slide sideways.

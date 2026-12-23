@@ -23,7 +23,7 @@ export function renderLines(params: RenderParams): void {
     scale,
     offset,
     selectedLines,
-    hoveredLine,
+    hoveredEntity,
     visibility
   } = params
 
@@ -48,7 +48,7 @@ export function renderLines(params: RenderParams): void {
     const { x: x2, y: y2 } = imagePointToCanvas(ipB, scale, offset)
 
     const isSelected = selectedLines.some(l => l.pointA === line.pointA && l.pointB === line.pointB)
-    const isHovered = hoveredLine && hoveredLine.pointA === line.pointA && hoveredLine.pointB === line.pointB
+    const isHovered = hoveredEntity === line
 
     // Use axis color for direction-constrained lines, otherwise use line's own color
     const axisColor = getAxisColorForDirection(line.direction)

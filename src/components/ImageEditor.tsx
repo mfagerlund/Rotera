@@ -8,8 +8,9 @@ import type { Viewpoint } from '../entities/viewpoint'
 import { useConfirm } from './ConfirmDialog'
 import { useImageUrl } from '../services/storage/images'
 import { projectToPixel } from '../utils/projection'
-import { computeVanishingPoint, collectDirectionConstrainedLines, VPLineData } from '../optimization/vanishing-points'
-import { VanishingLineAxis } from '../entities/vanishing-line'
+import { computeVanishingPoint, collectDirectionConstrainedLines } from '../optimization/vanishing-points'
+import type { AxisName } from '../entities/circle'
+import type { EdgeSegment } from '../entities/imagePoint'
 
 interface ImageEditorProps {
   isOpen: boolean
@@ -77,21 +78,20 @@ export const ImageEditor: React.FC<ImageEditorProps> = observer(({
 
   // Compute vanishing points for display
   const computeVanishingPoints = () => {
-    const allLinesByAxis: Record<VanishingLineAxis, VPLineData[]> = { x: [], y: [], z: [] }
+    const allLinesByAxis: Record<AxisName, EdgeSegment[]> = { x: [], y: [], z: [] }
 
-    // Collect explicit vanishing lines
-    Array.from(viewpoint.vanishingLines).forEach(vl => {
-      allLinesByAxis[vl.axis].push(vl)
+    viewpoint.axisStrokes.forEach(({ axis, segment }) => {
+      allLinesByAxis[axis].push(segment)
     })
 
     // Collect virtual lines from direction-constrained world lines
     const virtualLines = collectDirectionConstrainedLines(viewpoint)
-    virtualLines.forEach(vl => {
-      allLinesByAxis[vl.axis].push(vl)
+    virtualLines.forEach(line => {
+      allLinesByAxis[line.axis].push(line)
     })
 
-    const vps: Record<VanishingLineAxis, { u: number; v: number } | null> = { x: null, y: null, z: null }
-    const axes: VanishingLineAxis[] = ['x', 'y', 'z']
+    const vps: Record<AxisName, { u: number; v: number } | null> = { x: null, y: null, z: null }
+    const axes: AxisName[] = ['x', 'y', 'z']
 
     axes.forEach(axis => {
       const lines = allLinesByAxis[axis]

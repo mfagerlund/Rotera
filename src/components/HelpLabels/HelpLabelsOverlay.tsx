@@ -53,7 +53,7 @@ function scanForTitleElements(): { element: HTMLElement; title: string; rect: DO
     // Skip data visualization elements (not UI controls)
     if (htmlEl.closest('.wp-locations-overlay')) continue
     if (htmlEl.closest('.lines-overlay')) continue
-    if (htmlEl.closest('.vanishing-lines-overlay')) continue
+    if (htmlEl.closest('.axis-edges-overlay')) continue
 
     results.push({ element: htmlEl, title, rect })
   }

@@ -5,7 +5,6 @@ import { Viewpoint } from '../entities/viewpoint'
 import { Line } from '../entities/line'
 import FloatingWindow from './FloatingWindow'
 import { useConfirm } from './ConfirmDialog'
-import type { ImagePointReference } from './ImagePointsManager'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCircleDot, faCrosshairs, faTrash } from '@fortawesome/free-solid-svg-icons'
 import { getProject, triggerInference } from '../store/project-store'
@@ -94,9 +93,8 @@ interface WorldPointEditorProps {
   isOpen: boolean
   onClose: () => void
   worldPoint: WorldPoint
-  onUpdateWorldPoint: (updatedPoint: WorldPoint) => void
   onDeleteWorldPoint?: (worldPoint: WorldPoint) => void
-  onDeleteImagePoint?: (ref: ImagePointReference) => void
+  onDeleteImagePoint?: (worldPoint: WorldPoint, viewpoint: Viewpoint) => void
   onAddImagePoint?: (worldPoint: WorldPoint, viewpoint: Viewpoint, u: number, v: number) => void
   images: Map<string, ProjectImage>
   currentViewpoint?: Viewpoint | null
@@ -106,7 +104,6 @@ export const WorldPointEditor: React.FC<WorldPointEditorProps> = observer(({
   isOpen,
   onClose,
   worldPoint,
-  onUpdateWorldPoint,
   onDeleteWorldPoint,
   onDeleteImagePoint,
   onAddImagePoint,
@@ -163,7 +160,6 @@ export const WorldPointEditor: React.FC<WorldPointEditorProps> = observer(({
     // Re-run inference after coordinate changes
     triggerInference()
 
-    onUpdateWorldPoint(worldPoint)
     setHasChanges(false)
     onClose()
   }
@@ -188,7 +184,7 @@ export const WorldPointEditor: React.FC<WorldPointEditorProps> = observer(({
 
   const handleDeleteImagePoint = async (imagePoint: typeof worldPoint.imagePoints extends Set<infer T> ? T : never) => {
     if (await confirm(`Remove image point from "${(imagePoint.viewpoint as Viewpoint).name}"?`)) {
-      onDeleteImagePoint?.({ worldPoint, viewpoint: imagePoint.viewpoint })
+      onDeleteImagePoint?.(worldPoint, imagePoint.viewpoint as Viewpoint)
 
       // Deleting the last image point deletes the world point as well
       if (worldPoint.imagePoints.size === 0) {

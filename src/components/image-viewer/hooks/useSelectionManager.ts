@@ -1,69 +1,30 @@
 import { useCallback } from 'react'
 import { WorldPoint } from '../../../entities/world-point'
 import { Line } from '../../../entities/line'
-import { edgesIn, type Edge } from '../../../entities/edge'
-import { VanishingLine } from '../../../entities/vanishing-line'
+import { Edge, edgesIn } from '../../../entities/edge'
 import { Viewpoint } from '../../../entities/viewpoint'
 import { ImageCoords, CanvasOffset } from '../types'
 import { VisibilitySettings, LockSettings } from '../../../types/visibility'
 import { ToolContext } from '../../../types/tool-context'
+import type { Project } from '../../../entities/project'
+import type { ISelectable } from '../../../types/selectable'
+import { entityOutlines, outlineAt, outlineNamedAt } from '../entityOutlines'
+import { distanceToOutline, pointToLineSegmentDistance } from '../renderers/renderUtils'
 import { getSnappedCanvasPosition } from '../renderers/coincidentSnap'
 import { edgeMarks, edgeOutline } from '../renderers/edgeRenderer'
 
-/**
- * Calculate the perpendicular distance from a point to a line segment.
- * Returns the closest point on the line segment and the distance to it.
- */
-function pointToLineSegmentDistance(
-  pointX: number,
-  pointY: number,
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number
-): { closestX: number; closestY: number; distance: number } {
-  const A = pointX - x1
-  const B = pointY - y1
-  const C = x2 - x1
-  const D = y2 - y1
-
-  const dot = A * C + B * D
-  const lenSq = C * C + D * D
-
-  if (lenSq === 0) {
-    // Line segment is actually a point
-    const distance = Math.sqrt(A * A + B * B)
-    return { closestX: x1, closestY: y1, distance }
-  }
-
-  let param = dot / lenSq
-  param = Math.max(0, Math.min(1, param))
-
-  const closestX = x1 + param * C
-  const closestY = y1 + param * D
-
-  const distance = Math.sqrt(
-    Math.pow(pointX - closestX, 2) + Math.pow(pointY - closestY, 2)
-  )
-
-  return { closestX, closestY, distance }
+/** What of an edge along an axis the pointer is at: one of its ends, or the stroke between them. */
+export interface AxisEdgePart {
+  edge: Edge
+  part: 'from' | 'to' | 'whole'
 }
 
 /** How near the pointer must be to an edge's clicks or strokes, and to the line drawn through them. */
 const EDGE_MARK_REACH = 8
 const EDGE_OUTLINE_REACH = 10
 
-type CanvasPoint = { x: number; y: number }
-
-function distanceToOutline(x: number, y: number, outline: ReadonlyArray<CanvasPoint | null>): number {
-  return outline.reduce((nearest, to, i) => {
-    const from = outline[i - 1] ?? to
-    if (!from || !to) return nearest
-    return Math.min(nearest, pointToLineSegmentDistance(x, y, from.x, from.y, to.x, to.y).distance)
-  }, Infinity)
-}
-
 export interface UseSelectionManagerParams {
+  project: Project | null
   image: Viewpoint
   worldPoints: Set<WorldPoint>
   lineEntities: Map<string, Line>
@@ -72,18 +33,22 @@ export interface UseSelectionManagerParams {
   visibility: VisibilitySettings
   locking: LockSettings
   toolContext: ToolContext
+  /** Only points can be picked, though the tool lets lines be right-clicked */
+  pointsOnly: boolean
 }
 
 export interface UseSelectionManagerReturn {
   findNearbyPoint: (canvasX: number, canvasY: number, threshold?: number) => WorldPoint | undefined
   findNearbyLine: (canvasX: number, canvasY: number, threshold?: number) => Line | null
   findNearbyEdge: (canvasX: number, canvasY: number) => Edge | null
-  findNearbyVanishingLine: (canvasX: number, canvasY: number, threshold?: number) => VanishingLine | null
-  findNearbyVanishingLinePart: (canvasX: number, canvasY: number, endpointThreshold?: number, lineThreshold?: number) => { line: VanishingLine; part: 'p1' | 'p2' | 'whole' } | null
+  /** What a click here selects, and what the mouse here highlights */
+  findNearbyEntity: (canvasX: number, canvasY: number) => ISelectable | null
+  findNearbyAxisEdgePart: (canvasX: number, canvasY: number, endpointThreshold?: number, lineThreshold?: number) => AxisEdgePart | null
   isEntityTypeInteractive: (entityType: keyof VisibilitySettings) => boolean
 }
 
 export function useSelectionManager({
+  project,
   image,
   worldPoints,
   lineEntities,
@@ -91,7 +56,8 @@ export function useSelectionManager({
   offset,
   visibility,
   locking,
-  toolContext
+  toolContext,
+  pointsOnly
 }: UseSelectionManagerParams): UseSelectionManagerReturn {
 
   const isEntityTypeInteractive = useCallback((entityType: keyof VisibilitySettings): boolean => {
@@ -159,6 +125,7 @@ export function useSelectionManager({
 
   const findNearbyEdge = useCallback((canvasX: number, canvasY: number): Edge | null => {
     const edges = edgesIn(image, lineEntities.values())
+      .filter(edge => !edge.axisStroke)
       // A tool that picks lines can pick them by their edges; a corner is never what a tool asks for
       .filter(edge => edge.line ? isEntityTypeInteractive('lines')
         : toolContext.allowedEntityTypes === null && isEntityTypeInteractive('worldPoints'))
@@ -175,50 +142,67 @@ export function useSelectionManager({
         : nearest(EDGE_OUTLINE_REACH, edge => distanceToOutline(canvasX, canvasY, edgeOutline(edge, scale, offset))))
   }, [isEntityTypeInteractive, findNearbyLine, image, lineEntities, offset, scale, toolContext])
 
-  const findNearbyVanishingLinePart = useCallback((canvasX: number, canvasY: number, endpointThreshold: number = 8, lineThreshold: number = 10): { line: VanishingLine; part: 'p1' | 'p2' | 'whole' } | null => {
-    if (!isEntityTypeInteractive('vanishingLines')) {
+  const findNearbyAxisEdgePart = useCallback((canvasX: number, canvasY: number, endpointThreshold: number = 8, lineThreshold: number = 10): AxisEdgePart | null => {
+    if (!isEntityTypeInteractive('edges')) {
       return null
     }
 
-    if (!image.vanishingLines) return null
-
-    for (const vanishingLine of image.vanishingLines) {
-      const x1 = vanishingLine.p1.u * scale + offset.x
-      const y1 = vanishingLine.p1.v * scale + offset.y
-      const x2 = vanishingLine.p2.u * scale + offset.x
-      const y2 = vanishingLine.p2.v * scale + offset.y
+    for (const stroke of image.axisStrokes) {
+      const edge = Edge.ofAxis(stroke, image)
+      const { from, to } = stroke.segment
+      const x1 = from.u * scale + offset.x
+      const y1 = from.v * scale + offset.y
+      const x2 = to.u * scale + offset.x
+      const y2 = to.v * scale + offset.y
 
       const dist1 = Math.sqrt((canvasX - x1) ** 2 + (canvasY - y1) ** 2)
       if (dist1 <= endpointThreshold) {
-        return { line: vanishingLine, part: 'p1' }
+        return { edge, part: 'from' }
       }
 
       const dist2 = Math.sqrt((canvasX - x2) ** 2 + (canvasY - y2) ** 2)
       if (dist2 <= endpointThreshold) {
-        return { line: vanishingLine, part: 'p2' }
+        return { edge, part: 'to' }
       }
 
       const { distance } = pointToLineSegmentDistance(canvasX, canvasY, x1, y1, x2, y2)
 
       if (distance <= lineThreshold) {
-        return { line: vanishingLine, part: 'whole' }
+        return { edge, part: 'whole' }
       }
     }
 
     return null
   }, [isEntityTypeInteractive, image, offset.x, offset.y, scale])
 
-  const findNearbyVanishingLine = useCallback((canvasX: number, canvasY: number, threshold: number = 10): VanishingLine | null => {
-    const result = findNearbyVanishingLinePart(canvasX, canvasY, threshold, threshold)
-    return result ? result.line : null
-  }, [findNearbyVanishingLinePart])
+  const findNearbyEntity = useCallback((canvasX: number, canvasY: number): ISelectable | null => {
+    const point = findNearbyPoint(canvasX, canvasY)
+    if (point || pointsOnly) return point ?? null
+
+    const axisEdgePart = findNearbyAxisEdgePart(canvasX, canvasY)
+    if (axisEdgePart && axisEdgePart.part !== 'whole') return axisEdgePart.edge
+
+    // A tool that takes points or lines takes no wholes made of them
+    const outlines = project && toolContext.allowedEntityTypes === null && isEntityTypeInteractive('worldPoints')
+      ? entityOutlines(project, image, scale, offset)
+      : []
+    return outlineNamedAt(outlines, canvasX, canvasY)?.entity
+      ?? findNearbyEdge(canvasX, canvasY)
+      ?? findNearbyLine(canvasX, canvasY)
+      ?? axisEdgePart?.edge
+      ?? outlineAt(outlines, canvasX, canvasY)?.entity
+      ?? null
+  }, [
+    findNearbyPoint, findNearbyAxisEdgePart, findNearbyEdge, findNearbyLine, isEntityTypeInteractive,
+    pointsOnly, project, toolContext, image, scale, offset
+  ])
 
   return {
     findNearbyPoint,
     findNearbyLine,
     findNearbyEdge,
-    findNearbyVanishingLine,
-    findNearbyVanishingLinePart,
+    findNearbyEntity,
+    findNearbyAxisEdgePart,
     isEntityTypeInteractive
   }
 }

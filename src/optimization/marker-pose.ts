@@ -15,13 +15,13 @@ import { pixelToCameraRay, projectPointToPixel } from './analytical/project-poin
 import { viewpointIntrinsics } from '../utils/projection';
 import { scaleScene } from './initialization-phases';
 import { matrixToQuaternion } from './math-utils-common';
-import type { KnownRectangle } from './known-rectangles';
+import type { Rectangle } from '../entities/rectangle';
 import { log } from './optimization-logger';
 
 type Vec3 = [number, number, number];
 type CornerPositions = readonly [Vec3, Vec3, Vec3, Vec3];
 /** What has a known shape and four corners to find in the images */
-export type Sheet = ArucoMarker | KnownRectangle;
+export type Sheet = ArucoMarker | Rectangle;
 
 export interface MarkerPose {
   /** World position of the marker centre */

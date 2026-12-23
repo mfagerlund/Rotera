@@ -5,14 +5,15 @@ import { WorldPoint } from '../../../entities/world-point'
 import { Line } from '../../../entities/line'
 import type { Edge } from '../../../entities/edge'
 import type { EdgeSegment } from '../../../entities/imagePoint'
-import { VanishingLine, VanishingLineAxis } from '../../../entities/vanishing-line'
-import { ImageViewerState, DragState, PointDragState, PrecisionDragState, VanishingLineDragState } from './useImageViewerState'
+import type { AxisName } from '../../../entities/circle'
+import type { ISelectable } from '../../../types/selectable'
+import { ImageViewerState, DragState, PointDragState, PrecisionDragState, AxisEdgeDragState } from './useImageViewerState'
 import { UseSelectionManagerReturn } from './useSelectionManager'
 import { UseImageTransformReturn } from './useImageTransform'
 import { PrecisionModeHandlers } from '../../../hooks/usePrecisionMode'
 import { useMousePanAndZoom } from './useMousePanAndZoom'
 import { usePointDragHandlers } from './usePointDragHandlers'
-import { useVanishingLineDragHandlers } from './useVanishingLineDragHandlers'
+import { useAxisEdgeDragHandlers } from './useAxisEdgeDragHandlers'
 import { useMouseClickHandlers } from './useMouseClickHandlers'
 import { useKeyboardHandlers } from './useKeyboardHandlers'
 
@@ -22,29 +23,28 @@ export interface UseImageViewerEventsParams {
   dragState: DragState
   pointDragState: PointDragState
   precisionDragState: PrecisionDragState
-  vanishingLineDragState: VanishingLineDragState
+  axisEdgeDragState: AxisEdgeDragState
   selectionManager: UseSelectionManagerReturn
   transform: UseImageTransformReturn
   precisionMode: PrecisionModeHandlers
   placementMode: { active: boolean; worldPoint: WorldPoint | null }
   isPointCreationActive: boolean
   isLoopTraceActive: boolean
-  isVanishingLineActive: boolean
+  isAxisEdgeActive: boolean
   onEdgeStroke?: (stroke: EdgeSegment, searchRadius: number) => void
   curveClickTool?: CurveClickHandlers
-  currentVanishingLineAxis?: VanishingLineAxis
+  currentEdgeAxis?: AxisName
   onPointClick: (worldPoint: WorldPoint, ctrlKey: boolean, shiftKey: boolean) => void
   onLineClick?: (lineEntity: Line, ctrlKey: boolean, shiftKey: boolean) => void
-  onEdgeClick?: (edge: Edge, ctrlKey: boolean, shiftKey: boolean) => void
   onCreatePoint?: (u: number, v: number) => void
   onMovePoint?: (worldPoint: WorldPoint, u: number, v: number) => void
-  onPointHover?: (worldPoint: WorldPoint | null) => void
+  onEntityHover: (entity: ISelectable | null) => void
   onPointRightClick?: (worldPoint: WorldPoint) => void
   onLineRightClick?: (lineEntity: Line) => void
   onEdgeRightClick?: (edge: Edge) => void
   onEmptySpaceClick?: (shiftKey: boolean) => void
-  onCreateVanishingLine?: (p1: { u: number; v: number }, p2: { u: number; v: number }) => void
-  onVanishingLineClick?: (vanishingLine: VanishingLine, ctrlKey: boolean, shiftKey: boolean) => void
+  onCreateAxisEdge?: (from: { u: number; v: number }, to: { u: number; v: number }) => void
+  onEntityClick: (entity: ISelectable, ctrlKey: boolean, shiftKey: boolean) => void
   onMousePositionChange?: (position: { u: number; v: number } | null) => void
   onEscapePressed?: () => void
 }
@@ -64,35 +64,34 @@ export function useImageViewerEvents({
   dragState,
   pointDragState,
   precisionDragState,
-  vanishingLineDragState,
+  axisEdgeDragState,
   selectionManager,
   transform,
   precisionMode,
   placementMode,
   isPointCreationActive,
   isLoopTraceActive,
-  isVanishingLineActive,
+  isAxisEdgeActive,
   onEdgeStroke,
   curveClickTool,
-  currentVanishingLineAxis,
+  currentEdgeAxis,
   onPointClick,
   onLineClick,
-  onEdgeClick,
   onCreatePoint,
   onMovePoint,
-  onPointHover,
+  onEntityHover,
   onPointRightClick,
   onLineRightClick,
   onEdgeRightClick,
   onEmptySpaceClick,
-  onCreateVanishingLine,
-  onVanishingLineClick,
+  onCreateAxisEdge,
+  onEntityClick,
   onMousePositionChange,
   onEscapePressed
 }: UseImageViewerEventsParams): UseImageViewerEventsReturn {
 
   const placementModeActive = placementMode?.active ?? false
-  const creationContextActive = placementModeActive || isPointCreationActive || isLoopTraceActive || isVanishingLineActive || !!onEdgeStroke || !!curveClickTool
+  const creationContextActive = placementModeActive || isPointCreationActive || isLoopTraceActive || isAxisEdgeActive || !!onEdgeStroke || !!curveClickTool
   const isPlacementInteractionActive = pointDragState.isDraggingPoint || precisionDragState.isDragDropActive || creationContextActive
 
   // Pan and zoom handlers
@@ -113,14 +112,14 @@ export function useImageViewerEvents({
     onMovePoint
   })
 
-  // Vanishing line drag handlers
-  const vanishingLineDrag = useVanishingLineDragHandlers({
+  // Drag handlers of edges along an axis
+  const axisEdgeDrag = useAxisEdgeDragHandlers({
     pointDragState,
     precisionDragState,
-    vanishingLineDragState,
+    axisEdgeDragState,
     transform,
     precisionMode,
-    onCreateVanishingLine
+    onCreateAxisEdge
   })
 
   // Click handlers
@@ -131,11 +130,9 @@ export function useImageViewerEvents({
     selectionManager,
     transform,
     precisionMode,
-    pointsOnlyMode: isLoopTraceActive,
     onPointClick,
     onLineClick,
-    onEdgeClick,
-    onVanishingLineClick,
+    onEntityClick,
     onEmptySpaceClick,
     onCreatePoint,
     onPointRightClick,
@@ -150,7 +147,7 @@ export function useImageViewerEvents({
     dragState,
     pointDragState,
     precisionDragState,
-    vanishingLineDragState,
+    axisEdgeDragState,
     transform,
     precisionMode,
     zoomAtCenter: panAndZoom.zoomAtCenter,
@@ -186,46 +183,46 @@ export function useImageViewerEvents({
         const at = edgePositionAt(x, y)
         if (at) curveClickTool.press(at, imageViewerState.scale)
       } else if (onEdgeStroke) {
-        if (!vanishingLineDragState.edgeStrokeStart) {
-          vanishingLineDragState.setEdgeStrokeStart(edgePositionAt(x, y))
+        if (!axisEdgeDragState.edgeStrokeStart) {
+          axisEdgeDragState.setEdgeStrokeStart(edgePositionAt(x, y))
         }
-      } else if (isVanishingLineActive && onCreateVanishingLine) {
-        vanishingLineDrag.handleVanishingLineClick(x, y)
+      } else if (isAxisEdgeActive && onCreateAxisEdge) {
+        axisEdgeDrag.handleAxisEdgeClick(x, y)
       } else if (placementMode.active && onCreatePoint) {
         clickHandlers.handlePlacementClick(x, y)
       } else {
-        const vanishingLinePart = clickHandlers.handleVanishingLinePartClick(x, y, event.ctrlKey, event.shiftKey)
-        if (vanishingLinePart) {
-          vanishingLineDragState.setDraggedVanishingLine(vanishingLinePart.line)
-          vanishingLineDragState.setVanishingLineDragMode(vanishingLinePart.part)
+        const axisEdgePart = clickHandlers.handleClick(x, y, event.ctrlKey, event.shiftKey)
+        const segment = axisEdgePart?.edge.axisStroke?.segment
+        if (axisEdgePart && segment) {
+          axisEdgeDragState.setDraggedAxisEdge(axisEdgePart.edge)
+          axisEdgeDragState.setAxisEdgeDragMode(axisEdgePart.part)
           const imageCoords = transform.canvasToImageCoordsUnbounded(x, y)
           if (imageCoords) {
-            vanishingLineDragState.vanishingLineDragStartRef.current = {
-              p1: { ...vanishingLinePart.line.p1 },
-              p2: { ...vanishingLinePart.line.p2 },
+            axisEdgeDragState.axisEdgeDragStartRef.current = {
+              from: { ...segment.from },
+              to: { ...segment.to },
               mouseU: imageCoords.u,
               mouseV: imageCoords.v
             }
           }
         }
-        clickHandlers.handleClick(x, y, event.ctrlKey, event.shiftKey)
       }
     }
   }, [
     canvasRef,
     pointDragState,
     precisionDragState,
-    vanishingLineDragState,
+    axisEdgeDragState,
     transform,
     placementMode,
-    isVanishingLineActive,
+    isAxisEdgeActive,
     onEdgeStroke,
     curveClickTool,
     imageViewerState,
-    onCreateVanishingLine,
+    onCreateAxisEdge,
     onCreatePoint,
     panAndZoom,
-    vanishingLineDrag,
+    axisEdgeDrag,
     clickHandlers,
     edgePositionAt
   ])
@@ -248,8 +245,8 @@ export function useImageViewerEvents({
     if (dragState.isDragging) {
       precisionDragState.setIsPrecisionDrag(false)
       panAndZoom.updatePan(x, y)
-    } else if (vanishingLineDragState.draggedVanishingLine && vanishingLineDragState.vanishingLineDragMode && vanishingLineDragState.vanishingLineDragStartRef.current) {
-      vanishingLineDrag.updateVanishingLineDrag(x, y)
+    } else if (axisEdgeDragState.draggedAxisEdge && axisEdgeDragState.axisEdgeDragMode && axisEdgeDragState.axisEdgeDragStartRef.current) {
+      axisEdgeDrag.updateAxisEdgeDrag(x, y)
     } else if (pointDragState.draggedPoint && onMovePoint) {
       pointDrag.updatePointDrag(x, y)
     } else {
@@ -257,19 +254,7 @@ export function useImageViewerEvents({
       const at = curveClickTool && edgePositionAt(x, y)
       if (at) curveClickTool?.drag(at)
 
-      const nearbyPoint = selectionManager.findNearbyPoint(x, y)
-      const nearbyEdge = selectionManager.findNearbyEdge(x, y)
-      const nearbyLine = nearbyEdge ? null : selectionManager.findNearbyLine(x, y)
-      const nearbyVanishingLine = selectionManager.findNearbyVanishingLine(x, y)
-
-      pointDragState.setHoveredPoint(nearbyPoint || null)
-      pointDragState.setHoveredEdge(nearbyEdge)
-      pointDragState.setHoveredLine(nearbyLine || null)
-      pointDragState.setHoveredVanishingLine(nearbyVanishingLine || null)
-
-      if (onPointHover) {
-        onPointHover(nearbyPoint || null)
-      }
+      onEntityHover(selectionManager.findNearbyEntity(x, y))
     }
   }, [
     canvasRef,
@@ -277,22 +262,22 @@ export function useImageViewerEvents({
     imageViewerState,
     pointDragState,
     precisionDragState,
-    vanishingLineDragState,
+    axisEdgeDragState,
     selectionManager,
     transform,
     onMovePoint,
     curveClickTool,
     onMousePositionChange,
-    onPointHover,
+    onEntityHover,
     panAndZoom,
     pointDrag,
-    vanishingLineDrag,
+    axisEdgeDrag,
     edgePositionAt
   ])
 
   // Ends a stroke that was dragged, or whose second end was clicked; a click in place only starts one
   const finishEdgeStroke = useCallback((event: React.MouseEvent) => {
-    const from = vanishingLineDragState.edgeStrokeStart
+    const from = axisEdgeDragState.edgeStrokeStart
     const canvas = canvasRef.current
     if (!onEdgeStroke || !from || !canvas || event.button !== 0 || dragState.isDragging) return
 
@@ -302,38 +287,31 @@ export function useImageViewerEvents({
     const { scale } = imageViewerState
     if (Math.hypot(to.u - from.u, to.v - from.v) * scale < MIN_STROKE_CANVAS) return
 
-    vanishingLineDragState.setEdgeStrokeStart(null)
+    axisEdgeDragState.setEdgeStrokeStart(null)
     onEdgeStroke({ from, to }, edgeSearchRadius(scale))
-  }, [vanishingLineDragState, canvasRef, onEdgeStroke, edgePositionAt, imageViewerState, dragState])
+  }, [axisEdgeDragState, canvasRef, onEdgeStroke, edgePositionAt, imageViewerState, dragState])
 
   const handleMouseUp = useCallback((event: React.MouseEvent) => {
     finishEdgeStroke(event)
     curveClickTool?.release()
     panAndZoom.stopPan()
     pointDrag.stopPointDrag()
-    vanishingLineDrag.stopVanishingLineDrag()
-  }, [finishEdgeStroke, curveClickTool, panAndZoom, pointDrag, vanishingLineDrag])
+    axisEdgeDrag.stopAxisEdgeDrag()
+  }, [finishEdgeStroke, curveClickTool, panAndZoom, pointDrag, axisEdgeDrag])
 
   const handleMouseLeave = useCallback(() => {
     imageViewerState.setCurrentMousePos(null)
     curveClickTool?.release()
     panAndZoom.stopPan()
-    pointDragState.setHoveredPoint(null)
-    pointDragState.setHoveredEdge(null)
-    pointDragState.setHoveredLine(null)
-    pointDragState.setHoveredVanishingLine(null)
-
-    if (onPointHover) {
-      onPointHover(null)
-    }
+    onEntityHover(null)
 
     if (onMousePositionChange) {
       onMousePositionChange(null)
     }
 
     pointDrag.stopPointDrag()
-    vanishingLineDrag.stopVanishingLineDrag()
-  }, [imageViewerState, curveClickTool, pointDragState, onPointHover, onMousePositionChange, panAndZoom, pointDrag, vanishingLineDrag])
+    axisEdgeDrag.stopAxisEdgeDrag()
+  }, [imageViewerState, curveClickTool, onEntityHover, onMousePositionChange, panAndZoom, pointDrag, axisEdgeDrag])
 
   const handleContextMenu = useCallback((event: React.MouseEvent) => {
     const canvas = canvasRef.current

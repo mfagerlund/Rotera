@@ -1,8 +1,9 @@
-// Vanishing Line Tool - Draw vanishing lines for camera initialization
+// Draws edges along a world axis, which orient the camera
 import React, { useEffect } from 'react'
 import { observer } from 'mobx-react-lite'
+import { AXIS_COLORS } from '../../constants/visualLanguage'
 
-interface VanishingLineToolProps {
+interface AxisEdgeToolProps {
   isActive: boolean
   onCancel: () => void
   selectedAxis: 'x' | 'y' | 'z'
@@ -10,13 +11,7 @@ interface VanishingLineToolProps {
   onShowGuide: () => void
 }
 
-const AXIS_COLORS = {
-  x: '#ff0000',
-  y: '#00ff00',
-  z: '#0000ff'
-}
-
-export const VanishingLineTool: React.FC<VanishingLineToolProps> = observer(({
+export const AxisEdgeTool: React.FC<AxisEdgeToolProps> = observer(({
   isActive,
   onCancel,
   selectedAxis,
@@ -46,9 +41,9 @@ export const VanishingLineTool: React.FC<VanishingLineToolProps> = observer(({
   ]
 
   return (
-    <div className="vanishing-line-tool-popup">
+    <div className="axis-edge-tool-popup">
       <div style={{ marginBottom: '8px', fontSize: '12px', color: '#aaa' }}>
-        Click two points to draw a vanishing line
+        Click two points to draw an edge along the axis
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
         <span style={{ fontSize: '12px', fontWeight: 'bold' }}>Axis:</span>
@@ -97,4 +92,4 @@ export const VanishingLineTool: React.FC<VanishingLineToolProps> = observer(({
   )
 })
 
-export default VanishingLineTool
+export default AxisEdgeTool

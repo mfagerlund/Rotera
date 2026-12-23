@@ -28,9 +28,7 @@ A regression fixture is a pre-solve .rotera file used to test that `optimizeProj
 | WP | WorldPoint | `WorldPoint` |
 | VP | ViewPoint (camera view/image) | `Viewpoint` |
 | IP | ImagePoint | `ImagePoint` |
-| VL | VanishingLine | `VanishingLine` |
-| VLP | VanishingLinePoint | `VanishingLinePoint` |
-| - | Edge marked in one image (view of a line's clicks or a corner's strokes) | `Edge` |
+| - | Edge marked in one image (view of a line's clicks, a corner's strokes or an `AxisStroke`) | `Edge` |
 | DC | DistanceConstraint | `DistanceConstraint` |
 | AC | AngleConstraint | `AngleConstraint` |
 | - | ArUco marker (one fixed placement) | `ArucoMarker` |

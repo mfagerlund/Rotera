@@ -9,7 +9,7 @@ import { Project, WORLD_UNITS, type WorldUnit } from '../../entities/project'
 import type { WorldPoint } from '../../entities/world-point'
 import { distance } from '../../utils/vec3'
 import { projectPointToPixel } from '../analytical/project-point-plain'
-import { findFreeRectangles } from '../known-rectangles'
+import { findFreeRectangles } from '../../entities/rectangle'
 import { optimizeProject, OPTIMIZE_PROJECT_DEFAULTS } from '../optimize-project'
 import { addPhoto, addPoint, clickOutline, clickPoint, expectCamera, noiseOf, type Vec3 } from './synthetic-photos'
 

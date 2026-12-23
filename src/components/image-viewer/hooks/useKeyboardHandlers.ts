@@ -1,6 +1,6 @@
 import { useEffect, RefObject } from 'react'
 import { WorldPoint } from '../../../entities/world-point'
-import { ImageViewerState, DragState, PointDragState, PrecisionDragState, VanishingLineDragState } from './useImageViewerState'
+import { ImageViewerState, DragState, PointDragState, PrecisionDragState, AxisEdgeDragState } from './useImageViewerState'
 import { UseImageTransformReturn } from './useImageTransform'
 import { PrecisionModeHandlers } from '../../../hooks/usePrecisionMode'
 
@@ -10,7 +10,7 @@ export interface UseKeyboardHandlersParams {
   dragState: DragState
   pointDragState: PointDragState
   precisionDragState: PrecisionDragState
-  vanishingLineDragState: VanishingLineDragState
+  axisEdgeDragState: AxisEdgeDragState
   transform: UseImageTransformReturn
   precisionMode: PrecisionModeHandlers
   zoomAtCenter: (scaleFactor: number, minScale: number, maxScale: number) => void
@@ -23,7 +23,7 @@ export function useKeyboardHandlers({
   dragState,
   pointDragState,
   precisionDragState,
-  vanishingLineDragState,
+  axisEdgeDragState,
   transform,
   precisionMode,
   zoomAtCenter,
@@ -39,12 +39,12 @@ export function useKeyboardHandlers({
       // Always call onEscapePressed to deselect tool
       onEscapePressed?.()
 
-      if (vanishingLineDragState.vanishingLineStart) {
-        vanishingLineDragState.setVanishingLineStart(null)
+      if (axisEdgeDragState.axisEdgeStart) {
+        axisEdgeDragState.setAxisEdgeStart(null)
         event.preventDefault()
       }
 
-      vanishingLineDragState.setEdgeStrokeStart(null)
+      axisEdgeDragState.setEdgeStrokeStart(null)
 
       if (!pointDragState.draggedPoint && !pointDragState.isDraggingPoint) return
 
@@ -69,7 +69,7 @@ export function useKeyboardHandlers({
 
     window.addEventListener('keydown', handleEscape)
     return () => window.removeEventListener('keydown', handleEscape)
-  }, [dragState, pointDragState, precisionDragState, imageViewerState, vanishingLineDragState, onMovePoint, onEscapePressed])
+  }, [dragState, pointDragState, precisionDragState, imageViewerState, axisEdgeDragState, onMovePoint, onEscapePressed])
 
   // Zoom and modifier key handlers
   useEffect(() => {

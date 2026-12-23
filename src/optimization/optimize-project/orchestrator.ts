@@ -33,7 +33,7 @@ import {
   applyScaleFromLockedPointPairs,
 } from '../initialization-phases';
 import { applyScaleFromMarkers, correctSheetTilts, seedSheetPoses } from '../marker-pose';
-import { findFreeRectangles } from '../known-rectangles';
+import { findFreeRectangles } from '../../entities/rectangle';
 import { setAnchorScale } from '../marker-scale';
 import { canCirclesPlace, placeCamerasByCircles } from '../circle-camera';
 import { applyScaleFromCircles, seedCircles } from '../circle-seed';
