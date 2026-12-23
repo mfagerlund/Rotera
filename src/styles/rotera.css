@@ -4352,7 +4352,7 @@ body {
 }
 
 .entity-table .color-dot + .name-input {
-  width: calc(100% - 18px);
+  width: calc(100% - 28px);
 }
 
 .entity-table .points-cell {
