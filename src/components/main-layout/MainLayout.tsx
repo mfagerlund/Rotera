@@ -678,6 +678,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
       isLoopTraceActive={activeTool === 'loop'}
       isAxisEdgeActive={activeTool === 'axisEdge'}
       onEdgeStroke={activeTool === 'edgeCorner' ? edgeCornerTool.addStroke : undefined}
+      onCornerClick={activeTool === 'edgeCorner' ? edgeCornerTool.findCornerAt : undefined}
       curveClickTool={curveClickTool}
       currentEdgeAxis={currentEdgeAxis}
       onCreateAxisEdge={handleCreateAxisEdge}
@@ -708,6 +709,7 @@ export const MainLayout: React.FC<MainLayoutProps> = observer(({ document: doc, 
     activeConstraintType,
     shownPreview,
     edgeCornerTool.addStroke,
+    edgeCornerTool.findCornerAt,
     curveClickTool,
     currentImage,
     activeTool,

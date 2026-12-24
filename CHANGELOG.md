@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Added
+- The corner tool (E) finds a corner from a rough double click near it, by looking for the two edges that meet there.
+  **Find corner at point** does the same for a point already placed. It says so when there is no clear corner.
 - Every kind of entity works the same way: it lights up under the pointer, a click selects it in the photo and in its
   list, and the list renames and deletes it. New for markers and circles is hover and click in the photo. New for
   constraints and image points is selecting them in their list.

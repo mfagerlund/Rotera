@@ -29,6 +29,7 @@ const nothingNearby = {
 
 interface Tools {
   onEdgeStroke?: (stroke: EdgeSegment, searchRadius: number) => void
+  onCornerClick?: (at: { u: number; v: number }, searchRadius: number) => void
   curveClickTool?: CurveClickHandlers
   /** What of an edge along an axis is under the pointer */
   underPointer?: AxisEdgePart
@@ -86,12 +87,13 @@ function renderEvents(view: typeof VIEWS[number], { underPointer, ...tools }: To
   })
 
   /** A mouse event over an image position */
-  const at = (u: number, v: number, init: { button?: number; ctrlKey?: boolean } = {}) => ({
+  const at = (u: number, v: number, init: { button?: number; ctrlKey?: boolean; detail?: number } = {}) => ({
     clientX: u * view.scale + view.offset.x + RECT.left,
     clientY: v * view.scale + view.offset.y + RECT.top,
     button: 0,
     ctrlKey: false,
     shiftKey: false,
+    detail: 1,
     preventDefault: () => {},
     ...init
   }) as React.MouseEvent
@@ -159,6 +161,25 @@ describe.each(VIEWS)('edge tools at $name', view => {
     const [stroke] = onEdgeStroke.mock.calls[0]
     expect(stroke.to.u).toBeCloseTo(281.2)
     expect(stroke.to.v).toBeCloseTo(171.2)
+  })
+
+  test('a double click in place asks for the corner there, a single click starts a stroke', () => {
+    const onEdgeStroke = jest.fn()
+    const onCornerClick = jest.fn()
+    const mouse = renderEvents(view, { onEdgeStroke, onCornerClick })
+
+    mouse.down(230, 130)
+    mouse.up(230, 130)
+    expect(onCornerClick).not.toHaveBeenCalled()
+    expect(mouse.strokeStart()).not.toBeNull()
+
+    mouse.down(230, 130, { detail: 2 })
+    mouse.up(230, 130, { detail: 2 })
+    expect(onCornerClick).toHaveBeenCalledTimes(1)
+    expect(onCornerClick.mock.calls[0][0].u).toBeCloseTo(230)
+    expect(onCornerClick.mock.calls[0][0].v).toBeCloseTo(130)
+    expect(onEdgeStroke).not.toHaveBeenCalled()
+    expect(mouse.strokeStart()).toBeNull()
   })
 
   test('panning between the two ends of a stroke does not end it', () => {

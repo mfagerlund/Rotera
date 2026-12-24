@@ -88,11 +88,15 @@ Real corners are often rounded or hidden, so a click on them is a guess. The **C
 corner from its two edges instead:
 
 1. To re-place an existing point, select it first. With nothing selected, the tool makes a new point.
-2. Drag a short stroke along each edge, or click its two ends. Stay on the straight part: only the stretch you
+2. Double-click near the corner. The tool looks for the two edges that meet within about 12 screen pixels of the
+   click, so the click need not be exact. For a point already placed, **Find corner at point** does the same.
+   Check the drawn edges before accepting: where several corners lie close together it may pick the neighbor.
+   When it finds no clear corner, show it the edges yourself:
+3. Drag a short stroke along each edge, or click its two ends. Stay on the straight part: only the stretch you
    stroke is used, so a rounded corner outside it does no harm.
-3. Each stroke snaps to the image edge with sub-pixel precision. The fitted edges are drawn in cyan and their
+4. Each stroke snaps to the image edge with sub-pixel precision. The fitted edges are drawn in cyan and their
    intersection in magenta. The panel shows how well each edge fits; well under half a pixel rms is good.
-4. Press Enter or OK to place the point, or stroke again to start over.
+5. Press Enter or OK to place the point, or stroke again to start over.
 
 The edges are saved with the image point. Select the point and open the tool again to get **Snap stored edges**,
 which fits them to the image anew. Moving the point by hand drops them.

@@ -8,7 +8,7 @@ interface EdgeCornerToolProps {
 }
 
 export const EdgeCornerTool: React.FC<EdgeCornerToolProps> = observer(({ tool }) => {
-  const { target, edges, corner, message, storedEdges, confirm, clear, resnap } = tool
+  const { target, edges, corner, message, storedEdges, confirm, clear, resnap, findCornerAtTarget } = tool
 
   useEffect(() => {
     if (!corner) return
@@ -24,7 +24,8 @@ export const EdgeCornerTool: React.FC<EdgeCornerToolProps> = observer(({ tool })
 
   const instruction = corner
     ? 'Press Enter or OK to place the point. A new stroke starts over.'
-    : `Drag along the ${edges.length === 1 ? 'second' : 'first'} edge, on a straight part away from the corner.`
+    : edges.length === 1 ? 'Drag along the second edge, on a straight part away from the corner.'
+    : 'Double-click near the corner to find it, or drag along its first edge, on a straight part away from the corner.'
 
   return (
     <div style={{ fontSize: '12px', maxWidth: '260px' }}>
@@ -40,6 +41,9 @@ export const EdgeCornerTool: React.FC<EdgeCornerToolProps> = observer(({ tool })
       {corner && <div>Corner: {corner.u.toFixed(2)}, {corner.v.toFixed(2)}</div>}
       {message && <div style={{ marginTop: '8px', color: '#ffb347' }}>{message}</div>}
       <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+        {findCornerAtTarget && (
+          <button onClick={findCornerAtTarget} title="Look for a corner where the point is now">Find corner at point</button>
+        )}
         {storedEdges && (
           <button onClick={resnap} title="Fit the edges this point was inferred from again">Snap stored edges</button>
         )}

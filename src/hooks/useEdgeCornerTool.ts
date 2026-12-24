@@ -4,6 +4,7 @@ import type { Viewpoint } from '../entities/viewpoint'
 import type { WorldPoint } from '../entities/world-point'
 import type { ConstructionPreview, ImageCoords } from '../components/image-viewer/types'
 import { MIN_STROKE_LENGTH, cornerFromEdges, fitEdgeToStroke, type FittedEdge } from '../calibration/edge-line-fit'
+import { cornerSearchRadius, findCorner } from '../calibration/find-corner'
 import { useViewpointImageData } from './useViewpointImageData'
 
 interface UseEdgeCornerToolParams {
@@ -23,12 +24,17 @@ export interface EdgeCornerTool {
   /** The edges the target's image point was last inferred from, if any. */
   storedEdges: CornerEdges | null
   addStroke: (stroke: EdgeSegment, searchRadius: number) => void
+  findCornerAt: (at: ImageCoords, searchRadius: number) => void
+  /** Finds the corner at the target's present image point; null when it has none in this image. */
+  findCornerAtTarget: (() => void) | null
   resnap: () => void
   clear: () => void
   confirm: () => void
 }
 
 const UNREADABLE = 'The image could not be read.'
+const LOADING = 'The image is still loading.'
+const NO_CORNER = 'No clear corner there. Click closer to it, or drag a stroke along each of its two edges.'
 const NO_EDGE = 'No clear edge along that stroke. Draw it closer to the edge, on a straight part.'
 
 function asCornerEdges(edges: FittedEdge[]): CornerEdges | null {
@@ -52,7 +58,8 @@ export function useEdgeCornerTool({ isActive, viewpoint, target, onPlaceCorner }
 
   const cornerEdges = useMemo(() => asCornerEdges(edges), [edges])
   const corner = useMemo(() => cornerEdges && cornerFromEdges(cornerEdges), [cornerEdges])
-  const storedEdges = (target && viewpoint?.getImagePointsForWorldPoint(target)[0]?.cornerEdges) ?? null
+  const targetPoint = (target && viewpoint?.getImagePointsForWorldPoint(target)[0]) ?? null
+  const storedEdges = targetPoint?.cornerEdges ?? null
 
   const showEdges = useCallback((next: FittedEdge[]) => {
     const pair = asCornerEdges(next)
@@ -62,7 +69,7 @@ export function useEdgeCornerTool({ isActive, viewpoint, target, onPlaceCorner }
 
   const addStroke = useCallback((stroke: EdgeSegment, searchRadius: number) => {
     if (!imageData) {
-      setMessage(isUnreadable ? UNREADABLE : 'The image is still loading.')
+      setMessage(isUnreadable ? UNREADABLE : LOADING)
       return
     }
     if (Math.hypot(stroke.to.u - stroke.from.u, stroke.to.v - stroke.from.v) < MIN_STROKE_LENGTH) {
@@ -76,6 +83,22 @@ export function useEdgeCornerTool({ isActive, viewpoint, target, onPlaceCorner }
     }
     showEdges(edges.length === 2 ? [edge] : [...edges, edge])
   }, [imageData, isUnreadable, edges, showEdges])
+
+  const findCornerAt = useCallback((at: ImageCoords, searchRadius: number) => {
+    if (!imageData) {
+      setMessage(isUnreadable ? UNREADABLE : LOADING)
+      return
+    }
+    const found = findCorner(imageData, at, searchRadius)
+    if (found) {
+      showEdges(found.edges)
+    } else {
+      setEdges([])
+      setMessage(NO_CORNER)
+    }
+  }, [imageData, isUnreadable, showEdges])
+
+  const findCornerAtTarget = targetPoint && (() => findCornerAt({ u: targetPoint.u, v: targetPoint.v }, cornerSearchRadius(1)))
 
   const resnap = useCallback(() => {
     if (!imageData || !storedEdges) return
@@ -95,5 +118,5 @@ export function useEdgeCornerTool({ isActive, viewpoint, target, onPlaceCorner }
     corner
   }), [edges, corner])
 
-  return { target, edges, corner, message: message ?? (isUnreadable ? UNREADABLE : null), preview, storedEdges, addStroke, resnap, clear, confirm }
+  return { target, edges, corner, message: message ?? (isUnreadable ? UNREADABLE : null), preview, storedEdges, addStroke, findCornerAt, findCornerAtTarget, resnap, clear, confirm }
 }

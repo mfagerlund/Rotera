@@ -1,6 +1,6 @@
 /**
  * Checks in a headless browser that clicks and strokes land where the pointer is: placing a point (W), edge
- * clicks (G) and the corner tool (E), with the photo at 1x, 4x, and 4x and panned, on displays of 1 and 2
+ * clicks (G) and the corner tool (E, by double click and by strokes), with the photo at 1x, 4x, and 4x and panned, on displays of 1 and 2
  * pixels per CSS pixel, with and without precision mode (Shift), and that wheel and pan keep working meanwhile.
  *
  * The expected place comes from where the canvas really drew the photo, not from the app's own transform.
@@ -140,6 +140,13 @@ async function checkView(browser: Browser, view: keyof typeof VIEWS, deviceScale
     await page.keyboard.press('e')
     const tool = await placeWindow(page, 960, 90)
     const edgeCount = async () => await tool.getByText(/^Edge \d:/).count()
+    // A rough double click finds the corner or says there is none; it never leaves half a stroke behind
+    await page.mouse.dblclick(...shifted(corner, 4, 3))
+    await settle(page)
+    await shot('E-double-click')
+    const answered = await edgeCount() === 2 || await tool.getByText(/No clear corner/).count() === 1
+    note('E double click, no answer', Number(!answered), 0)
+    if (await edgeCount()) await tool.getByText('Start over').click()
     await moveMouse(along(0, 50))
     await page.mouse.down()
     const strokeEnd = await precise(along(0, 50), directions[0][0] * 300, directions[0][1] * 300)

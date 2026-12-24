@@ -1,5 +1,7 @@
 import { useCallback, RefObject } from 'react'
 import { edgeSearchRadius } from '../../../calibration/edge-line-fit'
+import { cornerSearchRadius } from '../../../calibration/find-corner'
+import type { ImageCoords } from '../types'
 import { MIN_STROKE_CANVAS, type CurveClickHandlers } from '../../../hooks/useCurveClicks'
 import { WorldPoint } from '../../../entities/world-point'
 import { Line } from '../../../entities/line'
@@ -32,6 +34,7 @@ export interface UseImageViewerEventsParams {
   isLoopTraceActive: boolean
   isAxisEdgeActive: boolean
   onEdgeStroke?: (stroke: EdgeSegment, searchRadius: number) => void
+  onCornerClick?: (at: ImageCoords, searchRadius: number) => void
   curveClickTool?: CurveClickHandlers
   currentEdgeAxis?: AxisName
   onPointClick: (worldPoint: WorldPoint, ctrlKey: boolean, shiftKey: boolean) => void
@@ -73,6 +76,7 @@ export function useImageViewerEvents({
   isLoopTraceActive,
   isAxisEdgeActive,
   onEdgeStroke,
+  onCornerClick,
   curveClickTool,
   currentEdgeAxis,
   onPointClick,
@@ -275,7 +279,8 @@ export function useImageViewerEvents({
     edgePositionAt
   ])
 
-  // Ends a stroke that was dragged, or whose second end was clicked; a click in place only starts one
+  // Ends a stroke that was dragged, or whose second end was clicked. A click in place only starts one, a double
+  // click in place asks for the corner there
   const finishEdgeStroke = useCallback((event: React.MouseEvent) => {
     const from = axisEdgeDragState.edgeStrokeStart
     const canvas = canvasRef.current
@@ -285,11 +290,16 @@ export function useImageViewerEvents({
     const to = edgePositionAt(event.clientX - rect.left, event.clientY - rect.top)
     if (!to) return
     const { scale } = imageViewerState
-    if (Math.hypot(to.u - from.u, to.v - from.v) * scale < MIN_STROKE_CANVAS) return
+    if (Math.hypot(to.u - from.u, to.v - from.v) * scale < MIN_STROKE_CANVAS) {
+      if (event.detail < 2) return
+      axisEdgeDragState.setEdgeStrokeStart(null)
+      onCornerClick?.(to, cornerSearchRadius(scale))
+      return
+    }
 
     axisEdgeDragState.setEdgeStrokeStart(null)
     onEdgeStroke({ from, to }, edgeSearchRadius(scale))
-  }, [axisEdgeDragState, canvasRef, onEdgeStroke, edgePositionAt, imageViewerState, dragState])
+  }, [axisEdgeDragState, canvasRef, onEdgeStroke, onCornerClick, edgePositionAt, imageViewerState, dragState])
 
   const handleMouseUp = useCallback((event: React.MouseEvent) => {
     finishEdgeStroke(event)

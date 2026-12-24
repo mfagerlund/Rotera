@@ -66,6 +66,8 @@ export interface ImageViewerPropsBase {
   isAxisEdgeActive?: boolean
   /** Set while the corner tool is active: a stroke along an edge, and how far from it to look for the edge. */
   onEdgeStroke?: (stroke: EdgeSegment, searchRadius: number) => void
+  /** Goes with onEdgeStroke: a double click near a corner, and how far from it to look for the corner. */
+  onCornerClick?: (at: ImageCoords, searchRadius: number) => void
   /** Set while clicks go to a curve */
   curveClickTool?: CurveClickHandlers
   currentEdgeAxis?: AxisName
