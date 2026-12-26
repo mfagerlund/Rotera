@@ -22,6 +22,8 @@
 - The project format is now version 6. `scripts/convert-project-format.ts` converts older files.
 
 ### Fixed
+- The world view zooms out far enough for models measured in millimetres, by wheel and with Zoom All. It used to stop at
+  10 pixels per unit, so a model wider than about 100 units did not fit.
 - A deleted entity is no longer counted as selected in the bottom bar.
 - Clicking a point or line that lies on an edge along an axis no longer drags the edge along.
 - The Entities and File menus no longer run past the right edge of a window 1280 pixels wide.

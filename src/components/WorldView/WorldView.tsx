@@ -10,7 +10,7 @@ import { renderWorldPoints } from './renderers/pointRenderer'
 import { renderLines } from './renderers/lineRenderer'
 import { renderAxes } from './renderers/axesRenderer'
 import { renderCameras } from './renderers/cameraRenderer'
-import { findPointAt, findLineAt, findCameraAt } from './utils'
+import { clampZoom, findPointAt, findLineAt, findCameraAt } from './utils'
 import type { ProjectedPoint } from './types'
 
 export const WorldView = observer(React.forwardRef<WorldViewRef, WorldViewProps>(({
@@ -259,7 +259,7 @@ export const WorldView = observer(React.forwardRef<WorldViewRef, WorldViewProps>
     const zoomFactor = event.deltaY > 0 ? 0.9 : 1.1
     setViewMatrix(prev => ({
       ...prev,
-      scale: Math.max(10, Math.min(1000, prev.scale * zoomFactor))
+      scale: clampZoom(prev.scale * zoomFactor)
     }))
   }
 
@@ -404,7 +404,7 @@ export const WorldView = observer(React.forwardRef<WorldViewRef, WorldViewProps>
           {viewMatrix.cameraPosition ? (
             <>Cam: {viewMatrix.cameraPosition[0].toFixed(1)}, {viewMatrix.cameraPosition[1].toFixed(1)}, {viewMatrix.cameraPosition[2].toFixed(1)} {project.worldUnit} • </>
           ) : null}
-          View rot.x: {(viewMatrix.rotation.x * 180 / Math.PI).toFixed(1)}° • rot.y: {(viewMatrix.rotation.y * 180 / Math.PI).toFixed(1)}° • rot.z: {(viewMatrix.rotation.z * 180 / Math.PI).toFixed(1)}° • Zoom: {viewMatrix.scale.toFixed(0)}
+          View rot.x: {(viewMatrix.rotation.x * 180 / Math.PI).toFixed(1)}° • rot.y: {(viewMatrix.rotation.y * 180 / Math.PI).toFixed(1)}° • rot.z: {(viewMatrix.rotation.z * 180 / Math.PI).toFixed(1)}° • Zoom: {Number(viewMatrix.scale.toPrecision(3))}
         </div>
         <div className="controls-hint">
           Drag: Rotate • Middle/Ctrl+Drag: Pan • Scroll: Zoom • Click camera: Focus

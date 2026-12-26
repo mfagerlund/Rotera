@@ -4,6 +4,11 @@ import type { Line } from '../../entities/line/Line'
 import type { Viewpoint } from '../../entities/viewpoint'
 import type { ProjectedPoint } from './types'
 
+/** The world view's zoom in pixels per unit, kept in the range that shows both a model of kilometres and one of a few units */
+export function clampZoom(scale: number): number {
+  return Math.max(0.01, Math.min(1000, scale))
+}
+
 export function findPointAt(
   x: number,
   y: number,

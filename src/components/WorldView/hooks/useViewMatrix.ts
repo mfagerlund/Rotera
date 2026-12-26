@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useRef } from 'react'
 import type { ViewMatrix } from '../types'
+import { clampZoom } from '../utils'
 import type { Project } from '../../../entities/project'
 import type { Viewpoint } from '../../../entities/viewpoint'
 
@@ -234,7 +235,7 @@ export function useViewMatrix() {
     const margin = 0.8
     const scaleX = (canvasWidth * margin) / sizeX
     const scaleY = (canvasHeight * margin) / sizeY
-    const scale = Math.max(10, Math.min(1000, Math.min(scaleX, scaleY)))
+    const scale = clampZoom(Math.min(scaleX, scaleY))
 
     animateTo({
       ...current,
