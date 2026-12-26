@@ -11,12 +11,12 @@ export type Spot = [number, number]
 export interface Uv { u: number; v: number }
 type Workspace = 'image' | 'world' | 'split'
 export interface Rect { x: number; y: number; width: number; height: number }
-/** Imports the example into an empty profile and opens it with a narrow image list */
-export async function openExample(page: Page): Promise<void> {
+/** Imports one example (its name as the import dialog shows it) into an empty profile and opens it with a narrow image list */
+export async function openExample(page: Page, example = EXAMPLE): Promise<void> {
   await page.goto(`http://localhost:${PORT}/`)
   await page.getByRole('button', { name: 'Import Examples' }).click()
   await page.getByRole('button', { name: 'Select None' }).click()
-  await page.locator('.examples-modal__item').filter({ has: page.getByText(EXAMPLE, { exact: true }) }).click()
+  await page.locator('.examples-modal__item').filter({ has: page.getByText(example, { exact: true }) }).click()
   await page.getByRole('button', { name: /^Import 1/ }).click()
   await page.locator('.project-browser__modal-actions').getByRole('button', { name: 'Close' }).click()
   await page.getByText('Examples', { exact: true }).first().click()
@@ -162,10 +162,10 @@ export async function boxOf(locator: Locator): Promise<Rect> {
 }
 
 /** Starts the dev server and the browser, and stops both when `run` is done */
-export async function withBrowser(run: (browser: Browser) => Promise<void>): Promise<void> {
+export async function withBrowser(run: (browser: Browser) => Promise<void>, browserArgs: string[] = []): Promise<void> {
   const server = await createServer({ server: { port: PORT, strictPort: true }, logLevel: 'error' })
   await server.listen()
-  const browser = await chromium.launch()
+  const browser = await chromium.launch({ args: browserArgs })
   try {
     await run(browser)
   } finally {
