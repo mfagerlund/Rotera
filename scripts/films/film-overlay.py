@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 FONTS = Path(os.environ.get("ROTERA_FILM_FONTS", "C:/Windows/Fonts"))
 INK, ACCENT, GROUND = "#F2F2F2", "#FF7A1A", "#1E1E1E"
-BACKDROP = (14, 20, 26, 150)
+BACKDROP = (14, 20, 26, 225)
 OUTLINE = (6, 9, 12, 255)
 
 

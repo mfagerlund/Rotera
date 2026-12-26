@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Added
+- How-to films of Rotera, recorded headless from scripts: "What is Rotera?" and "Your first project".
+  `npm run films` checks, records and composes them, with captions and a voice (`docs/films.md`).
 - The corner tool (E) finds a corner from a rough double click near it, by looking for the two edges that meet there.
   **Find corner at point** does the same for a point already placed. It says so when there is no clear corner.
 - Every kind of entity works the same way: it lights up under the pointer, a click selects it in the photo and in its

@@ -43,6 +43,7 @@ async function record(file: string): Promise<void> {
   await withBrowser(async browser => {
     // A device scale factor set on the page does not reach the screencast. The browser's own does.
     const page = await (await browser.newContext({ viewport: null })).newPage()
+    page.setDefaultTimeout(10_000)
     const crashes: string[] = []
     page.on('pageerror', e => crashes.push(e.message))
     const recorder = new FilmRecorder(page, script)

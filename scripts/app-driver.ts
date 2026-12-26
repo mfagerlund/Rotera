@@ -150,6 +150,87 @@ export async function hoverPixels(page: Page): Promise<number> {
   }, HOVER_COLOR)
 }
 
+type Overlay = 'edges' | 'vanishingPoints' | 'cameraVanishingGeometry' | 'planes'
+
+/** Turns off things drawn over the photo */
+export async function hideOverlays(page: Page, ...overlays: Overlay[]): Promise<void> {
+  await page.evaluate(async names => {
+    const { getProject } = await import(/* @vite-ignore */ '/src/store/project-store.ts')
+    for (const name of names) getProject().viewSettings.visibility[name] = false
+  }, overlays)
+  await settle(page)
+}
+
+/** The world view turned and tilted by a drag of that many pixels, zoomed to the first wheel step at or above `zoom` pixels per unit, with the points centred */
+export async function orbitWorldView(page: Page, zoom: number, [turn, tilt]: Spot = [60, 30]): Promise<Rect> {
+  const canvas = await visibleWorldView(page)
+  const center: [number, number] = [canvas.x + canvas.width / 2, canvas.y + canvas.height / 2]
+  await page.getByRole('button', { name: 'Reset Pan' }).click()
+  await page.waitForTimeout(600)
+  await page.mouse.move(...center)
+  for (const [wheel, wanted] of [[100, (now: number) => now <= zoom], [-100, (now: number) => now >= zoom]] as const) {
+    while (!wanted(await worldZoom(page))) {
+      await page.mouse.wheel(0, wheel)
+      await page.waitForTimeout(60)
+    }
+  }
+  const scale = await worldZoom(page)
+
+  const corner = await emptySpot(page, canvas, [turn, tilt])
+  await drag(page, corner, [corner[0] + turn, corner[1] + tilt])
+
+  const [x, y, z] = await page.evaluate(async () => {
+    const { getProject } = await import(/* @vite-ignore */ '/src/store/project-store.ts')
+    const points = Array.from(getProject().worldPoints as Set<{ optimizedXyz: number[] }>, p => p.optimizedXyz)
+    return [0, 1, 2].map(axis => {
+      const values = points.map(p => p[axis])
+      return (Math.min(...values) + Math.max(...values)) / 2
+    })
+  })
+  const [aroundX, aroundY] = [tilt * 0.01, turn * 0.01] // the view turns 0.01 rad per pixel
+  const up = y * Math.cos(aroundX) - z * Math.sin(aroundX)
+  const depth = y * Math.sin(aroundX) + z * Math.cos(aroundX)
+  const right = x * Math.cos(aroundY) + depth * Math.sin(aroundY)
+  const whole = await boxOf(page.locator('.world-view-canvas'))
+  const by: Spot = [
+    center[0] - (whole.x + whole.width / 2) - right * scale,
+    center[1] - (whole.y + whole.height / 2) + up * scale
+  ]
+  const start = await emptySpot(page, canvas, by)
+  await page.keyboard.down('Control')
+  await drag(page, start, [start[0] + by[0], start[1] + by[1]])
+  await page.keyboard.up('Control')
+  await page.mouse.move(5, 5)
+  await settle(page)
+  return canvas
+}
+
+/** A place in the world view where a drag of that many pixels moves the view instead of selecting something, and stays in the view */
+export async function emptySpot(page: Page, canvas: Rect, by: Spot = [0, 0]): Promise<[number, number]> {
+  const places = (from: number, size: number, move: number) =>
+    [from + 20, from + size / 2, from + size - 20].filter(at => at + move > from && at + move < from + size)
+  for (const x of places(canvas.x, canvas.width, by[0])) {
+    for (const y of places(canvas.y, canvas.height, by[1])) {
+      await page.mouse.move(x, y)
+      await settle(page)
+      const cursor = await page.locator('.world-view-canvas').evaluate((el: HTMLElement) => el.style.cursor)
+      if (cursor !== 'pointer') return [x, y]
+    }
+  }
+  throw new Error('No empty spot in the world view')
+}
+
+/** The world view without the strip that lies behind the status bar */
+export async function visibleWorldView(page: Page): Promise<Rect> {
+  const canvas = await boxOf(page.locator('.world-view-canvas'))
+  const statusBar = await boxOf(page.locator('.status-bar'))
+  return { ...canvas, height: Math.min(canvas.height, statusBar.y - canvas.y) }
+}
+
+async function worldZoom(page: Page): Promise<number> {
+  return Number((await page.locator('.world-view-info .view-state').innerText()).match(/Zoom: ([\d.]+)/)![1])
+}
+
 /** Lets animations and canvas redraws finish */
 export async function settle(page: Page): Promise<void> {
   await page.waitForTimeout(250)

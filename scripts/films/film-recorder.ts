@@ -72,7 +72,8 @@ export class FilmRecorder {
 
   /** Call before the page is opened */
   async start(): Promise<void> {
-    await this.page.addInitScript(drawPointer)
+    // tsx names the functions inside it with a helper, __name, that the page does not have
+    await this.page.addInitScript(`globalThis.__name = f => f; (${drawPointer.toString()})()`)
     this.cdp = await this.page.context().newCDPSession(this.page)
     this.cdp.on('Page.screencastFrame', e => {
       void this.cdp.send('Page.screencastFrameAck', { sessionId: e.sessionId }).catch(() => undefined)

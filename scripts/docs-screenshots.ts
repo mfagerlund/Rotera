@@ -14,7 +14,8 @@ import * as path from 'path'
 import { execFile } from 'child_process'
 import type { Browser, Page } from 'playwright'
 import {
-  VIEWPORT, boxOf, drag, openExample, placeWindow, pointInPhoto, settle, showPhoto, showWorkspace, withBrowser, zoomAt, type Rect
+  VIEWPORT, boxOf, drag, hideOverlays, openExample, orbitWorldView, placeWindow, pointInPhoto, settle, showPhoto, showWorkspace, visibleWorldView, withBrowser,
+  zoomAt, type Rect
 } from './app-driver'
 
 const EXAMPLE_FILE = 'public/examples/Tower 2/Tower 2 With Roof.rotera'
@@ -23,89 +24,13 @@ const MODAL_SHOT = 'docs/artifacts/about-modal.png'
 const MAX_BYTES = 200 * 1024
 const BLENDER = process.env.BLENDER ?? 'C:/Program Files/Blender Foundation/Blender 5.0/blender.exe'
 
-type Overlay = 'edges' | 'vanishingPoints' | 'cameraVanishingGeometry' | 'planes'
-
 // --- Driving the app -------------------------------------------------------------------------
-
-async function hideOverlays(page: Page, ...overlays: Overlay[]): Promise<void> {
-  await page.evaluate(async names => {
-    const { getProject } = await import(/* @vite-ignore */ '/src/store/project-store.ts')
-    for (const name of names) getProject().viewSettings.visibility[name] = false
-  }, overlays)
-  await settle(page)
-}
 
 /** Leaves some air around a photo that fills its view */
 async function zoomOutOnce(page: Page, view: string): Promise<void> {
   const box = await boxOf(page.locator(view))
   await zoomAt(page, [box.x + box.width / 2, box.y + box.height / 2], -1)
   await page.mouse.move(5, 5)
-}
-
-/** The world view seen from an angle, zoomed in to at least `zoom` pixels per unit, with the points centred */
-async function orbitWorldView(page: Page, zoom: number): Promise<Rect> {
-  const canvas = await visibleWorldView(page)
-  const center: [number, number] = [canvas.x + canvas.width / 2, canvas.y + canvas.height / 2]
-  await page.getByRole('button', { name: 'Reset Pan' }).click()
-  await page.waitForTimeout(600)
-  await page.mouse.move(...center)
-  while (await worldZoom(page) < zoom) {
-    await page.mouse.wheel(0, -100)
-    await page.waitForTimeout(60)
-  }
-  const scale = await worldZoom(page)
-
-  const [turn, tilt] = [60, 30]
-  const corner = await emptySpot(page, canvas)
-  await drag(page, corner, [corner[0] + turn, corner[1] + tilt])
-
-  const [x, y, z] = await page.evaluate(async () => {
-    const { getProject } = await import(/* @vite-ignore */ '/src/store/project-store.ts')
-    const points = Array.from(getProject().worldPoints as Set<{ optimizedXyz: number[] }>, p => p.optimizedXyz)
-    return [0, 1, 2].map(axis => {
-      const values = points.map(p => p[axis])
-      return (Math.min(...values) + Math.max(...values)) / 2
-    })
-  })
-  const [aroundX, aroundY] = [tilt * 0.01, turn * 0.01] // the view turns 0.01 rad per pixel
-  const up = y * Math.cos(aroundX) - z * Math.sin(aroundX)
-  const depth = y * Math.sin(aroundX) + z * Math.cos(aroundX)
-  const right = x * Math.cos(aroundY) + depth * Math.sin(aroundY)
-  const whole = await boxOf(page.locator('.world-view-canvas'))
-  const start = await emptySpot(page, canvas)
-  await page.keyboard.down('Control')
-  await drag(page, start, [
-    start[0] + center[0] - (whole.x + whole.width / 2) - right * scale,
-    start[1] + center[1] - (whole.y + whole.height / 2) + up * scale
-  ])
-  await page.keyboard.up('Control')
-  await page.mouse.move(5, 5)
-  await settle(page)
-  return canvas
-}
-
-/** A place along the edge of the world view where a drag moves the view instead of selecting something */
-async function emptySpot(page: Page, canvas: Rect): Promise<[number, number]> {
-  for (const x of [canvas.x + 20, canvas.x + canvas.width / 2, canvas.x + canvas.width - 20]) {
-    for (const y of [canvas.y + 20, canvas.y + canvas.height / 2]) {
-      await page.mouse.move(x, y)
-      await settle(page)
-      const cursor = await page.locator('.world-view-canvas').evaluate((el: HTMLElement) => el.style.cursor)
-      if (cursor !== 'pointer') return [x, y]
-    }
-  }
-  throw new Error('No empty spot in the world view')
-}
-
-/** The world view without the strip that lies behind the status bar */
-async function visibleWorldView(page: Page): Promise<Rect> {
-  const canvas = await boxOf(page.locator('.world-view-canvas'))
-  const statusBar = await boxOf(page.locator('.status-bar'))
-  return { ...canvas, height: Math.min(canvas.height, statusBar.y - canvas.y) }
-}
-
-async function worldZoom(page: Page): Promise<number> {
-  return Number((await page.locator('.world-view-info .view-state').innerText()).match(/Zoom: (\d+)/)![1])
 }
 
 function around([x, y]: [number, number], width: number, height: number): Rect {

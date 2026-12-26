@@ -1,0 +1,14 @@
+{
+  "film": "rotera-0-what",
+  "scenario": "scripts/films/scenarios/rotera-0-what.ts",
+  "title": "What is Rotera?",
+  "paceMs": 350,
+  "shots": [
+    { "step": "photos", "caption": "Rotera turns ordinary photos into a 3D model you can measure. Here it gets three photos of a spray can." },
+    { "step": "markers", "caption": "The can stands among printed markers. Each one is thirty millimetres wide, and that gives the model its real size." },
+    { "step": "circles", "caption": "The round edges of the can are marked with a few clicks each, and Rotera reads them as circles." },
+    { "step": "solve", "caption": "Press Optimize, and it works out where each photo was taken from and where every mark sits in space." },
+    { "step": "model", "caption": "This is the result. The markers lie flat on the table, and the red line runs up the middle of the can." },
+    { "step": "measure", "caption": "Now you can read off sizes. The can is about 154 millimetres tall, a height nobody had to type in." }
+  ]
+}

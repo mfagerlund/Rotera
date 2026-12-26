@@ -1,0 +1,16 @@
+{
+  "film": "rotera-1-first-project",
+  "scenario": "scripts/films/scenarios/rotera-1-first-project.ts",
+  "title": "Your first project",
+  "paceMs": 350,
+  "shots": [
+    { "step": "photos", "caption": "These are photos of one tower, taken from different sides. Most corners are already marked, but one is missing." },
+    { "step": "first-photo", "caption": "Pick the Point tool and click the missing corner in the first photo." },
+    { "step": "second-photo", "caption": "Now open the second photo and find the new point in the list. Choose to place it here, then click the same corner again." },
+    { "step": "axis-line", "caption": "Next, use the Line tool from the bottom corner up to the new one. This edge is vertical, so give it the Y direction." },
+    { "step": "distance", "caption": "Photos alone do not tell the size. We know this edge is twenty metres, so type that in and save the line." },
+    { "step": "solve", "caption": "Press Optimize, and Rotera works out where every camera and every corner must be." },
+    { "step": "model", "caption": "Here is the tower in 3D, built from the marks in the photos." },
+    { "step": "measure", "caption": "The list of lines now gives a length for every edge. The upper wall is eight metres high, and we never measured it." }
+  ]
+}

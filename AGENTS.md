@@ -3,6 +3,8 @@
 - Dev server: `npm run dev` (runs on http://localhost:5173)
 - Before we're done with a task, run `bash check.sh`
 - When the UI changes visibly, rerun `npm run docs:screenshots` (headless; `-- <name>` for one shot) to remake the About window's images
+- How-to films are scripts in `scripts/films/`, made with `npm run films` (headless; see `docs/films.md`). After changing
+  a control a film uses, or a film's script, run `npm run films -- check` and record that film again
 - Run `npm run duplication` frequently to check for code duplication (target: <3%)
 - After changing the solver, run `npm run robustness` (2 to 3 minutes, not part of jest). It moves clicks and removes
   or adds clicks, lines and constraints in every example and fixture, and lists each variant that no longer solves.
